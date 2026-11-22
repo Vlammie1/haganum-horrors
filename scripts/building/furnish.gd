@@ -66,7 +66,10 @@ func classroom(prop: Dictionary, room: Dictionary, level: Dictionary, node: Node
 	_rng.seed = hash(String(room.get("id", "lokaal")))
 
 	# 108 heeft geen vak in building.json, maar is het scheikundelokaal met gewone tafels (foto 39)
-	var chem_class := subject == "" and String(room.get("number", "")) == "108"
+	# 108 heeft geen vak in building.json, maar is een scheikundelokaal (foto 39); alle
+	# scheikundelokalen hebben gewone lichtblauwe tafels met stoelen (foto's 55 tot 58)
+	var real_coats := subject == "scheikunde"
+	var chem_class := subject == "scheikunde" or (subject == "" and String(room.get("number", "")) == "108")
 	if chem_class:
 		subject = "scheikunde"
 	var lab := subject in ["scheikunde", "practicum"] and not chem_class
@@ -168,7 +171,7 @@ func classroom(prop: Dictionary, room: Dictionary, level: Dictionary, node: Node
 			_physics_room()
 		"scheikunde":
 			if chem_class:
-				_chem_class_room(last_back)
+				_chem_class_room(last_back, real_coats)
 			else:
 				_chemistry_room(last_back)
 		"practicum":
@@ -929,8 +932,8 @@ func _tube_racks(seat_pos: Array) -> void:
 
 ## Scheikundelokaal 108 (foto's 39, 55 tot 58): periodiek systeem, veiligheidsregels,
 ## ventilatiekoker langs het plafond en een spoelbak tegen de zijmuur.
-func _chem_class_room(last_back: float) -> void:
-	_periodic_somewhere()
+func _chem_class_room(last_back: float, real_coats := false) -> void:
+	_periodic_somewhere(2.4, 1.4)
 	_poster_somewhere(Color("#fff2c4"), "Veiligheid", "Labjas aan.\nBril op.\nHaren vast.\nNooit proeven.")
 	# zwarte ventilatiekoker evenwijdig aan het bord
 	var r := 0.17
@@ -957,6 +960,29 @@ func _chem_class_room(last_back: float) -> void:
 		_faucet(xf * Vector3(0.2, 0.92, 0.1), xf.basis)
 		_glassware(xf * Vector3(-0.35, 0.92, 0.3), 2)
 		break
+	# lange practicumtafel met krukken tegen de achtermuur (foto 56)
+	if _D - last_back > 1.5:
+		for seg in _runs("back", 0.0, 0.95, 1.3):
+			var c0: float = float(seg[0]) + 0.1
+			var c1: float = minf(float(seg[1]) - 0.1, c0 + 4.5)
+			if c1 - c0 < 1.5:
+				continue
+			var xf := _wall_xf("back", (c0 + c1) * 0.5, 0.0)
+			_xb("labtafel_grijs", null, xf, Vector3(0, 0.9, 0.35), Vector3(c1 - c0, 0.04, 0.7))
+			for x: float in [-(c1 - c0) * 0.5 + 0.06, (c1 - c0) * 0.5 - 0.06]:
+				_xb("frame_grijs", null, xf, Vector3(x, 0.44, 0.35), Vector3(0.05, 0.88, 0.62))
+			_xb("frame_grijs", null, xf, Vector3(0, 0.15, 0.35), Vector3(c1 - c0 - 0.1, 0.04, 0.04))
+			_col_box(xf, Vector3(0, 0.46, 0.35), Vector3(c1 - c0, 0.92, 0.7))
+			for k in int((c1 - c0) / 0.8):
+				var x := -(c1 - c0) * 0.5 + 0.4 + k * 0.8
+				if _rng.randf() < 0.5:
+					b._box("schrift_2", null, xf * Vector3(x, 0.93, 0.3), Vector3(0.3, 0.004, 0.22), xf.basis)
+				_stool(xf * Vector3(x, 0.0, 0.95))
+			break
+	# 109: labjassen om aan te trekken en de nooddouche
+	if real_coats:
+		_coats_and_shower()
+		return
 	# rolrek met witte labjassen langs de muur bij de deur (foto 56); alleen om te zien, de
 	# jassen die je kunt aantrekken hangen in 109
 	var door := _first_door()
@@ -1221,21 +1247,62 @@ func _betalab(last_back: float) -> void:
 			_xb("huid", null, hxf, Vector3(sg * 0.42, -0.35, 0.012), Vector3(0.28, 0.12, 0.02))
 	if _H > 3.4 and _free("front", _S * 0.72 - 0.4, _S * 0.72 + 0.4, 2.5, 3.4):
 		_antlers(_wall_xf("front", _S * 0.72, 2.85, 0.0))
-	_trusses(2.6)
-	# luchtkoker in de lengte van de zaal
-	if _H > 3.2:
+	_vault()
+	_coats_and_shower()
+
+
+## Gewelfd plafond met witte spanten (betalab, foto's 80 en 81): een flauwe boog over de
+## breedte boven de ramen, witte ribben die de boog volgen, trekbalken met schoren en twee
+## lichtgrijze luchtkokers in de lengte. Het gewelf werpt geen schaduw, zodat de lampen erboven
+## de zaal blijven verlichten.
+func _vault() -> void:
+	var y0 := 0.0
+	for o in _open:
+		if o.wall in ["left", "right"]:
+			y0 = maxf(y0, float(o.y1))
+	y0 = maxf(y0 + 0.06, _H - 0.75)
+	var rise := _H - 0.03 - y0
+	if rise < 0.15:
+		_trusses(2.6)
+		return
+	var arc := func(sv: float) -> float:
+		var u := (sv - _S * 0.5) / (_S * 0.5)
+		return y0 + rise * (1.0 - u * u)
+	var n := 14
+	for k in n:
+		var sa := k * _S / n
+		var sb := (k + 1) * _S / n
+		var ya: float = arc.call(sa)
+		var yb: float = arc.call(sb)
+		var ang := -atan2(yb - ya, sb - sa)
+		var c := _xf * Vector3(_D * 0.5, (ya + yb) * 0.5, (sa + sb) * 0.5)
+		var ln := Vector2(sb - sa, yb - ya).length()
+		b._box("gewelf", null, c, Vector3(_D, 0.03, ln + 0.01), _xf.basis * Basis(Vector3.RIGHT, ang))
+	# ribben, trekbalken en schoren
+	var nr := maxi(2, int(_D / 2.6))
+	for r in nr:
+		var a := (r + 0.5) * _D / nr
+		for k in n:
+			var sa := k * _S / n
+			var sb := (k + 1) * _S / n
+			_beam("spant", _xf * Vector3(a, float(arc.call(sa)) - 0.07, sa), _xf * Vector3(a, float(arc.call(sb)) - 0.07, sb), 0.13)
+		_rb("spant", null, a - 0.06, a + 0.06, y0 - 0.16, y0 - 0.02, 0.0, _S)
+		for sg: float in [-1.0, 1.0]:
+			var sw2 := 0.0 if sg < 0.0 else _S
+			_beam("spant", _xf * Vector3(a, y0 - 0.8, sw2 - sg * 0.07), _xf * Vector3(a, y0 - 0.1, sw2 - sg * 0.8), 0.1)
+	# twee luchtkokers in de lengte, onder het gewelf
+	for f: float in [0.32, 0.68]:
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.17
-		cm.bottom_radius = 0.17
-		cm.height = _D - 1.0
-		cm.radial_segments = 14
+		cm.top_radius = 0.2
+		cm.bottom_radius = 0.2
+		cm.height = _D - 1.2
+		cm.radial_segments = 16
 		cm.rings = 1
-		var y := _H - 0.75
-		_prim("aluminium", cm, Transform3D(_xf.basis * Basis(Vector3(0, 0, 1), PI * 0.5), _xf * Vector3(_D * 0.5, y, _S * 0.5)))
+		var y: float = float(arc.call(_S * f)) - 0.45
+		_prim("aluminium", cm, Transform3D(_xf.basis * Basis(Vector3(0, 0, 1), PI * 0.5), _xf * Vector3(_D * 0.5, y, _S * f)))
 		for k in 4:
 			var a := 1.0 + k * (_D - 2.0) / 3.0
-			_rb("aluminium", null, a - 0.02, a + 0.02, y, _H - 0.4, _S * 0.5 - 0.01, _S * 0.5 + 0.01)
-	_coats_and_shower()
+			_rb("aluminium", null, a - 0.02, a + 0.02, y, float(arc.call(_S * f)), _S * f - 0.01, _S * f + 0.01)
 
 
 ## Vitrine: wit onderkastje, glazen kast met glazen planken vol schedels, schelpen en botten,
@@ -1862,17 +1929,17 @@ func _chart_somewhere(title: String, supply: bool) -> void:
 	_node.add_child(t)
 
 
-func _periodic_somewhere() -> void:
-	var where := _wall_place(1.6, 1.3, 2.3)
+func _periodic_somewhere(w := 1.6, h := 1.0) -> void:
+	var where := _wall_place(w, 1.3, 1.3 + h)
 	if where.is_empty():
 		return
-	var xf := _wall_xf(where.wall, where.c, 1.8, 0.0)
+	var xf := _wall_xf(where.wall, where.c, 1.3 + h * 0.5, 0.0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = _periodic_tex()
 	mat.roughness = 0.9
-	_flat(xf, Vector2(1.6, 1.0), mat)
-	var t := _label("Periodiek systeem der elementen", 40, 0.0016, Color("#1d1d1f"), 1.5)
-	t.transform = xf * Transform3D(Basis(), Vector3(0, 0.45, 0.006))
+	_flat(xf, Vector2(w, h), mat)
+	var t := _label("Periodiek systeem der elementen", 40, 0.0016, Color("#1d1d1f"), w - 0.1)
+	t.transform = xf * Transform3D(Basis(), Vector3(0, h * 0.5 - 0.05, 0.006))
 	_node.add_child(t)
 
 
@@ -2805,6 +2872,44 @@ func aula(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> voi
 				seg_start = cc + 0.2
 			cc += 0.2
 
+	# groengrijze vloer (foto's 64 tot 66)
+	_rb("vloer_groengrijs", null, 0.0, _D, 0.0, 0.008, 0.0, _S)
+	# raampjes met witte kozijnen en een buste op een richel in de oude gevel (foto 66)
+	if bh > 2.0 and bool(room.get("brick", true)):
+		var wy := 2.15 + minf(bh * 0.55, 2.4)
+		var wc := 2.5
+		var wk := 0
+		while wc < _D - 2.0:
+			if _free(locker_wall, wc - 0.8, wc + 0.8, 2.2, _H - 0.1):
+				var xf := _wall_xf(locker_wall, wc, wy, 0.0)
+				if wk % 3 == 1:
+					_xb("kolom_wit", null, xf, Vector3(0, -0.6, 0.12), Vector3(0.6, 0.05, 0.22))
+					_bust(xf * Vector3(0, -0.575, 0.12), xf.basis)
+				else:
+					_xb("kozijn", null, xf, Vector3(0, 0, 0.07), Vector3(1.2, 1.4, 0.05))
+					_xb("lichtstraat", null, xf, Vector3(0, 0, 0.1), Vector3(1.04, 1.24, 0.01))
+					_xb("kozijn", null, xf, Vector3(0, 0, 0.105), Vector3(0.05, 1.24, 0.02))
+					_xb("kozijn", null, xf, Vector3(0, 0.2, 0.105), Vector3(1.04, 0.05, 0.02))
+				wk += 1
+			wc += 3.1
+	# grote reproducties en akoestische panelen hoog op de witte wand tegenover (foto 64)
+	var hi_wall := "right" if locker_wall == "left" else "left"
+	if _H > 5.0:
+		var py := minf(_H - 1.6, 4.2)
+		var pc := 2.0
+		var pk := 0
+		while pc < _D - 1.5:
+			if _free(hi_wall, pc - 0.8, pc + 0.8, py - 1.0, py + 1.0):
+				var xf := _wall_xf(hi_wall, pc, py, 0.0)
+				if pk % 2 == 0:
+					var mat := StandardMaterial3D.new()
+					mat.albedo_texture = _painting_tex(pk + 1)
+					mat.roughness = 0.9
+					_flat(xf, Vector2(1.4, 1.9), mat)
+				else:
+					_xb("akoestisch", null, xf, Vector3(0, 0.2, 0.02), Vector3(1.2, 1.2, 0.04))
+				pk += 1
+			pc += 2.4
 	# witte kolommen
 	var other := 0.0 if locker_wall == "right" else _S
 	var col_s := lerpf(other, _S - other, 0.3)
@@ -3094,6 +3199,13 @@ func _balcony(room: Dictionary, level: Dictionary, node: Node3D, elev: float) ->
 			_keep_clear.append(Rect2(-0.5, s0 - 1.0, _D + 1.0, s1 - s0 + 2.0))
 	# rij hoge witte tafels langs de balustrade, en een tweede rij als het balkon diep genoeg is
 	_rb("vloer_grijs", null, 0.0, _D, 0.0, 0.008, 0.0, _S)
+	# witte wanden: de tegellambrisering van de gang hoort niet bij het balkon (foto 31)
+	for wall in ["back", "left", "right"]:
+		for seg in _runs(wall, 0.0, 1.5):
+			var c0: float = seg[0]
+			var c1: float = seg[1]
+			var xf := _wall_xf(wall, (c0 + c1) * 0.5, 0.0)
+			_xb("kolom_wit", null, xf, Vector3(0, 0.76, 0.012), Vector3(c1 - c0, 1.5, 0.024))
 	var chairs: Array = []
 	var rows: Array = [0.35]
 	if _D >= 5.4:
@@ -3616,8 +3728,18 @@ func gym(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> void
 			if p.x < 0.05 or p.x > _D - 0.05:
 				continue
 			b._box("lijn_rood", null, _xf * p, Vector3(lw, 0.004, (float(arc[3]) - float(arc[2])) * r / n + 0.01), _xf.basis * Basis(Vector3.UP, -ang))
-	# wanden: zachte grijze panelen tot 2 m, daarboven lichte steen
-	for wall in ["front", "back", "left", "right"]:
+	# korte wanden: lichte stenen blokken van vloer tot plafond (foto 70)
+	for wall in ["front", "back"]:
+		for band in [[0.0, 2.6], [2.6, _H]]:
+			var y0: float = band[0]
+			var y1: float = band[1]
+			for seg in _runs(wall, y0 + 0.02, y1 - 0.02):
+				var c0: float = seg[0]
+				var c1: float = seg[1]
+				var xf := _wall_xf(wall, (c0 + c1) * 0.5, 0.0)
+				_xb("wand_blokken", null, xf, Vector3(0, (y0 + y1) * 0.5, 0.008), Vector3(c1 - c0, y1 - y0, 0.016))
+	# lange wanden: zachte grijze panelen tot 2 m, daarboven lichte steen (foto's 70, 71)
+	for wall in ["left", "right"]:
 		for seg in _runs(wall, 0.0, 2.0):
 			var c0: float = seg[0]
 			var c1: float = seg[1]
@@ -3633,7 +3755,7 @@ func gym(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> void
 				var c0: float = seg[0]
 				var c1: float = seg[1]
 				var xf := _wall_xf(wall, (c0 + c1) * 0.5, 0.0)
-				_xb("wand_steen", null, xf, Vector3(0, (y0 + y1) * 0.5, 0.008), Vector3(c1 - c0, y1 - y0, 0.016))
+				_xb("wand_glad", null, xf, Vector3(0, (y0 + y1) * 0.5, 0.008), Vector3(c1 - c0, y1 - y0, 0.016))
 	# lichtstraat bovenin langs de lange muur met de minste openingen
 	var lwall := "left"
 	var fewest := 1000
@@ -3665,10 +3787,12 @@ func gym(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> void
 	# basketbalborden: aan de korte muren met een blauwe rand, aan de lange muur op een zwenkarm
 	for wall in ["front", "back"]:
 		_basket(wall, _S * 0.5, 1.0, true)
-	var other := "right" if lwall == "left" else "left"
-	for f: float in [0.33, 0.67]:
-		if _free(other, _D * f - 1.0, _D * f + 1.0, 2.3, 4.2):
-			_basket(other, _D * f, 1.2, false)
+	# op elke lange wand één bord op een rode zwenkarm, schuin tegenover elkaar (foto's 70, 71)
+	for pr in [["left", 0.36], ["right", 0.64]]:
+		var wall: String = pr[0]
+		var f: float = pr[1]
+		if _free(wall, _D * f - 1.0, _D * f + 1.0, 2.3, 4.2):
+			_basket(wall, _D * f, 1.2, false)
 	# rode wandrekken aan weerszijden van de borden op de korte muren
 	for wall in ["front", "back"]:
 		for off: float in [-2.6, -1.6, 1.6, 2.6]:
