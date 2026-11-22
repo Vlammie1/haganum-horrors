@@ -14,8 +14,9 @@ vaste waarden, dus een tweede keer draaien verandert niets meer.
   korte kant gaat de trap naar links omhoog; links in die muur hoog drie ramen op de hoogte van
   de begane grond. Lichtstraat hoog in de lange noordmuur.
 - Westvleugel naar de schets: vanaf de grote trap (begane grond) een gang naar links, aan het
-  eind het muzieklokaal (buitendeur), eronder de docentenkamer met twee spreekkamers, langs de
-  noordmuur een trap naar de 1e. Boven een overloop met het tekenlokaal (boven muziek, kap met
+  eind het muzieklokaal (buitendeur), eronder de docentenkamer met twee spreekkamers. Boven de
+  gang een hoog blok met langs de noordmuur een trap naar de 1e (opstap west, boven oost) en
+  een vrij stuk vloer met een vide erboven. Boven een overloop met het tekenlokaal (boven muziek, kap met
   spanten) en het dramalokaal (boven docentenkamer en spreekkamers, zwarte deur).
 - De lerarenkamer verhuist naar de westvleugel; de oude plek wordt de conciërge.
 - 1e verdieping (foto 01, 86 tot 88): de overloop van de grote trap is vrije ruimte met een
@@ -23,6 +24,8 @@ vaste waarden, dus een tweede keer draaien verandert niets meer.
   boog van dezelfde maat, en naar links een boog de westvleugel in.
 - Frans 008: glazen deur met glazen zijpaneel naar de bankjesruimte.
 - 108 is ook scheikunde (foto 39).
+- Buitenkant: de examenzolder steekt niet meer uit boven de meisjestuin, onder de toren een
+  technische ruimte, de hoofdingang ruim 3 m hoog, ramen aan de straatkant van de begane grond.
 - Mediatheek (foto 43 tot 46): 20 x 12 m met glazen pui; ernaast een gang, de sfinxkamer,
   een studiecel en een studieruimte achter glas.
 
@@ -84,6 +87,8 @@ def aula(d: dict) -> None:
     a["rect"] = [-1.5, 26.25, 20.25, 13.5]
     # de oude bakstenen gevel is de noordmuur (aanwijzing voor de inrichting)
     a["facade"] = "north"
+    # baksteen aan: de inrichting bouwt de oude gevel met raampjes en bustes (foto 66)
+    a.pop("brick", None)
     _, k = find_room(d, "kelder_kantine")
     k["rect"] = [18.75, 26.25, 5, 13.5]
     k["open_sides"] = ["west"]
@@ -191,24 +196,30 @@ def westvleugel(d: dict) -> None:
 
     # de lerarenkamer verhuist; op de oude plek (naast de rector) komt de conciërge
     _, lk = find_room(d, "ruimte_begane_grond_2")
-    lk["rect"] = [-3.25, 18.75, 10.5, 7.5]
+    lk["rect"] = [-3.25, 19.25, 10.5, 7]
     lk["name"] = "Docentenkamer"
     bg["rooms"] += [
         room("r10_concierge", "office", [-21.25, -8.25, 11.25, 13], "lokaal_muur", "lokaal_vloer", name="Conciërge"),
-        room("r10_gang_west", "corridor", [-6.75, 12.75, 14, 6], name="Gang muzieklokaal"),
+        # schets 89: het blok boven de gang heeft de trap langs de noordmuur en daartussen een vrij
+        # stuk vloer. Boven dat vrije stuk is een vide; de overloop loopt boven de gang terug.
+        room("r10_gang_west_trap", "corridor", [-6.75, 12.75, 10.5, 4.0], name="Gang muzieklokaal",
+             height=4.6, ceiling={"type": "none"}, open_sides=["south", "east"]),
+        room("r10_gang_west_oost", "corridor", [3.75, 12.75, 3.5, 4.0], name="Gang muzieklokaal",
+             open_sides=["south", "west"]),
+        room("r10_gang_west", "corridor", [-6.75, 16.75, 14, 2.5], name="Gang muzieklokaal", open_sides=["north"]),
         room("r10_muzieklokaal", "classroom", [-15.75, 12.75, 9, 13.5], "lokaal_muur", "lokaal_vloer",
              name="Muzieklokaal", subject="muziek"),
-        room("r10_spreekkamer_1", "meeting_room", [-6.75, 18.75, 3.5, 3.75], "lokaal_muur", "lokaal_vloer", name="Spreekkamer"),
-        room("r10_spreekkamer_2", "meeting_room", [-6.75, 22.5, 3.5, 3.75], "lokaal_muur", "lokaal_vloer", name="Spreekkamer"),
+        room("r10_spreekkamer_1", "meeting_room", [-6.75, 19.25, 3.5, 3.5], "lokaal_muur", "lokaal_vloer", name="Spreekkamer"),
+        room("r10_spreekkamer_2", "meeting_room", [-6.75, 22.75, 3.5, 3.5], "lokaal_muur", "lokaal_vloer", name="Spreekkamer"),
     ]
     creme = {"style": "glas_2x2"}
     bg["doors"] += [
         door("r10_boog_gang_west", [7.25, 17.25], "z", 2.4, "", height=3.0, opening=True),
-        door("r10_deur_muzieklokaal", [-6.75, 17.25], "z", 1.0, **creme),
+        door("r10_deur_muzieklokaal", [-6.75, 18.0], "z", 1.0, **creme),
         door("r10_deur_muziek_buiten", [-15.75, 24.0], "z", 1.0, "Deur naar buiten", swing=-1, **alle),
-        door("r10_deur_docentenkamer", [5.6, 18.75], "x", 1.0, **creme),
-        door("r10_deur_spreekkamer_1", [-3.25, 20.6], "z", 0.9, **creme),
-        door("r10_deur_spreekkamer_2", [-3.25, 24.4], "z", 0.9, **creme),
+        door("r10_deur_docentenkamer", [5.6, 19.25], "x", 1.0, **creme),
+        door("r10_deur_spreekkamer_1", [-3.25, 21.0], "z", 0.9, **creme),
+        door("r10_deur_spreekkamer_2", [-3.25, 24.5], "z", 0.9, **creme),
     ]
     bg["windows"] += [
         window("r10_raam_muziek_w0", [-15.75, 15.0], "z", 1.2, 2.0, 3.6),
@@ -225,29 +236,33 @@ def westvleugel(d: dict) -> None:
     ]
     # twee kasten om in te kruipen, tegen de lange muren van de docentenkamer
     bg["markers"] += [
-        {"id": "r10_kast_docentenkamer_n", "type": "verstopplek", "at": [2.0, 19.25], "yaw": 180},
+        {"id": "r10_kast_docentenkamer_n", "type": "verstopplek", "at": [2.0, 19.75], "yaw": 180},
         {"id": "r10_kast_docentenkamer_z", "type": "verstopplek", "at": [3.0, 25.75], "yaw": 0},
     ]
     d["stairs"].append({
         "id": "r10_trap_west", "type": "straight", "level": "begane_grond", "to": "eerste",
-        "rect": [-3.25, 12.9, 9.5, 1.7], "start": "east", "balustrade": True, "top_landing": 1.0,
+        # opstappen aan de westkant bij het muzieklokaal, boven uitkomen aan de oostkant; de trap
+        # staat in de hoge gang met vide, dus geen gaten in vloer of plafond
+        "rect": [-6.25, 12.9, 10.0, 1.7], "start": "west", "balustrade": "right", "top_landing": 1.0, "holes": False,
         "label": "Trap naar tekenen en drama",
     })
 
     een["rooms"] += [
-        room("r10_overloop_kop", "corridor", [-6.75, 12.75, 3.5, 1.85], name="Overloop", open_sides=["south", "east"]),
-        room("r10_trapgat_west", "stairwell", [-3.25, 12.75, 10.5, 1.85], "gang_muur", "gang_vloer",
-             open_sides=["south", "west"], furnish=False),
-        room("r10_overloop", "corridor", [-6.75, 14.6, 14, 4.15], name="Overloop", open_sides=["north"],
-             balustrade=["north"], balustrade_gaps={"north": [[-6.75, -2.25]]}),
+        # vide boven trap en vrij stuk: muren en plafond, geen vloer
+        room("r10_vide_west", "stairwell", [-6.75, 12.75, 10.5, 4.0], name="Vide", open_sides=["south", "east"],
+             floor_slab=False, furnish=False),
+        room("r10_overloop_kop", "corridor", [3.75, 12.75, 3.5, 4.0], name="Overloop", open_sides=["south", "west"],
+             balustrade=["west"], balustrade_gaps={"west": [[12.75, 14.6]]}),
+        room("r10_overloop", "corridor", [-6.75, 16.75, 14, 2.5], name="Overloop", open_sides=["north"],
+             balustrade=["north"], balustrade_gaps={"north": [[3.75, 7.25]]}),
         room("r10_tekenlokaal", "classroom", [-15.75, 12.75, 8.1, 13.5], "lokaal_muur", "lokaal_vloer",
              name="Tekenlokaal", subject="tekenen"),
         # dikke muur tussen tekenlokaal en overloop: de dakgoot van de kap (0,6 m overstek) valt
         # erin weg in plaats van in de overloop en het dramalokaal te steken; in het midden een doorgang
-        room("r10_teken_spouw_n", "stairwell", [-7.65, 12.75, 0.9, 3.25], "lokaal_muur", "lokaal_vloer", furnish=False),
-        room("r10_teken_doorgang", "room", [-7.65, 16.0, 0.9, 1.2], "lokaal_muur", "lokaal_vloer", furnish=False),
-        room("r10_teken_spouw_z", "stairwell", [-7.65, 17.2, 0.9, 9.05], "lokaal_muur", "lokaal_vloer", furnish=False),
-        room("r10_dramalokaal", "classroom", [-6.75, 18.75, 14, 7.5], "lokaal_muur", "lokaal_vloer",
+        room("r10_teken_spouw_n", "stairwell", [-7.65, 12.75, 0.9, 4.45], "lokaal_muur", "lokaal_vloer", furnish=False),
+        room("r10_teken_doorgang", "room", [-7.65, 17.2, 0.9, 1.6], "lokaal_muur", "lokaal_vloer", furnish=False),
+        room("r10_teken_spouw_z", "stairwell", [-7.65, 18.8, 0.9, 7.45], "lokaal_muur", "lokaal_vloer", furnish=False),
+        room("r10_dramalokaal", "classroom", [-6.75, 19.25, 14, 7], "lokaal_muur", "lokaal_vloer",
              name="Dramalokaal", subject="drama"),
     ]
     _, tek = find_room(d, "r10_tekenlokaal")
@@ -255,11 +270,11 @@ def westvleugel(d: dict) -> None:
     tek["ceiling"] = {"type": "pitched", "material": "plafond", "ridge_axis": "z", "knee_height": 2.8,
                       "ridge_height": 5.8, "beams": True, "beam_spacing": 2.7, "tie_height": 0.6}
     een["doors"] += [
-        door("r10_deur_tekenlokaal", [-7.65, 16.6], "z", 1.0, **creme),
-        door("r10_opening_doorgang_teken", [-6.75, 16.6], "z", 1.0, "", height=2.2, opening=True),
+        door("r10_deur_tekenlokaal", [-7.65, 18.0], "z", 1.0, **creme),
+        door("r10_opening_doorgang_teken", [-6.75, 18.0], "z", 1.0, "", height=2.2, opening=True),
         # vanaf de overloop van de grote trap naar links de westvleugel in (foto 88)
-        door("r10_boog_overloop_westvleugel", [7.25, 15.55], "z", 1.6, "", height=3.0, opening=True),
-        door("r10_deur_dramalokaal", [-4.5, 18.75], "x", 1.0, material="spot_zwart", style="zwart"),
+        door("r10_boog_overloop_westvleugel", [7.25, 14.8], "z", 1.6, "", height=3.0, opening=True),
+        door("r10_deur_dramalokaal", [-4.5, 19.25], "x", 1.0, material="spot_zwart", style="zwart"),
     ]
     een["windows"] += [
         window("r10_raam_teken_z0", [-13.0, 26.25], "x", 1.6, 0.9, 3.6),
@@ -348,6 +363,36 @@ def frans_en_scheikunde(d: dict) -> None:
     r108["subject"] = "scheikunde"
 
 
+def gevels_en_overstekken(d: dict) -> None:
+    """Bevindingen van de buitenkant: niets mag zweven, en de straatkant heeft ramen."""
+    bg = level(d, "begane_grond")
+    zolder = level(d, "zolder")
+    # de examenzolder stak 3 m uit boven de meisjestuin (zwevend metselwerk eronder); hij begint
+    # nu boven de westvleugel. Knieschot iets hoger, zodat de deuren in de kopgevels blijven passen.
+    _, z = find_room(d, "examenzolder")
+    z["rect"] = [0, 12.75, 22, 8]
+    z["ceiling"]["knee_height"] = 1.5
+    _, berg = find_room(d, "route_berging_zolder")
+    berg["rect"] = [-4, 12.75, 4, 4]
+    for l in zolder["lights"]:
+        l["at"][1] = 16.75
+    # onder de toiletten van de 1e (en de toren erboven) een dichte technische ruimte naast de
+    # keldertrap, zodat de toren niet boven de binnenplaats zweeft
+    bg["rooms"].append(room("r10_schacht_toren", "stairwell", [22, 12.75, 6, 2.0], "lokaal_muur", "lokaal_vloer",
+                            name="Technische ruimte", furnish=False))
+    # hoofdingang: groene dubbele deur van ruim 3 m hoog (foto 51)
+    for o in bg["doors"]:
+        if o.get("id") == "deur_begane_grond":
+            o["width"] = 1.6
+            o["height"] = 3.2
+            o["double"] = True
+    # ramen aan de straatkant van rector, bestuurders, administratie en conciërge (foto 24)
+    for i, x in enumerate([-18.5, -13.5, -7.9, -3.6, 0.9, 4.6, 9.0, 12.75, 16.0]):
+        bg["windows"].append(window(f"r10_raam_straat_{i}", [x, -8.25], "x", 1.4, 1.0, 3.4))
+    for i, zz in enumerate([-5.0, -1.0]):
+        bg["windows"].append(window(f"r10_raam_concierge_w{i}", [-21.25, zz], "z", 1.4, 1.0, 3.4))
+
+
 def main() -> None:
     d = json.loads(BUILDING.read_text(encoding="utf-8"))
     for lv in d["levels"]:
@@ -364,6 +409,7 @@ def main() -> None:
     eerste_overloop(d)
     frans_en_scheikunde(d)
     mediatheek(d)
+    gevels_en_overstekken(d)
     BUILDING.write_text(dump(d), encoding="utf-8")
     print("building.json bijgewerkt (ronde 10)")
 

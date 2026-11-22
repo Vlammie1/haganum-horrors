@@ -208,7 +208,6 @@
           "open_sides": [
             "east"
           ],
-          "brick": false,
           "facade": "north"
         },
         {
@@ -700,7 +699,7 @@
         {
           "id": "ruimte_begane_grond_2",
           "type": "teachers_room",
-          "rect": [-3.25, 18.75, 10.5, 7.5],
+          "rect": [-3.25, 19.25, 10.5, 7],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -1115,16 +1114,51 @@
           "name": "Conciërge"
         },
         {
-          "id": "r10_gang_west",
+          "id": "r10_gang_west_trap",
           "type": "corridor",
-          "rect": [-6.75, 12.75, 14, 6],
+          "rect": [-6.75, 12.75, 10.5, 4.0],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "none"
+          },
+          "name": "Gang muzieklokaal",
+          "height": 4.6,
+          "open_sides": [
+            "south",
+            "east"
+          ]
+        },
+        {
+          "id": "r10_gang_west_oost",
+          "type": "corridor",
+          "rect": [3.75, 12.75, 3.5, 4.0],
           "wall": "gang_muur",
           "floor": "gang_vloer",
           "ceiling": {
             "type": "flat",
             "material": "plafond"
           },
-          "name": "Gang muzieklokaal"
+          "name": "Gang muzieklokaal",
+          "open_sides": [
+            "south",
+            "west"
+          ]
+        },
+        {
+          "id": "r10_gang_west",
+          "type": "corridor",
+          "rect": [-6.75, 16.75, 14, 2.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gang muzieklokaal",
+          "open_sides": [
+            "north"
+          ]
         },
         {
           "id": "r10_muzieklokaal",
@@ -1142,7 +1176,7 @@
         {
           "id": "r10_spreekkamer_1",
           "type": "meeting_room",
-          "rect": [-6.75, 18.75, 3.5, 3.75],
+          "rect": [-6.75, 19.25, 3.5, 3.5],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -1154,7 +1188,7 @@
         {
           "id": "r10_spreekkamer_2",
           "type": "meeting_room",
-          "rect": [-6.75, 22.5, 3.5, 3.75],
+          "rect": [-6.75, 22.75, 3.5, 3.5],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -1212,6 +1246,19 @@
           },
           "name": "Studieruimte",
           "board": "east"
+        },
+        {
+          "id": "r10_schacht_toren",
+          "type": "stairwell",
+          "rect": [22, 12.75, 6, 2.0],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Technische ruimte",
+          "furnish": false
         }
       ],
       "doors": [
@@ -1220,7 +1267,7 @@
           "label": "Hoofdingang",
           "at": [18.75, 8.85],
           "axis": "z",
-          "width": 1.4,
+          "width": 1.6,
           "locked": true,
           "exit": true,
           "key": "sleutel_hoofdingang",
@@ -1231,7 +1278,9 @@
             "sleutel_eerste",
             "sleutel_tweede",
             "sleutel_kelder"
-          ]
+          ],
+          "height": 3.2,
+          "double": true
         },
         {
           "id": "deur_begane_grond_2",
@@ -1581,7 +1630,7 @@
         {
           "id": "r10_deur_muzieklokaal",
           "label": "Deur",
-          "at": [-6.75, 17.25],
+          "at": [-6.75, 18.0],
           "axis": "z",
           "width": 1.0,
           "locked": false,
@@ -1607,7 +1656,7 @@
         {
           "id": "r10_deur_docentenkamer",
           "label": "Deur",
-          "at": [5.6, 18.75],
+          "at": [5.6, 19.25],
           "axis": "x",
           "width": 1.0,
           "locked": false,
@@ -1616,7 +1665,7 @@
         {
           "id": "r10_deur_spreekkamer_1",
           "label": "Deur",
-          "at": [-3.25, 20.6],
+          "at": [-3.25, 21.0],
           "axis": "z",
           "width": 0.9,
           "locked": false,
@@ -1625,7 +1674,7 @@
         {
           "id": "r10_deur_spreekkamer_2",
           "label": "Deur",
-          "at": [-3.25, 24.4],
+          "at": [-3.25, 24.5],
           "axis": "z",
           "width": 0.9,
           "locked": false,
@@ -2238,6 +2287,94 @@
           "width": 1.4,
           "sill": 1.8,
           "top": 3.6
+        },
+        {
+          "id": "r10_raam_straat_0",
+          "at": [-18.5, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_1",
+          "at": [-13.5, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_2",
+          "at": [-7.9, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_3",
+          "at": [-3.6, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_4",
+          "at": [0.9, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_5",
+          "at": [4.6, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_6",
+          "at": [9.0, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_7",
+          "at": [12.75, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_straat_8",
+          "at": [16.0, -8.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_concierge_w0",
+          "at": [-21.25, -5.0],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
+        },
+        {
+          "id": "r10_raam_concierge_w1",
+          "at": [-21.25, -1.0],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.4
         }
       ],
       "lights": [
@@ -2421,7 +2558,7 @@
         {
           "id": "r10_kast_docentenkamer_n",
           "type": "verstopplek",
-          "at": [2.0, 19.25],
+          "at": [2.0, 19.75],
           "yaw": 180
         },
         {
@@ -2717,9 +2854,27 @@
           "board": "none"
         },
         {
+          "id": "r10_vide_west",
+          "type": "stairwell",
+          "rect": [-6.75, 12.75, 10.5, 4.0],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Vide",
+          "open_sides": [
+            "south",
+            "east"
+          ],
+          "floor_slab": false,
+          "furnish": false
+        },
+        {
           "id": "r10_overloop_kop",
           "type": "corridor",
-          "rect": [-6.75, 12.75, 3.5, 1.85],
+          "rect": [3.75, 12.75, 3.5, 4.0],
           "wall": "gang_muur",
           "floor": "gang_vloer",
           "ceiling": {
@@ -2729,29 +2884,21 @@
           "name": "Overloop",
           "open_sides": [
             "south",
-            "east"
-          ]
-        },
-        {
-          "id": "r10_trapgat_west",
-          "type": "stairwell",
-          "rect": [-3.25, 12.75, 10.5, 1.85],
-          "wall": "gang_muur",
-          "floor": "gang_vloer",
-          "ceiling": {
-            "type": "flat",
-            "material": "plafond"
-          },
-          "open_sides": [
-            "south",
             "west"
           ],
-          "furnish": false
+          "balustrade": [
+            "west"
+          ],
+          "balustrade_gaps": {
+            "west": [
+              [12.75, 14.6]
+            ]
+          }
         },
         {
           "id": "r10_overloop",
           "type": "corridor",
-          "rect": [-6.75, 14.6, 14, 4.15],
+          "rect": [-6.75, 16.75, 14, 2.5],
           "wall": "gang_muur",
           "floor": "gang_vloer",
           "ceiling": {
@@ -2767,7 +2914,7 @@
           ],
           "balustrade_gaps": {
             "north": [
-              [-6.75, -2.25]
+              [3.75, 7.25]
             ]
           }
         },
@@ -2793,7 +2940,7 @@
         {
           "id": "r10_teken_spouw_n",
           "type": "stairwell",
-          "rect": [-7.65, 12.75, 0.9, 3.25],
+          "rect": [-7.65, 12.75, 0.9, 4.45],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -2805,7 +2952,7 @@
         {
           "id": "r10_teken_doorgang",
           "type": "room",
-          "rect": [-7.65, 16.0, 0.9, 1.2],
+          "rect": [-7.65, 17.2, 0.9, 1.6],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -2817,7 +2964,7 @@
         {
           "id": "r10_teken_spouw_z",
           "type": "stairwell",
-          "rect": [-7.65, 17.2, 0.9, 9.05],
+          "rect": [-7.65, 18.8, 0.9, 7.45],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -2829,7 +2976,7 @@
         {
           "id": "r10_dramalokaal",
           "type": "classroom",
-          "rect": [-6.75, 18.75, 14, 7.5],
+          "rect": [-6.75, 19.25, 14, 7],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -3004,7 +3151,7 @@
         {
           "id": "r10_deur_tekenlokaal",
           "label": "Deur",
-          "at": [-7.65, 16.6],
+          "at": [-7.65, 18.0],
           "axis": "z",
           "width": 1.0,
           "locked": false,
@@ -3013,7 +3160,7 @@
         {
           "id": "r10_opening_doorgang_teken",
           "label": "",
-          "at": [-6.75, 16.6],
+          "at": [-6.75, 18.0],
           "axis": "z",
           "width": 1.0,
           "locked": false,
@@ -3023,7 +3170,7 @@
         {
           "id": "r10_boog_overloop_westvleugel",
           "label": "",
-          "at": [7.25, 15.55],
+          "at": [7.25, 14.8],
           "axis": "z",
           "width": 1.6,
           "locked": false,
@@ -3033,7 +3180,7 @@
         {
           "id": "r10_deur_dramalokaal",
           "label": "Deur",
-          "at": [-4.5, 18.75],
+          "at": [-4.5, 19.25],
           "axis": "x",
           "width": 1.0,
           "locked": false,
@@ -4389,13 +4536,13 @@
         {
           "id": "examenzolder",
           "type": "exam_attic",
-          "rect": [0, 9.75, 22, 11],
+          "rect": [0, 12.75, 22, 8],
           "wall": "zolder_muur",
           "floor": "zolder_vloer",
           "ceiling": {
             "type": "pitched",
             "ridge_axis": "x",
-            "knee_height": 1,
+            "knee_height": 1.5,
             "ridge_height": 5,
             "material": "dak",
             "beam_material": "balk",
@@ -4439,7 +4586,7 @@
         {
           "id": "route_berging_zolder",
           "type": "room",
-          "rect": [-4, 12.15, 4, 4],
+          "rect": [-4, 12.75, 4, 4],
           "wall": "lokaal_muur",
           "floor": "zolder_vloer",
           "ceiling": {
@@ -4472,7 +4619,7 @@
       "windows": [],
       "lights": [
         {
-          "at": [3.5, 15.25, 2.44],
+          "at": [3.5, 16.75, 2.44],
           "rot": 90,
           "state": "on",
           "group": "blackout",
@@ -4481,7 +4628,7 @@
           "color": "#eef2ff"
         },
         {
-          "at": [8.5, 15.25, 2.44],
+          "at": [8.5, 16.75, 2.44],
           "rot": 90,
           "state": "flicker",
           "group": "blackout",
@@ -4490,7 +4637,7 @@
           "color": "#eef2ff"
         },
         {
-          "at": [13.5, 15.25, 2.44],
+          "at": [13.5, 16.75, 2.44],
           "rot": 90,
           "state": "on",
           "group": "blackout",
@@ -4499,7 +4646,7 @@
           "color": "#eef2ff"
         },
         {
-          "at": [18.5, 15.25, 2.44],
+          "at": [18.5, 16.75, 2.44],
           "rot": 90,
           "state": "on",
           "group": "blackout",
@@ -4633,10 +4780,11 @@
       "type": "straight",
       "level": "begane_grond",
       "to": "eerste",
-      "rect": [-3.25, 12.9, 9.5, 1.7],
-      "start": "east",
-      "balustrade": true,
+      "rect": [-6.25, 12.9, 10.0, 1.7],
+      "start": "west",
+      "balustrade": "right",
       "top_landing": 1.0,
+      "holes": false,
       "label": "Trap naar tekenen en drama"
     }
   ],
