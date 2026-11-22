@@ -81,7 +81,8 @@ Boven elke deur aan de kant van een gang, hal of trappenhuis hangt een groen noo
 - `hinge`: `start` (standaard, scharnier aan de lage kant: links bij `axis: x`, boven bij `axis: z`) of `end`.
 - `swing`: `1` (standaard, draait open naar -z of -x: boven of links op de kaart) of `-1`.
 
-De editor tekent `double`, `hinge` en `swing` al en bewaart ze. De deur in het spel (`scripts/world/door.gd`) leest ze nog niet: daar is elke deur één blad met het scharnier aan de lage kant.
+- `style`: uiterlijk: `lokaal` of `glas_2x2` (crème, 2 x 2 glas, panelen), `voordeur` (groen), `admin` (groene dubbele deur met bovenlicht), `glas` (glazen deur in een stalen kader), `zwart` (dichte zwarte deur). Zonder `style`: groen bij `material: deur_groen` of een uitgang, admin naast een ruimte met naam "Administratie", anders lokaal.
+- `arch`: `none` of `round`. Een deur of doorgang in een muur van de hal krijgt vanzelf een halfrond bovenlicht (of een rondboog als dat niet past).
 
 ## Raam (`windows[]`)
 
@@ -90,7 +91,7 @@ De editor tekent `double`, `hinge` en `swing` al en bewaart ze. De deur in het s
   "width": 1.4, "sill": 1.25, "top": 3.4, "frame": "kozijn", "glass": "nachtglas" }
 ```
 
-`count` en `step` maken een rij ramen. Glas werpt geen schaduw, dus het maanlicht valt erdoor naar binnen.
+`count` en `step` maken een rij ramen. Ramen in de hal en in een groot trappenhuis krijgen vanzelf een rondboog (trappenhuis: glas-in-lood); `arch` (`none`, `round` of een pijlhoogte) gaat voor. Glas werpt geen schaduw, dus het maanlicht valt erdoor naar binnen.
 
 ## Lamp (`lights[]`)
 
@@ -109,7 +110,8 @@ Alles is procedureel (shader `shaders/surface.gdshader`), dus er zijn geen textu
 
 | veld | betekenis |
 |---|---|
-| `pattern` | `plaster`, `paint`, `stone`, `brick`, `planks`, `wainscot` (tegellambrisering met motief), `checker`, `cross` (cementtegels met kruismotief), `hall`, `marble` (zwart-wit stroken) |
+| `pattern` | `plaster`, `paint`, `stone`, `brick`, `planks`, `wainscot` (tegellambrisering met motief), `checker`, `cross` (cementtegels met kruismotief), `hall`, `marble` (zwart-wit stroken), `hal_tegel` (grijs-wit marmer), `gang_tegel` (crème met oker), `lood` (glas-in-lood), `muurschildering` |
+| `motif_kind` | motief van `wainscot`: `rond`, `ster` (gangen), `delfts` (hal, trappenhuis) |
 | `base`, `accent`, `grout` | hoofdkleur, tegelkleur, voegkleur |
 | `motif`, `motif_strength` | kleur en sterkte van het tegelmotief |
 | `rail` | kleur van de lijst boven de lambrisering |
@@ -127,7 +129,7 @@ Uit de plattegrond-editor. Het spel gebruikt ze nog niet; ze zijn de opdracht vo
 ```
 
 `type`:
-- `beeld`: gipsen figuur op een groene sokkel.
+- `beeld`: gipsen beeld (3D-scan van een antiek afgietsel) op een groene houten sokkel. `model` kiest het beeld: `discuswerper`, `augustus`, `venus_van_milo`, `sofokles`, `demeter_zittend`, `sileen_met_kind`, `penelope_zittend`, `athena_giustiniani`; zonder `model` gaan ze in die volgorde van noord naar zuid.
 - `sleutel`: met `key` (de sleutel-id van een deur) en `label`.
 - `verstopplek`: kast, met `yaw` in graden (de deur wijst die kant op).
 - `docent`: startplek, met `who` (id uit `data/characters.json`). Docenten zonder markering patrouilleren op hun `home_level`.
@@ -145,6 +147,7 @@ Getekend in de editor, gebouwd vanaf mijlpaal 2.
 `level` is de onderste verdieping, `to` de bovenste. `start` is de kant waar je onderaan opstapt (`north`, `south`, `west`, `east`); bij een wenteltrap is `end` de kant waar je bovenaan uitstapt. De vloer erboven krijgt vanzelf een gat.
 
 - `switchback`: twee steekbomen langs de lange muren met een open trapgat ertussen en een bordes over de volle breedte aan de overkant. `flight_width` is de breedte van een steekboom (standaard hooguit 2,4 m; de rest is trapgat). Dichte treden met een neus, een schuine onderplaat, stenen balustrades met trappalen langs het trapgat en een houten leuning op beugels langs de muur. Staat er aan de buitenkant geen muur, dan komt daar ook een balustrade. Op de verdieping erboven staat een balustrade rond het trapgat waar de vloer doorloopt (niet tegen een muur). Trappen in dezelfde rechthoek op elkaar vormen één trappenhuis; de bovenste begint op een opstapbordes.
+- Bordestrap: `pillars` (standaard aan) zet stenen pijlers bij het bordes, `vault` (standaard aan) een kruisgewelf boven het bovenste trappenhuis, `mural` (standaard alleen bij `grote_trap`) een muurschilderij op de bordesmuur.
 - `spiral`: treden rond een achthoekige kolom binnen een ronde muur, met een doorgang bij `start`. Houten leuning langs de muur en een touwleuning rond de kolom. Bovenaan een ronde balustrade, open aan de uitstapkant `end`, en een dwarse balustrade voorbij de bovenste tree.
 
 Let op: de deur naar een trappenhuis op een hogere verdieping moet uitkomen op het bovenbordes. Dat is het stuk tussen de opstapkant en het begin van de dalende steekboom, aan de kant `v = breedte` (rechts als je bij `start` naar binnen kijkt). Beneden kom je binnen waar je wilt.

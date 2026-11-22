@@ -10,6 +10,8 @@ var energy := 1.4
 var light_range := 8.0
 var color := Color(1.0, 0.82, 0.58)
 var cast_shadow := true
+## Soort: "bulb" (peertje aan snoer), "dome" (koepellamp), "tube" (tl-balk), "globe" (bol),
+## "wall" (wandlamp op een console; lokale +z wijst van de muur af).
 ## Lengte van het snoer (alleen bij fixture "bulb").
 var hang := 0.9
 
@@ -78,6 +80,24 @@ func _ready() -> void:
 			mesh.mesh = sm
 			_add_cord()
 			light_drop = -0.12
+		"wall":
+			# wandlamp zoals in het trappenhuis: stenen console met een rechthoekige kap erop,
+			# de voorkant van de lamp wijst naar lokale +z (weg van de muur)
+			var console := MeshInstance3D.new()
+			var cb := BoxMesh.new()
+			cb.size = Vector3(0.2, 0.16, 0.14)
+			console.mesh = cb
+			console.position = Vector3(0, -0.13, 0.07)
+			var stone := StandardMaterial3D.new()
+			stone.albedo_color = Color(0.72, 0.68, 0.6)
+			stone.roughness = 0.8
+			console.material_override = stone
+			add_child(console)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.26, 0.11, 0.16)
+			mesh.mesh = bm
+			mesh.position = Vector3(0, 0.0, 0.09)
+			light_drop = 0.05
 		_:
 			var sm := SphereMesh.new()
 			sm.radius = 0.06
@@ -108,6 +128,8 @@ func _ready() -> void:
 	_light.shadow_normal_bias = 1.2
 	_light.light_volumetric_fog_energy = 0.6
 	_light.position.y = light_drop
+	if fixture == "wall":
+		_light.position.z = 0.35
 	add_child(_light)
 
 	_hum = AudioStreamPlayer3D.new()

@@ -2,14 +2,15 @@
   "_uitleg": "Materialenbibliotheek. Gaat voor de materialen in building.json; voeg hier nieuwe toe. Textures: assets/textures (CC0, ambientCG).",
   "gang_muur": {
     "pattern": "wainscot",
+    "motif_kind": "ster",
     "base": "#eeeae0",
-    "accent": "#e6dcc3",
-    "motif": "#b9784a",
-    "motif_strength": 0.7,
-    "grout": "#d5cdbb",
+    "accent": "#ece2c9",
+    "motif": "#c47a3c",
+    "motif_strength": 0.85,
+    "grout": "#d8cfbd",
     "rail": "#f2efe8",
     "tile_size": 0.15,
-    "wainscot_height": 1.2,
+    "wainscot_height": 1.25,
     "grime": 0.2,
     "pbr": "PaintedPlaster017",
     "pbr_scale": 3.0,
@@ -17,16 +18,16 @@
     "normal_strength": 0.15
   },
   "gang_vloer": {
-    "pattern": "cross",
-    "base": "#e3d8c0",
-    "accent": "#94653a",
-    "grout": "#c3b8a2",
-    "tile_size": 0.17,
-    "grime": 0.25,
+    "pattern": "gang_tegel",
+    "base": "#ece5d3",
+    "accent": "#c9a052",
+    "grout": "#cdc4b0",
+    "tile_size": 0.15,
+    "grime": 0.22,
     "roughness": 0.5,
     "pbr": "Concrete034",
     "pbr_scale": 1.2,
-    "pbr_strength": 0.5
+    "pbr_strength": 0.35
   },
   "plafond": {
     "pattern": "plaster",
@@ -93,7 +94,7 @@
   },
   "deur": {
     "pattern": "paint",
-    "base": "#e9e6dd",
+    "base": "#e6e0c0",
     "roughness": 0.45,
     "grime": 0.15,
     "pbr": "PaintedPlaster017",
@@ -116,21 +117,29 @@
     "grime": 0.08
   },
   "hal_vloer": {
-    "pattern": "marble",
-    "base": "#ece8e0",
-    "accent": "#1c1c1c",
-    "grout": "#a39d93",
-    "tile_size": 0.3,
+    "pattern": "hal_tegel",
+    "base": "#e9e6e0",
+    "accent": "#6b6e71",
+    "grout": "#8f8b84",
+    "tile_size": 0.33,
     "grime": 0.05,
+    "roughness": 0.25,
     "pbr": "Marble021",
-    "pbr2": "Marble016",
     "pbr_scale": 1.2,
-    "pbr_mode": "full"
+    "pbr_strength": 0.35
   },
   "hal_muur": {
-    "pattern": "paint",
-    "base": "#eeeae2",
-    "grime": 0.15,
+    "pattern": "wainscot",
+    "motif_kind": "delfts",
+    "base": "#eeeae0",
+    "accent": "#eeede6",
+    "motif": "#22357f",
+    "motif_strength": 1.0,
+    "grout": "#c9c8c0",
+    "rail": "#2c3040",
+    "tile_size": 0.14,
+    "wainscot_height": 1.3,
+    "grime": 0.12,
     "pbr": "PaintedPlaster017",
     "pbr_scale": 3.0,
     "pbr_strength": 0.15,
@@ -138,28 +147,32 @@
   },
   "trap_muur": {
     "pattern": "wainscot",
+    "motif_kind": "delfts",
     "base": "#eeeae2",
-    "accent": "#dfe5ec",
-    "motif": "#2e4f8f",
+    "accent": "#eeede6",
+    "motif": "#22357f",
     "motif_strength": 1.0,
-    "grout": "#c9cdd2",
-    "rail": "#f0eee8",
+    "grout": "#c9c8c0",
+    "rail": "#2c3040",
     "tile_size": 0.14,
-    "wainscot_height": 1.4,
-    "grime": 0.2,
+    "wainscot_height": 1.45,
+    "grime": 0.15,
     "pbr": "PaintedPlaster017",
     "pbr_scale": 3.0,
     "pbr_strength": 0.15,
     "normal_strength": 0.15
   },
   "trap_vloer": {
-    "pattern": "paint",
-    "base": "#3a3d42",
-    "roughness": 0.35,
-    "grime": 0.15,
+    "pattern": "gang_tegel",
+    "base": "#ece5d3",
+    "accent": "#c9a052",
+    "grout": "#cdc4b0",
+    "tile_size": 0.15,
+    "grime": 0.22,
+    "roughness": 0.5,
     "pbr": "Concrete034",
-    "pbr_scale": 1.5,
-    "pbr_strength": 0.6
+    "pbr_scale": 1.2,
+    "pbr_strength": 0.35
   },
   "traptrede": {
     "pattern": "paint",
@@ -172,12 +185,12 @@
   },
   "balustrade": {
     "pattern": "stone",
-    "base": "#d9cfbd",
-    "grout": "#c4b9a6",
-    "grime": 0.3,
+    "base": "#aba699",
+    "grout": "#9a958a",
+    "grime": 0.35,
     "pbr": "Concrete034",
     "pbr_scale": 1.0,
-    "pbr_strength": 0.5
+    "pbr_strength": 0.6
   },
   "buiten_grond": {
     "pattern": "checker",
@@ -202,5 +215,135 @@
     "base": "#6e3a2c",
     "grout": "#8a8076",
     "grime": 0.4
+  },
+  "trap_tegels": {
+    "pattern": "wainscot",
+    "motif_kind": "delfts",
+    "base": "#eeeae2",
+    "accent": "#eeede6",
+    "motif": "#22357f",
+    "motif_strength": 1.0,
+    "grout": "#c9c8c0",
+    "rail": "#2c3040",
+    "tile_size": 0.14,
+    "wainscot_height": 99.0,
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15,
+    "_uitleg": "tegels die met de trap mee omhoog lopen: alles tegel"
+  },
+  "gewelf": {
+    "pattern": "brick",
+    "base": "#d8b36c",
+    "grout": "#cbb68e",
+    "grime": 0.15,
+    "roughness": 0.85,
+    "_uitleg": "gele baksteen van de kruisgewelven"
+  },
+  "glas_in_lood": {
+    "pattern": "lood",
+    "base": "#e4ecd8",
+    "accent": "#e9dfa6",
+    "grout": "#34332f",
+    "tile_size": 0.34,
+    "roughness": 0.1,
+    "grime": 0.0,
+    "emission": 0.06,
+    "cast_shadow": false
+  },
+  "deur_creme": {
+    "pattern": "paint",
+    "base": "#e7e2c4",
+    "roughness": 0.45,
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.5,
+    "pbr_strength": 0.4
+  },
+  "hardsteen_grijs": {
+    "pattern": "paint",
+    "base": "#b9bbb7",
+    "roughness": 0.5,
+    "grime": 0.25,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.45,
+    "_uitleg": "sokkels van de zuilen in de hal, pijlers van de grote trap"
+  },
+  "zuil_zandsteen": {
+    "pattern": "paint",
+    "base": "#c9bc9f",
+    "roughness": 0.7,
+    "grime": 0.2,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.4,
+    "pbr_strength": 0.55
+  },
+  "deur_paneel": {
+    "pattern": "paint",
+    "base": "#b7ccb4",
+    "roughness": 0.5,
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.5,
+    "pbr_strength": 0.3
+  },
+  "deur_groen": {
+    "pattern": "paint",
+    "base": "#6b9880",
+    "roughness": 0.45,
+    "grime": 0.18,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.5,
+    "pbr_strength": 0.3
+  },
+  "deurmat": {
+    "pattern": "paint",
+    "base": "#2a3550",
+    "roughness": 0.95,
+    "grime": 0.1
+  },
+  "sokkel": {
+    "pattern": "paint",
+    "base": "#5f8f74",
+    "roughness": 0.5,
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.3
+  },
+  "sokkel_rand": {
+    "pattern": "paint",
+    "base": "#4e7a62",
+    "roughness": 0.5,
+    "grime": 0.15
+  },
+  "muurschildering": {
+    "pattern": "muurschildering",
+    "base": "#d8cfb8",
+    "tile_size": 2.6,
+    "wainscot_height": 3.95,
+    "roughness": 0.9,
+    "grime": 0.25,
+    "_uitleg": "vaag muurschilderij boven het bordes van de grote trap: onderkant 3,95 m boven de onderste vloer, 2,6 m hoog"
+  },
+  "messing": {
+    "pattern": "paint",
+    "base": "#b08a46",
+    "roughness": 0.25,
+    "grime": 0.05,
+    "_uitleg": "koperen leuning langs de tegels van de grote trap"
+  },
+  "trap_pijler": {
+    "pattern": "stone",
+    "base": "#a7a69f",
+    "grout": "#9b9a93",
+    "grime": 0.35,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.55,
+    "_uitleg": "vierkante pijlers van grijze natuursteen bij de grote trap"
   }
 }

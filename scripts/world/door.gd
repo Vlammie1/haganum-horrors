@@ -44,6 +44,22 @@ var hinge_sign := -1.0
 ## 0 = van de opener af, 1 = naar lokale -z, -1 = naar lokale +z.
 var swing := 0
 var locked_by_player := false
+## Uiterlijk, zoals op de foto's van het gebouw:
+##   lokaal    crème, 2 x 2 glas boven, twee panelen onder (alle gewone lokaaldeuren)
+##   voordeur  groen, 2 x 2 glas, lichtgroene panelen, messing klink, deurdranger
+##   admin     groene dubbele deur met 2 x 3 glas per blad (administratie)
+##   zwart     dichte zwarte deur met vier panelen (dramalokaal)
+##   glas      glazen deur in een smal stalen kozijn ("style": "glas" of "glass", of "glass": true)
+## "style" in building.json gaat voor; anders volgt het uit het materiaal en "exit".
+var style := "lokaal"
+## Hoogte van een recht bovenlicht boven de deur (het glas zelf maakt de bouwer).
+var transom := 0.0
+## Rondboognis boven de deur (lokaaldeuren aan een gang).
+var arch_niche := false
+## Materiaal van de panelen (lichter groen bij groene deuren); null = hetzelfde als het blad.
+var panel_material: Material = null
+static var _mats := {}
+static var _mesh_cache := {}
 
 var _leaves: Array = []   # per blad: {hinge, body, mesh, size, sign}
 var _hinge: Node3D
@@ -75,8 +91,23 @@ func setup(def: Dictionary, defaults: Dictionary, wall_t: float, mat: Material) 
 	exit = bool(def.get("exit", false))
 	width = float(def.get("width", defaults.get("door_width", 1.0)))
 	height = float(def.get("height", defaults.get("door_height", 2.15)))
-	wall_depth = wall_t * 2.0
+	wall_depth = float(def.get("frame_depth", wall_t * 2.0))
 	material = mat
+	transom = float(def.get("transom", 0.0))
+	arch_niche = bool(def.get("arch_niche", false))
+	var mat_name := String(def.get("material", ""))
+	if def.has("style"):
+		style = String(def["style"])
+	elif mat_name == "deur_groen" or exit:
+		style = "voordeur"
+	elif mat_name.contains("glas") or bool(def.get("glass", false)):
+		style = "glas"
+	if style in ["glass", "glazen"]:
+		style = "glas"
+	elif style in ["glas_2x2", "creme", "crème"]:
+		style = "lokaal"
+	elif style in ["black", "dicht_zwart"]:
+		style = "zwart"
 	double = bool(def.get("double", false)) and not kickable
 	# lage kant: links (-x) bij axis x; bij axis z draait de deur 90 graden en is de lage kant lokaal +x
 	var low := -1.0 if String(def.get("axis", "x")) != "z" else 1.0
@@ -123,59 +154,189 @@ func _add_leaf(hs: float, leaf_w: float) -> void:
 	_leaves.append({"hinge": hinge, "body": body, "mesh": mi, "size": size, "sign": hs})
 
 
-## Paneel met een ruitje bovenin en een klink aan de kant zonder scharnier (knob_side -1 of 1).
+## Gedeelde materialen voor glas, beslag en kozijn (één keer voor alle deuren).
+static func _shared(kind: String) -> Material:
+	if _mats.has(kind):
+		return _mats[kind]
+	var m := StandardMaterial3D.new()
+	match kind:
+		"glass":
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(0.5, 0.58, 0.62, 0.22)
+			m.roughness = 0.05
+			m.metallic = 0.3
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"brass":
+			m.albedo_color = Color(0.72, 0.6, 0.34)
+			m.metallic = 0.9
+			m.roughness = 0.3
+		"steel":
+			m.albedo_color = Color(0.62, 0.64, 0.66)
+			m.metallic = 0.8
+			m.roughness = 0.35
+		"dark":
+			m.albedo_color = Color(0.12, 0.12, 0.12)
+			m.roughness = 0.5
+		_:
+			m.albedo_color = Color(0.9, 0.89, 0.84)
+			m.roughness = 0.55
+	_mats[kind] = m
+	return m
+
+
+## Het deurblad volgens de stijl (zie bovenaan), als één mesh met vier oppervlakken: hout,
+## panelen, glas en beslag. Dezelfde maat en stijl delen één mesh.
 func _door_mesh(size: Vector3, knob_side: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box := BoxMesh.new()
-	box.size = size
-	st.append_from(box, 0, Transform3D.IDENTITY)
-	var mesh := st.commit()
-	mesh.surface_set_material(0, material)
+	var key := "%s|%.3f|%.3f|%d|%d|%d" % [style, size.x, size.y, int(knob_side), material.get_instance_id() if material else 0, panel_material.get_instance_id() if panel_material else 0]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var wood := SurfaceTool.new()
+	var panel := SurfaceTool.new()
 	var glass := SurfaceTool.new()
-	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var gb := BoxMesh.new()
-	gb.size = Vector3(size.x * 0.5, size.y * 0.22, size.z + 0.01)
-	glass.append_from(gb, 0, Transform3D(Basis(), Vector3(0, size.y * 0.27, 0)))
-	glass.commit(mesh)
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.05, 0.07, 0.08)
-	gm.roughness = 0.05
-	gm.metallic = 0.3
-	mesh.surface_set_material(1, gm)
-	var knob := SurfaceTool.new()
-	knob.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var kb := BoxMesh.new()
-	kb.size = Vector3(0.12, 0.03, size.z + 0.08)
-	knob.append_from(kb, 0, Transform3D(Basis(), Vector3(knob_side * (size.x * 0.5 - 0.1), -0.08, 0)))
-	knob.commit(mesh)
-	var km := StandardMaterial3D.new()
-	km.albedo_color = Color(0.6, 0.55, 0.4)
-	km.metallic = 0.9
-	km.roughness = 0.35
-	mesh.surface_set_material(2, km)
+	var metal := SurfaceTool.new()
+	for st: SurfaceTool in [wood, panel, glass, metal]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var used := {}
+	var box := func(st: SurfaceTool, pos: Vector3, s: Vector3) -> void:
+		used[st] = true
+		var bm := BoxMesh.new()
+		bm.size = s
+		st.append_from(bm, 0, Transform3D(Basis(), pos))
+	var w := size.x
+	var h := size.y
+	var t := size.z
+	var y0 := -h * 0.5
+	if style == "glas":
+		# glazen deur: smal kozijn van aluminium rondom, één grote ruit, stang als greep
+		var f := 0.07
+		box.call(metal, Vector3(-w * 0.5 + f * 0.5, 0, 0), Vector3(f, h, t))
+		box.call(metal, Vector3(w * 0.5 - f * 0.5, 0, 0), Vector3(f, h, t))
+		box.call(metal, Vector3(0, h * 0.5 - f * 0.5, 0), Vector3(w - 2 * f, f, t))
+		box.call(metal, Vector3(0, y0 + 0.11, 0), Vector3(w - 2 * f, 0.22, t))
+		box.call(glass, Vector3(0, 0.05, 0), Vector3(w - 2 * f, h - 0.29, 0.012))
+		for sgn: float in [-1.0, 1.0]:
+			box.call(metal, Vector3(knob_side * (w * 0.5 - 0.14), 0.0, sgn * 0.06), Vector3(0.03, 0.9, 0.03))
+	elif style == "zwart":
+		# dicht blad met vier verdiepte panelen, geen glas
+		box.call(wood, Vector3.ZERO, Vector3(w, h, t))
+		var pw2 := (w - 0.11 * 3.0) * 0.5
+		for row: float in [-1.0, 1.0]:
+			var py := row * h * 0.22 + 0.02
+			var ph := h * 0.36
+			for k: float in [-1.0, 1.0]:
+				var cx := k * (pw2 * 0.5 + 0.055)
+				for sgn: float in [-1.0, 1.0]:
+					box.call(panel, Vector3(cx, py, sgn * (t * 0.5 + 0.002)), Vector3(pw2 - 0.06, ph - 0.06, 0.006))
+					box.call(wood, Vector3(cx, py - ph * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(pw2 + 0.02, 0.03, 0.012))
+					box.call(wood, Vector3(cx, py + ph * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(pw2 + 0.02, 0.03, 0.012))
+		var kx2 := knob_side * (w * 0.5 - 0.075)
+		for sgn: float in [-1.0, 1.0]:
+			box.call(metal, Vector3(kx2, y0 + 0.98, sgn * (t * 0.5 + 0.005)), Vector3(0.045, 0.2, 0.01))
+			box.call(metal, Vector3(kx2 - knob_side * 0.05, y0 + 1.02, sgn * (t * 0.5 + 0.035)), Vector3(0.12, 0.022, 0.022))
+	else:
+		var green := style in ["voordeur", "admin"]
+		var cols := 2
+		var rows := 3 if style == "admin" else 2
+		var stile := 0.11 if w > 0.7 else 0.08
+		var top_rail := 0.11
+		var mid := y0 + h * (0.46 if green else 0.5)
+		var mid_rail := 0.16
+		var bottom := 0.22
+		# onderste deel dicht, met panelen; bovenste deel stijlen en glas in roeden
+		box.call(wood, Vector3(0, (y0 + mid + mid_rail * 0.5) * 0.5, 0), Vector3(w, mid + mid_rail * 0.5 - y0, t))
+		var g0 := mid + mid_rail * 0.5
+		var g1 := h * 0.5 - top_rail
+		box.call(wood, Vector3(-w * 0.5 + stile * 0.5, (g0 + g1) * 0.5, 0), Vector3(stile, g1 - g0, t))
+		box.call(wood, Vector3(w * 0.5 - stile * 0.5, (g0 + g1) * 0.5, 0), Vector3(stile, g1 - g0, t))
+		box.call(wood, Vector3(0, h * 0.5 - top_rail * 0.5, 0), Vector3(w, top_rail, t))
+		var gw := w - stile * 2.0
+		box.call(glass, Vector3(0, (g0 + g1) * 0.5, 0), Vector3(gw, g1 - g0, 0.01))
+		for i in range(1, cols):
+			box.call(wood, Vector3(-gw * 0.5 + gw * i / cols, (g0 + g1) * 0.5, 0), Vector3(0.045, g1 - g0, t * 0.8))
+		for j in range(1, rows):
+			box.call(wood, Vector3(0, g0 + (g1 - g0) * j / rows, 0), Vector3(gw, 0.045, t * 0.8))
+		# glaslatten rond het glas (beide kanten)
+		for sgn: float in [-1.0, 1.0]:
+			box.call(wood, Vector3(0, g0 + 0.012, sgn * t * 0.45), Vector3(gw, 0.025, 0.012))
+			box.call(wood, Vector3(0, g1 - 0.012, sgn * t * 0.45), Vector3(gw, 0.025, 0.012))
+		# twee verdiepte panelen naast elkaar, met een lijst eromheen
+		var p0 := y0 + bottom
+		var p1 := mid - mid_rail * 0.5
+		var pw := (w - stile * 3.0) * 0.5
+		for k: float in [-1.0, 1.0]:
+			var cx := k * (pw * 0.5 + stile * 0.5)
+			for sgn: float in [-1.0, 1.0]:
+				box.call(panel, Vector3(cx, (p0 + p1) * 0.5, sgn * (t * 0.5 + 0.002)), Vector3(pw - 0.06, p1 - p0 - 0.06, 0.006))
+				box.call(wood, Vector3(cx, p0, sgn * (t * 0.5 + 0.006)), Vector3(pw + 0.02, 0.03, 0.012))
+				box.call(wood, Vector3(cx, p1, sgn * (t * 0.5 + 0.006)), Vector3(pw + 0.02, 0.03, 0.012))
+				box.call(wood, Vector3(cx - pw * 0.5, (p0 + p1) * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(0.03, p1 - p0, 0.012))
+				box.call(wood, Vector3(cx + pw * 0.5, (p0 + p1) * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(0.03, p1 - p0, 0.012))
+		# klink met schild aan beide kanten, en bij groene deuren een deurdranger bovenaan
+		var kx := knob_side * (w * 0.5 - 0.075)
+		var ky := y0 + 1.02
+		for sgn: float in [-1.0, 1.0]:
+			box.call(metal, Vector3(kx, ky - 0.04, sgn * (t * 0.5 + 0.005)), Vector3(0.045, 0.2, 0.01))
+			box.call(metal, Vector3(kx - knob_side * 0.05, ky, sgn * (t * 0.5 + 0.035)), Vector3(0.12, 0.022, 0.022))
+			box.call(metal, Vector3(kx, ky, sgn * (t * 0.5 + 0.02)), Vector3(0.022, 0.022, 0.035))
+		if green:
+			box.call(metal, Vector3(-knob_side * (w * 0.5 - 0.22), h * 0.5 - 0.07, -t * 0.5 - 0.03), Vector3(0.3, 0.06, 0.06))
+	var mesh := ArrayMesh.new()
+	var leaf_mat: Material = _shared("dark") if style == "zwart" else material
+	var mats: Array = [leaf_mat, panel_material if panel_material else leaf_mat, _shared("glass"), _shared("steel" if style in ["glas", "zwart"] else "brass")]
+	var tools := [wood, panel, glass, metal]
+	for i in tools.size():
+		if not used.has(tools[i]):
+			continue
+		# een SurfaceTool zonder geometrie geeft een lege array (of null op de plek van de
+		# hoekpunten): eerst controleren, dan pas omzetten
+		var arrays := (tools[i] as SurfaceTool).commit_to_arrays()
+		if arrays.size() <= Mesh.ARRAY_VERTEX or arrays[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if verts.is_empty():
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[i])
+	_mesh_cache[key] = mesh
 	return mesh
 
 
+## Kozijn met architraaf aan beide kanten; bij een bovenlicht loopt het door tot boven het glas.
+## Lokaaldeuren in een gang krijgen erboven een rondboognis, zoals op de foto's.
 func _build_frame() -> void:
-	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.86, 0.85, 0.81)
-	frame_mat.roughness = 0.55
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var d := wall_depth + 0.04
-	var parts := [
-		[Vector3(0.08, height + 0.08, d), Vector3(-width * 0.5 - 0.04, (height + 0.08) * 0.5, 0)],
-		[Vector3(0.08, height + 0.08, d), Vector3(width * 0.5 + 0.04, (height + 0.08) * 0.5, 0)],
-		[Vector3(width + 0.16, 0.08, d), Vector3(0, height + 0.04, 0)],
-	]
-	for p in parts:
+	var top := height + transom
+	var add := func(size: Vector3, pos: Vector3, basis := Basis()) -> void:
 		var b := BoxMesh.new()
-		b.size = p[0]
-		st.append_from(b, 0, Transform3D(Basis(), p[1]))
+		b.size = size
+		st.append_from(b, 0, Transform3D(basis, pos))
+	add.call(Vector3(0.08, top + 0.08, d), Vector3(-width * 0.5 - 0.04, (top + 0.08) * 0.5, 0))
+	add.call(Vector3(0.08, top + 0.08, d), Vector3(width * 0.5 + 0.04, (top + 0.08) * 0.5, 0))
+	add.call(Vector3(width + 0.16, 0.08, d), Vector3(0, top + 0.04, 0))
+	if wall_depth > 0.2:
+		# architraaf: platte lijst rond de opening op beide muurvlakken
+		for sgn: float in [-1.0, 1.0]:
+			var z := sgn * (wall_depth * 0.5 + 0.012)
+			add.call(Vector3(0.1, top + 0.14, 0.024), Vector3(-width * 0.5 - 0.11, (top + 0.14) * 0.5, z))
+			add.call(Vector3(0.1, top + 0.14, 0.024), Vector3(width * 0.5 + 0.11, (top + 0.14) * 0.5, z))
+			add.call(Vector3(width + 0.42, 0.12, 0.03), Vector3(0, top + 0.1, z))
+			if arch_niche:
+				# rondboog boven de deur: een lijst langs een halve cirkel
+				var r := width * 0.5 + 0.16
+				var cy := top + 0.16
+				var segs := 12
+				for k in segs:
+					var a0 := PI * k / segs
+					var a1 := PI * (k + 1) / segs
+					var p0 := Vector2(cos(a0), sin(a0)) * r
+					var p1 := Vector2(cos(a1), sin(a1)) * r
+					var m := (p0 + p1) * 0.5
+					add.call(Vector3((p1 - p0).length() + 0.01, 0.08, 0.03), Vector3(m.x, cy + m.y, z), Basis(Vector3(0, 0, 1), atan2(p1.y - p0.y, p1.x - p0.x)))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = frame_mat
+	mi.material_override = _shared("frame")
 	add_child(mi)
 
 
