@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "predev": "python3 tools/make_textures.py",
+    "predev": "node tools/textures.mjs",
     "dev": "vite",
-    "build": "python3 tools/make_textures.py && tsc --noEmit && vite build",
+    "build": "node tools/textures.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit"
   },
