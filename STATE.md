@@ -2,6 +2,19 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 10): hal, deuren, ramen, trappenhuis
+
+- **Hal** (`hall_builder.gd`): ronde zandstenen zuilen met kapiteel op hoge grijze hardstenen sokkels, gladde rondbogen met witte lijst (`_arch_fill`), consoles waar de boog op de muur rust, balken met consoles, lange banken voor de radiatoren. Vloer grijs-wit marmer (`hal_tegel`), Delftse tegels tot 1,3 m (`motif_kind: delfts`). Ramen in de hal zijn rondboogramen met vakken van ongeveer 30 x 40 cm.
+- **Beelden** (`marker_builder.gd`): groene houten sokkel in twee treden met zwart naambordje, witte plaat, staande figuren met gewaad en slip, het vierde zit; één mesh per beeld.
+- **Hoofdingang**: wit tochtportaal (paneelwerk, glas in roeden, schuine hoeken, kroonlijst, bovenlicht) met een echte groene deur aan de halkant (`<id>_portaal`), deurmatten. De voordeur blijft de uitgang met alle sleutels.
+- **Doorgangen uit de hal**: halfrond bovenlicht met waaier en opengeslagen groene dubbele deuren; lage bogen (naar de trap) krijgen een rondboog in de opening. Achter de bogen naar de trap: kruisgewelven van gele baksteen met ribben.
+- **Deuren** (`door.gd`, stijl uit `style` of het materiaal): lokaal (crème, 2 x 2 glas, twee panelen, rondboognis aan de gang), voordeur (groen, lichtgroene panelen, messing, deurdranger), admin (groene dubbele deur, 2 x 3 glas, recht bovenlicht, opschrift ADMINISTRATIE; vanzelf bij een ruimte met naam "Administratie"), glas (`"style": "glas"`). Meshes en materialen worden gedeeld.
+- **Ramen** (`building_builder.gd`): smal kozijn in het hart van de muur met diepe nis en brede vensterbank; gang/lokaal: twee ruiten onder, bovenlicht in twee; hal: rondboog met roeden; groot trappenhuis: rondboog met glas-in-lood (`lood`). Veld `arch` (`none`, `round`, getal) gaat voor.
+- **Gangen**: crème tegels met okerkleurige ster (`motif_kind: ster`), vloer crème met oker in schuine banen (`gang_tegel`). Trappenhuisvloer idem.
+- **Grote trap** (`stair_builder.gd`): Delftse tegels lopen schuin mee met de trap, vierkante stenen pijlers bij het bordes, kruisgewelf van gele baksteen boven het bovenste trappenhuis, vaag muurschilderij (eigen ontwerp) met Griekse spreuk op de bordesmuur (`mural`, standaard alleen `grote_trap`).
+- **Data**: `tools/ronde10_hal_patch.py` (borstwering hal 1,3 m, keldertrappen buiten met buitenklinkers); opnieuw draaien is veilig.
+- **Let op**: openingen met een bovenlicht hebben in `_collect_openings` `y1` = bovenkant van het gat en `door_h` = deurhoogte. Losse meshes die in de onderdelen gaan moeten geïndexeerd zijn (`append_from` laat anders driehoeken weg).
+
 ## Stand (ronde 9): webversie om te vergelijken
 
 - **`web/`**: het gebouw in three.js, uit dezelfde `data/building.json`, naast het Godot-spel (niets in Godot veranderd). Start: `Webversie.bat` of `cd web && npm run dev`. Uitleg en wat ontbreekt: `web/README.md`.

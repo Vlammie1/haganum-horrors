@@ -1,7 +1,7 @@
 class_name MarkerBuilder
 extends RefCounted
 ## Markeringen uit de plattegrond-editor naar de wereld:
-##   beeld        gipsen figuur op een groene sokkel
+##   beeld        gipsen figuur op een groene houten sokkel
 ##   sleutel      sleutel om op te pakken (veld "key" = sleutel-id, anders het label)
 ##   verstopplek  kast waar je in kunt kruipen
 ##   docent       startplek van een docent (veld "who" = id uit data/characters.json)
@@ -39,10 +39,18 @@ func build(level: Dictionary, lvl: Node3D) -> void:
 			"docent":
 				b.teacher_spawns.append({"who": String(m.get("who", m.get("label", "vos"))), "pos": p + Vector3.UP * elev, "level": String(level.get("id", ""))})
 	if not statues.is_empty():
+		for r in level.get("rooms", []):
+			var rc: Array = r.get("rect", [0, 0, 0, 0])
+			var p0: Vector3 = statues[0]
+			if p0.x > float(rc[0]) and p0.x < float(rc[0]) + float(rc[2]) and p0.z > float(rc[1]) and p0.z < float(rc[1]) + float(rc[3]):
+				_room_center = Vector3(float(rc[0]) + float(rc[2]) * 0.5, 0, float(rc[1]) + float(rc[3]) * 0.5)
 		_statues(statues, lvl, elev)
 
 
-## Beelden: sokkel van groen geschilderd hout met een stenen voet, daarop een gedrapeerde figuur.
+## Beelden zoals in de hal: een groen geschilderde houten sokkel in twee treden met een zwart
+## naambordje, daarop een witte stenen plaat en een gipsen figuur. De meeste staan, met een
+## gewaad dat over één schouder valt; het vijfde (of een enkel beeld) zit.
+## Per beeld één mesh met één gedeeld materiaal, dus één tekenopdracht per beeld.
 func _statues(points: Array, lvl: Node3D, elev: float) -> void:
 	var node := Node3D.new()
 	node.name = "Beelden"
@@ -52,54 +60,132 @@ func _statues(points: Array, lvl: Node3D, elev: float) -> void:
 	node.add_child(body)
 	b._parts = {}
 	var rng := RandomNumberGenerator.new()
+	var i := 0
 	for p: Vector3 in points:
 		rng.seed = int(p.x * 100.0 + p.z * 7.0)
-		b._box("sokkel_steen", body, p + Vector3.UP * 0.1, Vector3(0.8, 0.2, 0.8))
-		b._box("sokkel", body, p + Vector3.UP * 0.65, Vector3(0.65, 0.9, 0.65))
-		b._box("sokkel_steen", null, p + Vector3.UP * 1.13, Vector3(0.75, 0.06, 0.75))
-		_figure(p + Vector3.UP * 1.16, rng)
+		var seated := (i % 5 == 3)
+		var top := 0.62
+		b._box("sokkel", body, p + Vector3.UP * 0.16, Vector3(0.95 if seated else 0.85, 0.32, 0.85 if seated else 0.8))
+		b._box("sokkel", body, p + Vector3.UP * 0.45, Vector3(0.8 if seated else 0.72, 0.26, 0.72 if seated else 0.66))
+		b._box("sokkel_rand", null, p + Vector3.UP * 0.325, Vector3(0.98 if seated else 0.88, 0.03, 0.88 if seated else 0.83))
+		b._box("gips", body, p + Vector3.UP * (top + 0.06), Vector3(0.7 if seated else 0.6, 0.12, 0.62 if seated else 0.56))
+		# zwart naambordje op de voorkant (de kant van de hal: naar het midden van de ruimte)
+		b._box("spot_zwart", null, p + Vector3.UP * 0.2 + _front(p) * (0.43 if seated else 0.41), Vector3(0.22, 0.09, 0.012) if absf(_front(p).z) > 0.5 else Vector3(0.012, 0.09, 0.22))
+		_figure(p + Vector3.UP * (top + 0.12), rng, seated)
+		i += 1
 	b._commit_parts(node, elev)
 
 
-## Gedrapeerde figuur in klassieke stijl: een gewaad als gladde buis, hoofd, armen in
-## verschillende houdingen. Eigen vorm, geen kopie van een bestaand beeld.
-func _figure(base: Vector3, rng: RandomNumberGenerator) -> void:
-	var node := Node3D.new()
-	node.position = base
-	node.rotation.y = rng.randf_range(-0.7, 0.7)
-	_statue_parent.add_child(node)
-	var gips := StandardMaterial3D.new()
-	gips.albedo_color = Color(0.9, 0.88, 0.83)
-	gips.roughness = 0.85
-	var s := rng.randf_range(0.95, 1.08)
-	var robe := Humanoid.tube([
-		Vector4(0.0, 0.3 * s, 0.24 * s, 0.0), Vector4(0.25 * s, 0.27 * s, 0.21 * s, 0.01),
-		Vector4(0.75 * s, 0.21 * s, 0.17 * s, 0.02), Vector4(1.05 * s, 0.17 * s, 0.13 * s, 0.0),
-		Vector4(1.35 * s, 0.21 * s, 0.14 * s, -0.01), Vector4(1.55 * s, 0.23 * s, 0.14 * s, 0.0),
-		Vector4(1.63 * s, 0.09 * s, 0.08 * s, 0.0)], 14)
-	_add(node, robe, gips, Vector3.ZERO)
+## Richting waarin een beeld kijkt: naar het midden van de ruimte waarin het staat.
+var _room_center := Vector3.ZERO
+
+func _front(p: Vector3) -> Vector3:
+	var d := _room_center - p
+	d.y = 0.0
+	if d.length() < 0.1:
+		return Vector3(0, 0, 1)
+	return Vector3(signf(d.x), 0, 0) if absf(d.x) > absf(d.z) else Vector3(0, 0, signf(d.z))
+
+
+static var _gips: StandardMaterial3D
+
+
+## Gipsen figuur, eigen vorm (geen kopie van een bestaand beeld): staand met een gewaad over
+## de linkerschouder en een slip die langs de zij valt, of zittend op een rots met het gewaad
+## over de knieën.
+func _figure(base: Vector3, rng: RandomNumberGenerator, seated: bool) -> void:
+	if _gips == null:
+		_gips = StandardMaterial3D.new()
+		_gips.albedo_color = Color(0.9, 0.88, 0.83)
+		_gips.roughness = 0.8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(mesh: Mesh, xf: Transform3D) -> void:
+		st.append_from(mesh, 0, xf)
+	var s := rng.randf_range(1.0, 1.1)
+	if seated:
+		# rots
+		var rock := BoxMesh.new()
+		rock.size = Vector3(0.55, 0.42, 0.5)
+		put.call(rock, Transform3D(Basis(), Vector3(0, 0.21, -0.05)))
+		# bovenlichaam iets voorover, hoofd licht gebogen
+		var torso := Humanoid.tube([
+			Vector4(0.4, 0.2 * s, 0.15 * s, 0.0), Vector4(0.62, 0.17 * s, 0.12 * s, 0.01),
+			Vector4(0.88, 0.2 * s, 0.13 * s, 0.0), Vector4(1.0, 0.09 * s, 0.08 * s, 0.0)], 12)
+		put.call(torso, Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0, -0.05)))
+		_head(put, Vector3(0, 1.1 * s, 0.06), Vector3(0.35, rng.randf_range(-0.4, 0.4), 0), s)
+		# dijen naar voren, onderbenen omlaag, gewaad als brede plooi over de knieën
+		for side: float in [-1.0, 1.0]:
+			var thigh := Humanoid.tube([Vector4(0, 0.085 * s, 0.09 * s, 0), Vector4(0.45 * s, 0.07 * s, 0.075 * s, 0)], 10)
+			put.call(thigh, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.1, 0.46, -0.02)))
+			var shin := Humanoid.tube([Vector4(0, 0.06 * s, 0.065 * s, 0), Vector4(0.44 * s, 0.045 * s, 0.05 * s, 0)], 10)
+			put.call(shin, Transform3D(Basis(Vector3.RIGHT, PI), Vector3(side * 0.1, 0.46, 0.43 * s)))
+			var arm := Humanoid.tube([Vector4(0, 0.05 * s, 0.055 * s, 0), Vector4(-0.3 * s, 0.045 * s, 0.05 * s, 0), Vector4(-0.55 * s, 0.035 * s, 0.035 * s, 0)], 8)
+			put.call(arm, Transform3D(Basis(Vector3.RIGHT, -0.7) * Basis(Vector3.FORWARD, side * 0.15), Vector3(side * 0.2 * s, 0.92 * s, 0.0)))
+		var lap := Humanoid.tube([Vector4(0, 0.2 * s, 0.06 * s, 0), Vector4(0.5 * s, 0.22 * s, 0.05 * s, 0.03), Vector4(0.85 * s, 0.24 * s, 0.05 * s, 0.0)], 10)
+		put.call(lap, Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + 0.15), Vector3(0, 0.52, -0.08)))
+	else:
+		# gewaad tot op de voeten, standbeen en speelbeen (licht scheef), plooien als ribbels
+		var rings: Array = []
+		var shape := [[0.0, 0.29, 0.22], [0.12, 0.27, 0.2], [0.4, 0.24, 0.18], [0.7, 0.2, 0.15], [0.95, 0.17, 0.13],
+			[1.08, 0.19, 0.13], [1.3, 0.21, 0.14], [1.48, 0.23, 0.14], [1.56, 0.2, 0.13], [1.62, 0.09, 0.08]]
+		for r: Array in shape:
+			rings.append(Vector4(float(r[0]) * s, float(r[1]) * s, float(r[2]) * s, 0.02 * sin(float(r[0]) * 5.0)))
+		put.call(Humanoid.tube(rings, 16), Transform3D(Basis(Vector3.FORWARD, rng.randf_range(-0.05, 0.05)), Vector3.ZERO))
+		# plooien: een paar smalle ribbels in de lengte van het gewaad
+		for k in 5:
+			var ang := -0.9 + 0.45 * k + rng.randf_range(-0.1, 0.1)
+			var fold := Humanoid.tube([Vector4(0.0, 0.025, 0.025, 0), Vector4(0.9 * s, 0.02, 0.02, 0)], 6)
+			put.call(fold, Transform3D(Basis(Vector3.RIGHT, 0.12 * cos(ang)) * Basis(Vector3.FORWARD, -0.12 * sin(ang)), Vector3(sin(ang) * 0.24 * s, 0.02, cos(ang) * 0.18 * s)))
+		# slip van het gewaad: schuin over de borst van de linkerheup naar de rechterschouder,
+		# en een tweede slip die langs de linkerzij omlaag valt
+		var sash := Humanoid.tube([Vector4(0, 0.08 * s, 0.035 * s, 0), Vector4(0.66 * s, 0.07 * s, 0.03 * s, 0)], 8)
+		put.call(sash, Transform3D(Basis(Vector3(0, 0, 1), -0.55), Vector3(-0.15 * s, 0.95 * s, 0.1 * s)))
+		var drop := Humanoid.tube([Vector4(0, 0.07 * s, 0.05 * s, 0), Vector4(0.9 * s, 0.09 * s, 0.05 * s, 0.0)], 8)
+		put.call(drop, Transform3D(Basis(Vector3.RIGHT, PI), Vector3(-0.19 * s, 1.5 * s, 0.02)))
+		_head(put, Vector3(0, 1.78 * s, -0.01), Vector3(rng.randf_range(-0.15, 0.2), rng.randf_range(-0.5, 0.5), 0), s)
+		# armen: meestal langs het lichaam, één arm licht naar voren of gebogen voor de borst
+		var pose := rng.randi() % 3
+		for side: float in [-1.0, 1.0]:
+			var rot := Vector3(0.08, 0, side * 0.1)
+			if pose == 0 and side > 0.0:
+				rot = Vector3(-0.5, 0, side * 0.12)
+			elif pose == 1 and side > 0.0:
+				rot = Vector3(-1.2, 0, -side * 0.45)
+			elif pose == 2 and side < 0.0:
+				rot = Vector3(-0.9, 0, -side * 0.35)
+			var arm := Humanoid.tube([Vector4(0, 0.055 * s, 0.06 * s, 0), Vector4(-0.32 * s, 0.045 * s, 0.05 * s, 0), Vector4(-0.62 * s, 0.035 * s, 0.035 * s, 0)], 8)
+			put.call(arm, Transform3D(Basis.from_euler(rot), Vector3(side * 0.21 * s, 1.52 * s, 0)))
+	var mesh := st.commit()
+	mesh.surface_set_material(0, _gips)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = base
+	var f := _front(base)
+	mi.rotation.y = atan2(f.x, f.z) + rng.randf_range(-0.35, 0.35)
+	_statue_parent.add_child(mi)
+
+
+## Hoofd met haar in een knot en een hals.
+func _head(put: Callable, pos: Vector3, rot: Vector3, s: float) -> void:
 	var head := SphereMesh.new()
 	head.radius = 0.1 * s
 	head.height = 0.25 * s
-	_add(node, head, gips, Vector3(0, 1.78 * s, -0.01), Vector3(rng.randf_range(-0.2, 0.25), rng.randf_range(-0.5, 0.5), 0))
-	var neck := Humanoid.tube([Vector4(1.6 * s, 0.05 * s, 0.05 * s, 0), Vector4(1.7 * s, 0.045 * s, 0.045 * s, 0)])
-	_add(node, neck, gips, Vector3.ZERO)
-	# armen: de ene langs het lichaam, de andere opgeheven of voor de borst
-	var pose := rng.randi() % 3
-	for side: float in [-1.0, 1.0]:
-		var raised := (pose == 0 and side > 0.0)
-		var across := (pose == 1 and side > 0.0)
-		var arm := Node3D.new()
-		arm.position = Vector3(side * 0.22 * s, 1.52 * s, 0)
-		node.add_child(arm)
-		if raised:
-			arm.rotation = Vector3(-0.3, 0, side * 2.2)
-		elif across:
-			arm.rotation = Vector3(-1.2, 0, side * 0.6)
-		else:
-			arm.rotation = Vector3(0.05, 0, side * 0.12)
-		var a := Humanoid.tube([Vector4(0, 0.055 * s, 0.06 * s, 0), Vector4(-0.32 * s, 0.045 * s, 0.05 * s, 0), Vector4(-0.62 * s, 0.035 * s, 0.035 * s, 0)])
-		_add(arm, a, gips, Vector3.ZERO)
+	head.radial_segments = 12
+	head.rings = 8
+	var neck := Humanoid.tube([Vector4(-0.16 * s, 0.05 * s, 0.05 * s, 0), Vector4(-0.05 * s, 0.045 * s, 0.045 * s, 0)], 8)
+	var xf := Transform3D(Basis.from_euler(rot), pos)
+	put.call(neck, xf)
+	put.call(head, xf)
+	var bun := SphereMesh.new()
+	bun.radius = 0.055 * s
+	bun.height = 0.1 * s
+	bun.radial_segments = 8
+	bun.rings = 6
+	put.call(bun, xf * Transform3D(Basis(), Vector3(0, 0.05 * s, -0.08 * s)))
+	var nose := BoxMesh.new()
+	nose.size = Vector3(0.025, 0.05, 0.03) * s
+	put.call(nose, xf * Transform3D(Basis(), Vector3(0, -0.01 * s, 0.1 * s)))
 
 
 var _statue_parent: Node3D

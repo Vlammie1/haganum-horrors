@@ -8,7 +8,9 @@ const SIDES := ["north", "south", "west", "east"]
 const PATTERNS := {
 	"plaster": 0, "stone": 1, "wainscot": 2, "planks": 3,
 	"checker": 4, "brick": 5, "hall": 6, "paint": 7, "cross": 8, "marble": 9,
+	"hal_tegel": 10, "gang_tegel": 11, "lood": 12, "muurschildering": 13,
 }
+const MOTIFS := {"rond": 0, "ster": 1, "delfts": 2}
 
 ## Materialen die altijd bestaan; building.json kan ze overschrijven.
 const BUILTIN_MATERIALS := {
@@ -342,6 +344,7 @@ func _build_level(level: Dictionary, root: Node3D) -> void:
 	var openings := _collect_openings(level)
 	for room in level.get("rooms", []):
 		_build_room(room, level, lvl, openings)
+	_cur_level = level
 	for d in level.get("doors", []):
 		_build_door(d, lvl, elev)
 	_build_windows(openings, lvl, elev, level.get("rooms", []))
@@ -442,11 +445,14 @@ func _collect_openings(level: Dictionary) -> Array:
 	var out: Array = []
 	for d in level.get("doors", []):
 		var at: Array = d.get("at", [0, 0])
-		out.append({
+		var o := {
 			"kind": "door", "axis": String(d.get("axis", "x")), "x": float(at[0]), "z": float(at[1]),
 			"width": float(d.get("width", defaults.get("door_width", 1.0))),
 			"y0": 0.0, "y1": float(d.get("height", defaults.get("door_height", 2.15))),
-		})
+			"id": String(d.get("id", "")), "opening": bool(d.get("opening", false)), "exit": bool(d.get("exit", false)),
+		}
+		_opening_style(o, d, level)
+		out.append(o)
 	for wdef in level.get("windows", []):
 		var at: Array = wdef.get("at", [0, 0])
 		var axis := String(wdef.get("axis", "x"))
@@ -455,13 +461,94 @@ func _collect_openings(level: Dictionary) -> Array:
 		for i in count:
 			var x := float(at[0]) + (step * i if axis == "x" else 0.0)
 			var z := float(at[1]) + (step * i if axis == "z" else 0.0)
-			out.append({
+			var o := {
 				"kind": "window", "axis": axis, "x": x, "z": z,
 				"width": float(wdef.get("width", 1.3)),
 				"y0": float(wdef.get("sill", 1.0)), "y1": float(wdef.get("top", 3.0)),
 				"frame": String(wdef.get("frame", "kozijn")), "glass": String(wdef.get("glass", "nachtglas")),
-			})
+			}
+			_opening_style(o, wdef, level)
+			out.append(o)
 	return out
+
+
+## Ruimtes aan beide kanten van een opening (kan leeg zijn aan de buitenkant).
+func _rooms_beside(level: Dictionary, x: float, z: float, axis: String) -> Array:
+	var out: Array = []
+	var nrm := Vector2(0, 1) if axis == "x" else Vector2(1, 0)
+	for sgn: float in [-1.0, 1.0]:
+		var p := Vector2(x, z) + nrm * sgn * 0.6
+		for r in level.get("rooms", []):
+			var rc: Array = r.get("rect", [0, 0, 0, 0])
+			if p.x > float(rc[0]) and p.x < float(rc[0]) + float(rc[2]) and p.y > float(rc[1]) and p.y < float(rc[1]) + float(rc[3]):
+				out.append(r)
+				break
+	return out
+
+
+## Vorm van een opening, zoals op de foto's:
+##   top    bovenkant van het gat in de muur (y1, of hoger met een bovenlicht)
+##   rise   hoogte van de rondboog bovenin het gat (0 = recht)
+##   fan    halfrond bovenlicht met roeden boven een deur in de hal
+##   transom recht bovenlicht met roeden boven een deur (administratie)
+##   style  "boog" (hal: veel kleine ruiten), "lood" (grote trap: glas-in-lood), "gang" (gewoon)
+## Een veld "arch" in building.json gaat voor: "none" (recht), "round" (rondboog) of een getal (pijlhoogte).
+func _opening_style(o: Dictionary, def: Dictionary, level: Dictionary) -> void:
+	var w: float = o.width
+	var y1: float = o.y1
+	o["top"] = y1
+	# de bouwer maakt zelf de roedeverdeling van elk raam (gevelbouwer: geen extra roeden nodig)
+	o["roedes"] = true
+	o["rise"] = 0.0
+	o["fan"] = 0.0
+	o["transom"] = 0.0
+	o["style"] = "gang"
+	var rooms := _rooms_beside(level, o.x, o.z, o.axis)
+	var types: Array = []
+	var room_h := 99.0
+	var admin := false
+	var big_stair := false
+	for r in rooms:
+		types.append(String(r.get("type", "")))
+		room_h = minf(room_h, float(r.get("height", level.get("height", 3.2))))
+		if String(r.get("name", "")).to_lower().contains("administratie"):
+			admin = true
+		var rc: Array = r.get("rect", [0, 0, 0, 0])
+		if String(r.get("type", "")) == "stairwell" and float(rc[2]) * float(rc[3]) > 20.0:
+			big_stair = true
+	o["door_h"] = y1
+	var want: Variant = def.get("arch", null)
+	if want is String and String(want) == "none" or want is bool and not bool(want):
+		return
+	if o.kind == "window":
+		if "hall" in types or big_stair or want != null:
+			o["rise"] = minf(w * 0.5, (y1 - float(o.y0)) * 0.4)
+			if want is float or want is int:
+				o["rise"] = float(want)
+			o["style"] = "lood" if big_stair and not ("hall" in types) else "boog"
+			if big_stair and not def.has("glass"):
+				o["glass"] = "glas_in_lood"
+		return
+	if bool(o.get("exit", false)):
+		return
+	if admin and not bool(o.get("opening", false)):
+		o["transom"] = 0.55
+		o["top"] = y1 + 0.55
+		o["y1"] = o.top
+		o["style"] = "admin"
+		return
+	if "hall" in types or want != null:
+		if y1 + 0.12 + w * 0.5 <= room_h - 0.25:
+			o["fan"] = w * 0.5
+			o["transom"] = 0.12
+			o["top"] = y1 + 0.12 + w * 0.5
+			o["rise"] = w * 0.5
+			o["style"] = "boog"
+			# de bovenkant van het gat (ook voor de gevelbouwer, die dan geen muur in het bovenlicht zet)
+			o["y1"] = o.top
+		else:
+			o["rise"] = minf(w * 0.5, 0.9)
+			o["style"] = "boog"
 
 
 # ---------------------------------------------------------------- ruimtes
@@ -619,7 +706,10 @@ func _build_wall(side: String, x0: float, z0: float, w: float, d: float, wall_h:
 		var along: float = o.x if along_x else o.z
 		if absf(across - line) > t + 0.01 or along < a or along > b:
 			continue
-		holes.append([along - o.width * 0.5, along + o.width * 0.5, o.y0, minf(o.y1, wall_h)])
+		var top := minf(float(o.get("top", o.y1)), wall_h)
+		holes.append([along - o.width * 0.5, along + o.width * 0.5, o.y0, top])
+		if float(o.get("rise", 0.0)) > 0.0:
+			_arch_fill(mat, along_x, center, wall_t, along - o.width * 0.5, along + o.width * 0.5, top - float(o.rise), float(o.rise), top)
 	holes.sort_custom(func(p, q): return p[0] < q[0])
 
 	var cursor := a
@@ -668,6 +758,88 @@ func _wall_piece(along_x: bool, center: float, s: float, e: float, y0: float, y1
 		pos = Vector3(center, (y0 + y1) * 0.5, mid)
 		size = Vector3(wall_t, y1 - y0, seg_len)
 	_box(mat, body, pos, size)
+
+
+## Voegt een eigen mesh (bijvoorbeeld een cilinder) toe aan de onderdelen van de huidige ruimte.
+func _mesh_part(mat: String, mesh: Mesh, xf: Transform3D) -> void:
+	if not _parts.has(mat):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_parts[mat] = st
+	(_parts[mat] as SurfaceTool).append_from(mesh, 0, xf)
+
+
+## Wandcoördinaten naar de wereld: a langs de muur, y omhoog, n dwars (de muurnormaal).
+func _wpos(along_x: bool, a: float, y: float, n: float) -> Vector3:
+	return Vector3(a, y, n) if along_x else Vector3(n, y, a)
+
+
+## Blok in wandcoördinaten, eventueel gedraaid in het vlak van de muur (angle, tegen de klok in).
+func _wbox(mat: String, body: StaticBody3D, along_x: bool, a: float, y: float, n: float, sa: float, sy: float, sn: float, angle := 0.0) -> void:
+	var basis := Basis()
+	if angle != 0.0:
+		basis = Basis(Vector3(0, 0, 1), angle) if along_x else Basis(Vector3(1, 0, 0), -angle)
+	_box(mat, body, _wpos(along_x, a, y, n), Vector3(sa, sy, sn) if along_x else Vector3(sn, sy, sa), basis)
+
+
+## Muurwerk boven een boog: het stuk tussen de boog (halve ellips van s tot e, met pijlhoogte
+## rise boven spring) en top, als één gladde mesh met voor- en achterkant en de boogonderkant.
+func _arch_fill(mat: String, along_x: bool, center: float, thick: float, s: float, e: float, spring: float, rise: float, top: float, segs := 20) -> void:
+	if e - s < 0.05 or top <= spring:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := (e - s) * 0.5
+	var mid := (s + e) * 0.5
+	var pts: Array = []
+	for k in segs + 1:
+		var ang := PI * (1.0 - float(k) / segs)
+		pts.append(Vector2(mid + cos(ang) * hw, minf(spring + sin(ang) * rise, top)))
+	var n0 := center - thick * 0.5
+	var n1 := center + thick * 0.5
+	var add := func(nrm: Vector3, quad: Array) -> void:
+		st.set_normal(nrm)
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(quad[i])
+	var nf := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+	for k in segs:
+		var p: Vector2 = pts[k]
+		var q: Vector2 = pts[k + 1]
+		# voorkant (n1) en achterkant (n0)
+		add.call(nf, [_wpos(along_x, p.x, p.y, n1), _wpos(along_x, q.x, q.y, n1), _wpos(along_x, q.x, top, n1), _wpos(along_x, p.x, top, n1)])
+		add.call(-nf, [_wpos(along_x, q.x, q.y, n0), _wpos(along_x, p.x, p.y, n0), _wpos(along_x, p.x, top, n0), _wpos(along_x, q.x, top, n0)])
+		# onderkant van de boog (naar binnen gericht, naar het midden en omlaag)
+		var t := (q - p).normalized()
+		var dn := Vector2(t.y, -t.x)
+		add.call(_wpos(along_x, dn.x, dn.y, 0.0).normalized(), [_wpos(along_x, p.x, p.y, n0), _wpos(along_x, q.x, q.y, n0), _wpos(along_x, q.x, q.y, n1), _wpos(along_x, p.x, p.y, n1)])
+	var mesh := st.commit()
+	# de winding hangt af van de as; dubbelzijdig maken is duurder, dus de driehoeken controleren
+	_mesh_part(mat, _fix_winding(mesh), Transform3D.IDENTITY)
+
+
+## Zet elke driehoek zo dat hij naar zijn normaal kijkt (Godot: met de klok mee van voren).
+func _fix_winding(mesh: ArrayMesh) -> ArrayMesh:
+	var arr := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i in range(0, v.size(), 3):
+		var face := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+		if face.dot(nr[i]) < 0.0:
+			var t := v[i + 1]
+			v[i + 1] = v[i + 2]
+			v[i + 2] = t
+	arr[Mesh.ARRAY_VERTEX] = v
+	# geïndexeerd maken: de onderdelen van een ruimte zijn geïndexeerd (blokken), en zonder
+	# indexen zou SurfaceTool.append_from deze driehoeken stilletjes weglaten
+	var idx := PackedInt32Array()
+	idx.resize(v.size())
+	for i in v.size():
+		idx[i] = i
+	arr[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
 
 
 ## Een lijst die uit de muur steekt: plint of lambriseringslijst.
@@ -801,8 +973,11 @@ func _build_door(def: Dictionary, lvl: Node3D, elev: float) -> void:
 	if bool(def.get("opening", false)):
 		return   # alleen een gat in de muur, zonder deurblad
 	var door := Door.new()
+	def = _door_look(def)
 	var mat_name := String(def.get("material", defaults.get("door_material", "deur")))
 	door.setup(def, defaults, wall_t, _material(mat_name, elev))
+	if mat_name == "deur_groen":
+		door.panel_material = _material("deur_paneel", elev)
 	door.name = String(def.get("id", "deur"))
 	var at: Array = def.get("at", [0, 0])
 	door.position = Vector3(float(at[0]), 0, float(at[1]))
@@ -810,6 +985,59 @@ func _build_door(def: Dictionary, lvl: Node3D, elev: float) -> void:
 		door.rotation_degrees.y = 90.0
 	lvl.add_child(door)
 	doors.append(door)
+	if bool(def.get("admin_label", false)):
+		_admin_label(def, door, lvl)
+
+
+## Uiterlijk van een deur uit wat eromheen ligt (building.json mag het zelf zetten met "style"):
+## de deur naar de administratie wordt een groene dubbele deur met bovenlicht en opschrift,
+## een deur tussen een gang en een lokaal krijgt een rondboognis erboven.
+func _door_look(def: Dictionary) -> Dictionary:
+	if _cur_level.is_empty() or def.has("style"):
+		return def
+	var at: Array = def.get("at", [0, 0])
+	var rooms := _rooms_beside(_cur_level, float(at[0]), float(at[1]), String(def.get("axis", "x")))
+	var types: Array = []
+	var admin := false
+	for r in rooms:
+		types.append(String(r.get("type", "")))
+		if String(r.get("name", "")).to_lower().contains("administratie"):
+			admin = true
+	var out := def.duplicate()
+	if admin and not bool(def.get("exit", false)):
+		out["style"] = "admin"
+		out["double"] = true
+		out["material"] = "deur_groen"
+		out["transom"] = 0.55
+		out["admin_label"] = true
+	elif "corridor" in types and not ("hall" in types) and not bool(def.get("exit", false)) and not def.has("material"):
+		out["arch_niche"] = true
+	return out
+
+
+## Opschrift boven de deur van de administratie, aan de gangkant.
+func _admin_label(def: Dictionary, door: Door, lvl: Node3D) -> void:
+	var at: Array = def.get("at", [0, 0])
+	var axis := String(def.get("axis", "x"))
+	var nrm := Vector3(0, 0, 1) if axis == "x" else Vector3(1, 0, 0)
+	var side := 1.0
+	for sgn: float in [-1.0, 1.0]:
+		var p := Vector2(float(at[0]), float(at[1])) + Vector2(nrm.x, nrm.z) * sgn * 0.6
+		for r in _cur_level.get("rooms", []):
+			var rc: Array = r.get("rect", [0, 0, 0, 0])
+			if p.x > float(rc[0]) and p.x < float(rc[0]) + float(rc[2]) and p.y > float(rc[1]) and p.y < float(rc[1]) + float(rc[3]) and String(r.get("type", "")) == "corridor":
+				side = sgn
+	var l := Label3D.new()
+	l.text = "ADMINISTRATIE"
+	l.font_size = 72
+	l.pixel_size = 0.0032
+	l.modulate = Color(0.78, 0.47, 0.16)
+	l.shaded = true
+	l.double_sided = false
+	l.outline_size = 0
+	l.position = Vector3(float(at[0]), door.height + door.transom + 0.3, float(at[1])) + nrm * side * (wall_t + 0.02)
+	l.rotation.y = atan2(nrm.x * side, nrm.z * side)
+	lvl.add_child(l)
 
 
 ## Stenen balustrade met spijlen en houten leuning langs één kant van een ruimte.
@@ -875,6 +1103,9 @@ func _build_windows(openings: Array, lvl: Node3D, elev: float, rooms: Array = []
 	node.add_child(glass_body)
 	_parts = {}
 	for o in openings:
+		if o.kind == "door":
+			_door_dressing(o, rooms, glass_body)
+			continue
 		if o.kind != "window":
 			continue
 		var along_x: bool = o.axis == "x"
@@ -882,47 +1113,179 @@ func _build_windows(openings: Array, lvl: Node3D, elev: float, rooms: Array = []
 		# een raam zonder ruimte aan een van beide kanten hoort nergens bij: niet bouwen
 		if not _inside_room(rooms, Vector2(o.x, o.z) + Vector2(nrm.x, nrm.z) * 0.6) and not _inside_room(rooms, Vector2(o.x, o.z) - Vector2(nrm.x, nrm.z) * 0.6):
 			continue
-		var c := Vector3(o.x, (o.y0 + o.y1) * 0.5, o.z)
+		var a: float = o.x if along_x else o.z
+		var n: float = o.z if along_x else o.x
 		var wdt: float = o.width
-		var hgt: float = o.y1 - o.y0
-		var depth := wall_t * 2.0
+		var y0: float = o.y0
+		var y1: float = o.y1
+		var hgt := y1 - y0
+		var rise: float = o.get("rise", 0.0)
+		var spring := y1 - rise
 		var f: String = o.frame
-		# kozijn rondom, middenstijl en tussendorpel, glas in het midden van de muur
-		var parts := [
-			[Vector3(0, hgt * 0.5 - 0.04, 0), Vector3(wdt, 0.08, depth)],
-			[Vector3(0, -hgt * 0.5 + 0.04, 0), Vector3(wdt, 0.08, depth + 0.1)],
-			[Vector3(-wdt * 0.5 + 0.04, 0, 0), Vector3(0.08, hgt, depth)],
-			[Vector3(wdt * 0.5 - 0.04, 0, 0), Vector3(0.08, hgt, depth)],
-			[Vector3(0, 0, 0), Vector3(0.06, hgt, 0.08)],
-			[Vector3(0, hgt * 0.18, 0), Vector3(wdt, 0.06, 0.08)],
-		]
-		for p in parts:
-			var off: Vector3 = p[0]
-			var size: Vector3 = p[1]
-			if not along_x:
-				off = Vector3(off.z, off.y, off.x)
-				size = Vector3(size.z, size.y, size.x)
-			_box(f, null, c + off, size)
+		var style: String = o.get("style", "gang")
+		# kozijn: smal en ondiep in het hart van de muur, zodat de diepe nis eromheen zichtbaar blijft
+		var fd := 0.12
+		var fw := 0.07
+		_wbox(f, null, along_x, a - wdt * 0.5 + fw * 0.5, y0 + (spring - y0) * 0.5, n, fw, spring - y0, fd)
+		_wbox(f, null, along_x, a + wdt * 0.5 - fw * 0.5, y0 + (spring - y0) * 0.5, n, fw, spring - y0, fd)
+		_wbox(f, null, along_x, a, y0 + fw * 0.5, n, wdt, fw, fd + 0.04)
+		if rise > 0.0:
+			_arch_ring(f, along_x, a, n, wdt * 0.5, spring, rise, fw, fd)
+		else:
+			_wbox(f, null, along_x, a, y1 - fw * 0.5, n, wdt, fw, fd)
+		var inner_w := wdt - fw * 2.0
+		var bar := 0.035
+		match style:
+			"boog":
+				# vakken van ongeveer 30 x 40 cm, kalf op de aanzet van de boog
+				var cols := maxi(2, int(round(inner_w / 0.32)))
+				var rows := maxi(2, int(round((spring - y0 - fw) / 0.42)))
+				for i in range(1, cols):
+					var u := a - inner_w * 0.5 + inner_w * i / cols
+					var dx := absf(u - a) / (wdt * 0.5 - fw * 0.5)
+					var ytop := spring + rise * sqrt(maxf(0.0, 1.0 - dx * dx)) - fw * 0.5
+					var thick := bar * (1.8 if cols % 2 == 0 and i == cols / 2 else 1.0)
+					_wbox(f, null, along_x, u, (y0 + ytop) * 0.5, n, thick, ytop - y0, 0.06)
+				for j in range(1, rows):
+					var yy := y0 + fw + (spring - y0 - fw) * j / rows
+					_wbox(f, null, along_x, a, yy, n, inner_w, bar, 0.06)
+				_wbox(f, null, along_x, a, spring, n, inner_w, 0.07, fd)
+				# in de boog nog een ring halverwege
+				if rise > 0.3:
+					_arch_ring(f, along_x, a, n, wdt * 0.25, spring, rise * 0.5, bar, 0.06, 8)
+			"lood":
+				# twee lichten met een stenen middenstijl en loden tussenroeden
+				_wbox(f, null, along_x, a, (y0 + spring + rise * 0.6) * 0.5, n, 0.1, spring + rise * 0.6 - y0, fd)
+				for j in range(1, 4):
+					var yy := y0 + (spring - y0) * j / 4.0
+					_wbox("spot_zwart", null, along_x, a, yy, n, inner_w, 0.02, 0.05)
+			_:
+				# gang en lokaal: twee grote ruiten onder, bovenlicht in twee delen
+				var tr := y0 + hgt * 0.68
+				_wbox(f, null, along_x, a, (y0 + y1) * 0.5, n, 0.06, hgt, fd)
+				_wbox(f, null, along_x, a, tr, n, inner_w, 0.08, fd)
+				# losse raamvleugels: een smalle rand binnen elk onderste vak
+				for side: float in [-1.0, 1.0]:
+					var cx := a + side * inner_w * 0.25
+					var vw := inner_w * 0.5 - 0.05
+					for yy: float in [y0 + fw + 0.02, tr - 0.06]:
+						_wbox(f, null, along_x, cx, yy, n, vw, 0.04, 0.08)
+					for ex: float in [-1.0, 1.0]:
+						_wbox(f, null, along_x, cx + ex * (vw * 0.5 - 0.02), (y0 + tr) * 0.5, n, 0.04, tr - y0 - fw, 0.08)
 		var gsize := Vector3(wdt, hgt, 0.02) if along_x else Vector3(0.02, hgt, wdt)
-		_box(o.glass, null, c, gsize)
+		_box(o.glass, null, Vector3(o.x, (y0 + y1) * 0.5, o.z), gsize)
 		var gcs := CollisionShape3D.new()
 		var gsh := BoxShape3D.new()
 		gsh.size = Vector3(wdt, hgt, 0.2) if along_x else Vector3(0.2, hgt, wdt)
 		gcs.shape = gsh
-		gcs.position = c
+		gcs.position = Vector3(o.x, (y0 + y1) * 0.5, o.z)
 		glass_body.add_child(gcs)
-		# vensterbank en radiator aan de kant waar een ruimte ligt
-		var normal := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+		# brede vensterbank over de hele diepte van de nis, en een radiator, aan de kant waar een ruimte ligt
 		for sgn: float in [-1.0, 1.0]:
-			var probe := Vector3(o.x, 0, o.z) + normal * sgn * 0.6
+			var probe := Vector3(o.x, 0, o.z) + nrm * sgn * 0.6
 			if not _inside_room(rooms, Vector2(probe.x, probe.z)):
 				continue
-			var face := Vector3(o.x, 0, o.z) + normal * sgn * wall_t
-			var sill_size := Vector3(wdt + 0.12, 0.04, 0.2) if along_x else Vector3(0.2, 0.04, wdt + 0.12)
-			_box("kozijn", null, face + normal * sgn * 0.08 + Vector3.UP * (float(o.y0) + 0.02), sill_size)
-			if float(o.y0) >= 0.75:
-				_radiator(face + normal * sgn * 0.09, minf(wdt, 1.4), minf(float(o.y0) - 0.3, 0.6), along_x)
+			var depth := wall_t + 0.07 - fd * 0.5
+			_wbox("kozijn", null, along_x, a, y0 + 0.025, n + sgn * (fd * 0.5 + depth * 0.5), wdt + 0.1, 0.05, depth)
+			if y0 >= 0.75:
+				var face := Vector3(o.x, 0, o.z) + nrm * sgn * wall_t
+				_radiator(face + nrm * sgn * 0.09, minf(wdt, 1.4), minf(y0 - 0.3, 0.6), along_x)
 	_commit_parts(node, elev)
+
+
+## Boog van kozijnhout: korte blokjes langs een halve ellips (halve breedte hw, pijlhoogte rise).
+func _arch_ring(mat: String, along_x: bool, a: float, n: float, hw: float, spring: float, rise: float, thick: float, depth: float, segs := 14) -> void:
+	for k in segs:
+		var t0 := PI * float(k) / segs
+		var t1 := PI * float(k + 1) / segs
+		var p0 := Vector2(a + cos(t0) * (hw - thick * 0.5), spring + sin(t0) * (rise - thick * 0.5))
+		var p1 := Vector2(a + cos(t1) * (hw - thick * 0.5), spring + sin(t1) * (rise - thick * 0.5))
+		var mid := (p0 + p1) * 0.5
+		var d := p1 - p0
+		_wbox(mat, null, along_x, mid.x, mid.y, n, d.length() + 0.01, thick, depth, atan2(d.y, d.x))
+
+
+## Aankleding van een deur of doorgang in de muur: halfrond bovenlicht met roeden (hal) of
+## een recht bovenlicht (administratie), en in een open doorgang uit de hal groene dubbele
+## deuren die opengeslagen tegen de dagkant staan, zoals op de foto's.
+func _door_dressing(o: Dictionary, rooms: Array, body: StaticBody3D) -> void:
+	var fan: float = o.get("fan", 0.0)
+	var transom: float = o.get("transom", 0.0)
+	if fan <= 0.0 and transom <= 0.0:
+		return
+	var along_x: bool = o.axis == "x"
+	var a: float = o.x if along_x else o.z
+	var n: float = o.z if along_x else o.x
+	var w: float = o.width
+	var y1: float = o.get("door_h", o.y1)
+	var f := "kozijn"
+	var fd := 0.12
+	if fan > 0.0:
+		# kalf tussen deur en bovenlicht
+		_wbox(f, null, along_x, a, y1 + transom * 0.5, n, w, transom, fd + 0.06)
+		_arch_ring(f, along_x, a, n, w * 0.5, y1 + transom, fan, 0.08, fd, 16)
+		# waaier: roeden van het midden naar de boog, en een kleine halve cirkel in het midden
+		var spokes := 6
+		var base := y1 + transom
+		for k in range(1, spokes):
+			var ang := PI * float(k) / spokes
+			var r0 := w * 0.16
+			var dir := Vector2(cos(ang) * (w * 0.5), sin(ang) * fan)
+			var p0 := Vector2(a, base) + dir.normalized() * r0
+			var p1 := Vector2(a, base) + dir * 0.96
+			var mid := (p0 + p1) * 0.5
+			var d := p1 - p0
+			_wbox(f, null, along_x, mid.x, mid.y, n, d.length(), 0.035, 0.06, atan2(d.y, d.x))
+		_arch_ring(f, along_x, a, n, w * 0.16, base, w * 0.16, 0.05, 0.06, 8)
+		_box("nachtglas", null, _wpos(along_x, a, base + fan * 0.5, n), Vector3(w, fan, 0.02) if along_x else Vector3(0.02, fan, w))
+	else:
+		# recht bovenlicht met vier ruiten
+		var gy0 := y1 + 0.1
+		_wbox(f, null, along_x, a, y1 + 0.05, n, w, 0.1, fd + 0.06)
+		_wbox(f, null, along_x, a, y1 + transom - 0.04, n, w, 0.08, fd)
+		for i in range(1, 4):
+			_wbox(f, null, along_x, a - w * 0.5 + w * i / 4.0, gy0 + (transom - 0.18) * 0.5, n, 0.035, transom - 0.18, 0.06)
+		_box("nachtglas", null, _wpos(along_x, a, gy0 + (transom - 0.14) * 0.5, n), Vector3(w, transom - 0.14, 0.02) if along_x else Vector3(0.02, transom - 0.14, w))
+	if not bool(o.get("opening", false)):
+		return
+	# open doorgang uit de hal: de deuren staan open aan de kant zonder hal
+	var nrm := Vector2(0, 1) if along_x else Vector2(1, 0)
+	var side := 0.0
+	for sgn: float in [-1.0, 1.0]:
+		var p := Vector2(o.x, o.z) + nrm * sgn * 0.6
+		for r in rooms:
+			var rc: Array = r.get("rect", [0, 0, 0, 0])
+			if p.x > float(rc[0]) and p.x < float(rc[0]) + float(rc[2]) and p.y > float(rc[1]) and p.y < float(rc[1]) + float(rc[3]):
+				if String(r.get("type", "")) != "hall":
+					side = sgn
+	if side == 0.0:
+		return
+	var leaf := w * 0.5 - 0.03
+	var face := n + side * wall_t
+	for e: float in [-1.0, 1.0]:
+		_leaf_open(along_x, a + e * (w * 0.5 - 0.035), face + side * (leaf * 0.5 + 0.02), leaf, y1 - 0.02, body)
+
+
+## Een opengeslagen groen deurblad haaks op de muur (vast, alleen aankleding), met glas in
+## 2 x 3 vakken boven en twee lichtere panelen onder. Het blad ligt langs n, dik langs a.
+func _leaf_open(along_x: bool, a: float, n: float, leaf: float, h: float, body: StaticBody3D) -> void:
+	var t := 0.05
+	var put := func(mat: String, dn: float, y: float, sn: float, sy: float, st: float, col: StaticBody3D) -> void:
+		_box(mat, col, _wpos(along_x, a, y, n + dn), Vector3(st, sy, sn) if along_x else Vector3(sn, sy, st))
+	var gy0 := h * 0.5
+	var gy1 := h - 0.12
+	# stijlen en dorpels rond het glas, glas in het midden
+	put.call("deur_groen", 0.0, gy0 * 0.5, leaf, gy0, t, body)
+	put.call("deur_groen", 0.0, (gy1 + h) * 0.5, leaf, h - gy1, t, null)
+	put.call("deur_groen", -leaf * 0.5 + 0.05, (gy0 + gy1) * 0.5, 0.1, gy1 - gy0, t, null)
+	put.call("deur_groen", leaf * 0.5 - 0.05, (gy0 + gy1) * 0.5, 0.1, gy1 - gy0, t, null)
+	put.call("nachtglas", 0.0, (gy0 + gy1) * 0.5, leaf - 0.2, gy1 - gy0, 0.012, null)
+	put.call("deur_groen", 0.0, gy0 + (gy1 - gy0) / 3.0, leaf - 0.2, 0.035, 0.03, null)
+	put.call("deur_groen", 0.0, gy0 + (gy1 - gy0) * 2.0 / 3.0, leaf - 0.2, 0.035, 0.03, null)
+	put.call("deur_groen", 0.0, (gy0 + gy1) * 0.5, 0.035, gy1 - gy0, 0.03, null)
+	# panelen onder, lichter groen
+	for k: float in [-1.0, 1.0]:
+		put.call("deur_paneel", k * leaf * 0.22, gy0 * 0.5, leaf * 0.32, gy0 - 0.3, t + 0.014, null)
 
 
 ## Ledenradiator: buis bovenaan en onderaan met verticale leden ertussen.
@@ -1284,6 +1647,7 @@ func _material(mat_name: String, elev: float) -> Material:
 	m.set_shader_parameter("grout_color", Color(String(def.get("grout", "#8d8a7c"))))
 	m.set_shader_parameter("motif_color", Color(String(def.get("motif", "#a0663a"))))
 	m.set_shader_parameter("motif_strength", float(def.get("motif_strength", 0.0)))
+	m.set_shader_parameter("motif_kind", MOTIFS.get(String(def.get("motif_kind", "rond")), 0))
 	m.set_shader_parameter("rail_color", Color(String(def.get("rail", "#e9e5da"))))
 	m.set_shader_parameter("tile_size", float(def.get("tile_size", 0.15)))
 	m.set_shader_parameter("wainscot_height", float(def.get("wainscot_height", 1.5)))
@@ -1341,3 +1705,5 @@ func set_daylight(day: bool) -> void:
 			var m: ShaderMaterial = _mat_cache[key]
 			m.set_shader_parameter("base_color", Color("#e4ecf5") if day else Color("#1c2433"))
 			m.set_shader_parameter("emission_strength", 2.5 if day else 0.25)
+		elif String(key).begins_with("glas_in_lood@"):
+			(_mat_cache[key] as ShaderMaterial).set_shader_parameter("emission_strength", 1.1 if day else 0.06)

@@ -24,6 +24,8 @@ var b: BuildingBuilder
 var _xf := Transform3D()
 var _stone := "balustrade"
 var _wood := "leuning_hout"
+## Opschriften onder een muurschilderij; worden na het samenvoegen aan de trap-node gehangen.
+var _mural_labels: Array = []
 
 
 func _init(builder: BuildingBuilder) -> void:
@@ -61,6 +63,9 @@ func build_all(root: Node3D) -> void:
 		else:
 			_switchback(st, e1 - e0, body)
 		b._commit_parts(node, e0)
+		for l: Label3D in _mural_labels:
+			node.add_child(l)
+		_mural_labels = []
 
 
 # ---------------------------------------------------------------- bordestrap
@@ -160,9 +165,23 @@ func _switchback(st: Dictionary, rise: float, body: StaticBody3D) -> void:
 			_sloped_balustrade(side[2], side[3], side[4], side[5], inward, body, g)
 		else:
 			_wall_rail(side[2], side[3], side[4], side[5], vl - s * (b.wall_t * 0.5 + 0.07), s)
+			_wall_tiles(side[2], side[3], side[4], side[5], vl - s * (b.wall_t + 0.004), s, g)
 	# bordesmuur
 	if _edge_open(level_id, false, L, 1.0, 0.0, W, mid):
 		_rail_line(Vector2(L - 0.07, 0.0), Vector2(L - 0.07, W), mid, body, false)
+
+	# --- vierkante stenen pijlers op de hoeken van het trapgat bij het bordes, van de vloer tot
+	# het plafond, met een rondboog ertussen onder het bordes (zoals op de foto's)
+	if bool(st.get("pillars", true)) and vb - va > 1.2:
+		for pv: float in [V.call(va - 0.3), V.call(vb + 0.3)]:
+			_pillar(top_u + 0.3, pv, 0.0, rise - 0.02, body)
+	# --- vaag muurschilderij op de bordesmuur boven het tussenbordes (eigen ontwerp, geen kopie),
+	# met een Griekse spreuk eronder
+	if bool(st.get("mural", String(st.get("id", "")) == "grote_trap")):
+		_mural(L, W, mid, rise)
+	# --- kruisgewelf van gele baksteen boven het bovenste trappenhuis (er begint geen trap meer)
+	if not continues and bool(st.get("vault", true)):
+		_stair_vault(st, rise)
 
 	# --- balustrade rond het trapgat op de verdieping erboven, waar de vloer doorloopt
 	var y := rise
@@ -372,6 +391,79 @@ func _rail_line(p0: Vector2, p1: Vector2, y: float, body: StaticBody3D, low_base
 func _newel(u: float, v: float, y: float) -> void:
 	_lb(_stone, null, u - 0.12, u + 0.12, v - 0.12, v + 0.12, y - 0.3, y + RAIL_H + 0.12)
 	_lb(_stone, null, u - 0.15, u + 0.15, v - 0.15, v + 0.15, y + RAIL_H + 0.12, y + RAIL_H + 0.2)
+
+
+## Muurschilderij op de bordesmuur (u = L), boven de tegels van het bordes, met een band tekst.
+func _mural(L: float, W: float, mid: float, rise: float) -> void:
+	var y0 := mid + 1.6
+	var y1 := minf(y0 + 2.6, rise + 2.2)
+	if y1 - y0 < 1.0:
+		return
+	var face := L - b.wall_t - 0.006
+	_lb("muurschildering", null, face - 0.01, face, W * 0.12, W * 0.88, y0, y1)
+	_lb("traptrede", null, face - 0.02, face, W * 0.12, W * 0.88, y0 - 0.22, y0 - 0.02)
+	var l := Label3D.new()
+	l.text = "ΜΗΔΕΙΣ ΑΓΕΩΜΕΤΡΗΤΟΣ ΕΙΣΙΤΩ"
+	l.font_size = 56
+	l.pixel_size = 0.0028
+	l.modulate = Color(0.85, 0.78, 0.6)
+	l.shaded = true
+	l.double_sided = false
+	var p := _xf * Vector3(face - 0.025, y0 - 0.12, W * 0.5)
+	var nrm := _xf.basis * Vector3(-1, 0, 0)
+	l.position = p
+	l.rotation.y = atan2(nrm.x, nrm.z)
+	_mural_labels.append(l)
+
+
+## Tegellambrisering die met de trap mee omhoog loopt: een schuine strook Delftse tegels tegen de
+## muur van de neuslijn tot 1,3 m erboven, met een donkere randlijst. (ua, ya)-(ub, yb) is de neuslijn.
+func _wall_tiles(ua: float, ya: float, ub: float, yb: float, v: float, s: float, g: float) -> void:
+	var lo := -0.35
+	var hi := 1.3
+	_slope("trap_tegels", null, ua, ya, ub, yb, v, v - s * 0.012, lo, hi)
+	_slope("spot_zwart", null, ua, ya, ub, yb, v, v - s * 0.022, hi, hi + 0.035)
+	# korte vlakke stukken voor en na de steekboom, zodat de strook aansluit op de vlakke lambrisering
+	for end in [[ua, ya], [ub, yb]]:
+		var u: float = end[0]
+		var y: float = end[1]
+		var du := 0.6 * (-1.0 if u == minf(ua, ub) else 1.0)
+		_lb("trap_tegels", null, minf(u, u + du), maxf(u, u + du), minf(v, v - s * 0.012), maxf(v, v - s * 0.012), maxf(0.0, y + lo), y + hi)
+
+
+## Vierkante pijler van grijze natuursteen met voet en kapiteel.
+func _pillar(u: float, v: float, y0: float, y1: float, body: StaticBody3D) -> void:
+	var r := 0.24
+	_lb("hardsteen_grijs", body, u - r, u + r, v - r, v + r, y0, y1)
+	_lb("hardsteen_grijs", null, u - r - 0.06, u + r + 0.06, v - r - 0.06, v + r + 0.06, y0, y0 + 0.35)
+	_lb("hardsteen_grijs", null, u - r - 0.03, u + r + 0.03, v - r - 0.03, v + r + 0.03, y0 + 0.35, y0 + 0.42)
+	for yy: float in [1.9, y1 - 0.5]:
+		if yy > y0 + 0.6 and yy < y1 - 0.2:
+			_lb("hardsteen_grijs", null, u - r - 0.05, u + r + 0.05, v - r - 0.05, v + r + 0.05, yy, yy + 0.08)
+			_lb("hardsteen_grijs", null, u - r - 0.03, u + r + 0.03, v - r - 0.03, v + r + 0.03, yy + 0.08, yy + 0.16)
+
+
+## Kruisgewelven van gele baksteen onder het plafond van het bovenste trappenhuis, in vakken
+## van ongeveer vierkant, met stenen ribben.
+func _stair_vault(st: Dictionary, rise: float) -> void:
+	var rc: Array = st.get("rect")
+	var x0 := float(rc[0]) + b.wall_t
+	var z0 := float(rc[1]) + b.wall_t
+	var w := float(rc[2]) - b.wall_t * 2.0
+	var d := float(rc[3]) - b.wall_t * 2.0
+	var hi := b.level_by_id(String(st.get("to", "")))
+	var h := float(hi.get("height", 3.9))
+	for r in hi.get("rooms", []):
+		if r.get("rect") == st.get("rect"):
+			h = float(r.get("height", h))
+	var top := rise + h - 0.02
+	var spring := top - minf(1.6, h * 0.4)
+	var n := maxi(1, int(round(maxf(w, d) / minf(w, d))))
+	for i in n:
+		if w >= d:
+			HallBuilder.groin_vault(b, x0 + w * i / n, z0, x0 + w * (i + 1) / n, z0 + d, spring, top)
+		else:
+			HallBuilder.groin_vault(b, x0, z0 + d * i / n, x0 + w, z0 + d * (i + 1) / n, spring, top)
 
 
 ## Houten leuning op beugels langs de muur, evenwijdig aan de neuslijn.
