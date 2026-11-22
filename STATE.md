@@ -2,7 +2,7 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
-## Stand (ronde 10)
+## Stand (ronde 10): plattegrond, benoembord en zitten
 
 - **Plattegrond** (`tools/ronde10_plattegrond_patch.py`, opnieuw draaien is veilig, ids met `r10_`), naar de foto's en schetsen in `docs/referentie/`.
 - **Aula**: 20,25 x 13,5 m, geen podium. Het balkon loopt over de hele breedte achterin, de kantine zit er helemaal onder (open naar de aula). De trap naar het balkon ligt rechts op het balkon tegen de achtermuur. De oude gevel is de noordmuur (`"facade": "north"`), met de deur in het midden en twee ramen van de docentenkamer erin. Ingangen: gevel, trappenhuis, balkon (gang en mediatheek). Waar de kantine naast het trappenhuis doorliep, ligt nu een gang.
