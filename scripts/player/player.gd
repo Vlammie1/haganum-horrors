@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## First-person speler: WASD, muis, sprint met stamina, bukken, liggen, springen, zaklamp (telefoon),
 ## interactie met E, deuren op slot met L, treden op stappen, verstoppen in kasten (en half onder een
 ## tafel), sleutels, strafwerk, een telefoon die kan worden afgepakt en hulpmiddelen die in het
-## gebouw liggen (radar, wekker, energiedrank, zaklamp; zie ToolPickup).
+## gebouw liggen (radar, wekker, energiedrank, zaklamp; zie ToolPickup). Zitten op een stoel (SeatSet)
+## en tekenen op het benoembord (AnnotateBoard).
 
 signal prompt_changed(text: String)
 signal phone_lost()
@@ -26,6 +27,8 @@ const STAND_HEIGHT := 1.75
 const CROUCH_HEIGHT := 1.1
 const PRONE_HEIGHT := 0.6
 const STEP_HEIGHT := 0.32
+## Ooghoogte op een stoel.
+const SIT_EYE := 1.15
 
 var stamina := 100.0
 var exhausted := false
@@ -61,6 +64,13 @@ const HIDE_ROOM := Vector3(0.17, 0.0, 0.09)
 const PEEK_POS := Vector3(0.2, 0.0, -0.17)
 ## Gluurt de speler nu door de kier?
 var peeking := false
+## Zit op een stoel (SeatSet): oog op zithoogte, rondkijken kan, WASD of E om op te staan.
+## Je blijft gewoon zichtbaar.
+var seated := false
+var _seat_xf := Transform3D()
+var _seat_lock := 0.0
+## Het benoembord waarop je tekent (AnnotateBoard); zolang loop je niet.
+var board: Node = null
 var _hide_offset := Vector3.ZERO
 var _hide_eye := STAND_EYE
 var _hide_noise_t := 0.0
@@ -93,6 +103,8 @@ var _focus: Object = null
 var _prompt := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _hide_return := Transform3D()
+## --zit: bij het eerste beeld op de dichtstbijzijnde stoel gaan zitten (voor screenshots).
+var _shot_sit := false
 ## VR (scripts/vr/vr_rig.gd): de bril kijkt, niet de muis.
 var vr: Node = null
 ## Waar de wekker uit gegooid wordt (in VR je hand); anders de camera.
@@ -154,6 +166,7 @@ func _ready() -> void:
 	_radar_audio = AudioStreamPlayer.new()
 	_radar_audio.volume_db = -12.0
 	add_child(_radar_audio)
+	_shot_sit = OS.get_cmdline_user_args().has("--zit")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,7 +179,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("flashlight"):
 		toggle_flashlight()
 	elif event.is_action_pressed("interact"):
-		if hidden_in != null:
+		if seated:
+			stand_up()
+		elif hidden_in != null:
 			hidden_in.interact(self)
 		elif _focus != null and is_instance_valid(_focus):
 			_focus.interact(self)
@@ -384,12 +399,82 @@ func leave_hide() -> void:
 	var cap := _shape.shape as CapsuleShape3D
 	cap.height = STAND_HEIGHT
 	_shape.position.y = cap.height * 0.5
+	_move_to_free(cands)
+
+
+## Naar de eerste plek uit de lijst waar je staand past (anders de eerste).
+func _move_to_free(cands: Array) -> void:
 	for c: Vector3 in cands:
 		var xf := Transform3D(global_transform.basis, c + Vector3.UP * 0.05)
 		if not test_move(xf, Vector3.UP * 0.01) and not test_move(xf, Vector3.ZERO):
 			global_position = c + Vector3.UP * 0.05
 			return
 	global_position = cands[0] + Vector3.UP * 0.05
+
+
+# ---------------------------------------------------------------- zitten
+
+## Gaan zitten: xf is de plek op de vloer onder de zitting, -z kijkt naar de tafel of het bord.
+## Het oog zakt rustig naar zithoogte, zoals bij het wakker worden in het begin.
+func sit(xf: Transform3D) -> void:
+	if hidden_in != null or noclip or frozen:
+		return
+	seated = true
+	_prone = false
+	_crouching = false
+	_seat_xf = xf
+	_seat_lock = 0.35
+	velocity = Vector3.ZERO
+	var fwd := -xf.basis.z
+	# het hoofd zit iets achter het midden van de zitting, boven de heupen
+	global_position = xf.origin - fwd * 0.06
+	rotation.y = atan2(-fwd.x, -fwd.z)
+	_pitch = deg_to_rad(-6.0)
+	head.rotation.x = _pitch
+	Sfx.play_at(self, "cloth", global_position + Vector3.UP * 0.5, -16.0, 0.9)
+
+
+## Opstaan, naar een vrije plek naast de stoel (of erachter); nooit door een muur heen.
+func stand_up() -> void:
+	if not seated:
+		return
+	seated = false
+	var o := _seat_xf.origin
+	var side := _seat_xf.basis.x.normalized()
+	var back := _seat_xf.basis.z.normalized()
+	var cands: Array = []
+	for d: float in [0.62, 1.2, 1.8, 2.4]:
+		cands.append(o + side * d)
+		cands.append(o - side * d)
+	for d: float in [0.0, 0.6, -0.6]:
+		cands.append(o + back * 0.8 + side * d)
+	cands = cands.filter(func(c: Vector3) -> bool: return _reachable(o, c))
+	cands.append(o)
+	_move_to_free(cands)
+	Sfx.play_at(self, "cloth", global_position + Vector3.UP * 0.5, -16.0, 1.0)
+
+
+## Is c vanaf de stoel bereikbaar zonder door een muur te gaan, en staat er vloer?
+func _reachable(from: Vector3, c: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.1, c + Vector3.UP * 1.1, 1 | 2)
+	q.exclude = [get_rid()]
+	if not space.intersect_ray(q).is_empty():
+		return false
+	var down := PhysicsRayQueryParameters3D.create(c + Vector3.UP * 0.5, c + Vector3.DOWN * 0.3, 1)
+	down.exclude = [get_rid()]
+	return not space.intersect_ray(down).is_empty()
+
+
+func _seat_tick(delta: float) -> void:
+	velocity = Vector3.ZERO
+	_seat_lock -= delta
+	head.position.y = lerpf(head.position.y, SIT_EYE, clampf(5.0 * delta, 0.0, 1.0))
+	head.position.x = 0.0
+	head.rotation.z = lerpf(head.rotation.z, 0.0, clampf(4.0 * delta, 0.0, 1.0))
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if _seat_lock <= 0.0 and input.length() > 0.2:
+		stand_up()
 
 
 # ---------------------------------------------------------------- bewegen
@@ -405,9 +490,14 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_hide_tick(delta)
 		return
+	if seated:
+		_seat_tick(delta)
+		return
 	slow_time = maxf(0.0, slow_time - delta)
 	boost_time = maxf(0.0, boost_time - delta)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if board != null:
+		input = Vector2.ZERO
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	if autopilot != Vector3.INF:
 		var to := autopilot - global_position
@@ -563,12 +653,17 @@ func _process(delta: float) -> void:
 
 	_update_focus()
 	_update_radar(delta)
+	if _shot_sit:
+		_shot_sit = false
+		_sit_for_shot()
 
 
 func _update_focus() -> void:
 	var found: Object = null
 	if hidden_in != null:
 		found = hidden_in
+	elif board != null:
+		found = board
 	elif _ray.is_colliding():
 		var col := _ray.get_collider()
 		if col != null and col.has_meta("interactable"):
@@ -577,6 +672,8 @@ func _update_focus() -> void:
 	var text := ""
 	if found != null and is_instance_valid(found) and found.has_method("get_prompt"):
 		text = found.get_prompt(self)
+	if seated:
+		text = "Opstaan"
 	if text != _prompt:
 		_prompt = text
 		prompt_changed.emit(text)
@@ -620,7 +717,7 @@ func _clear_above(h: float) -> bool:
 
 ## Gaan liggen of weer opstaan (tot gebukt, en staan als er ruimte is).
 func toggle_prone() -> void:
-	if frozen or hidden_in != null:
+	if frozen or hidden_in != null or seated:
 		return
 	if _prone:
 		if _clear_above(CROUCH_HEIGHT + 0.05):
@@ -660,7 +757,7 @@ func stealth_factor() -> float:
 
 ## Springen: alleen van de vloer, niet gebukt of liggend; kost wat stamina.
 func _try_jump() -> void:
-	if frozen or hidden_in != null or noclip or not is_on_floor() or _prone or _crouching:
+	if frozen or hidden_in != null or seated or board != null or noclip or not is_on_floor() or _prone or _crouching:
 		return
 	if stamina < 8.0:
 		return
@@ -729,3 +826,14 @@ func look_at_yaw_pitch(yaw_deg: float, pitch_deg: float) -> void:
 	rotation.y = deg_to_rad(yaw_deg)
 	_pitch = deg_to_rad(pitch_deg)
 	head.rotation.x = _pitch
+
+
+## --zit: op de dichtstbijzijnde stoel, meteen op zithoogte (screenshot).
+func _sit_for_shot() -> void:
+	for i in 3:
+		await get_tree().physics_frame
+	var near := SeatSet.nearest_seat(get_tree(), global_position)
+	if near.is_empty():
+		return
+	sit((near[0] as SeatSet).seat_global(int(near[1])))
+	head.position.y = SIT_EYE

@@ -58,11 +58,15 @@ Het spel start met het titelscherm "Haganum's Horrors": Spelen, Gebouw verkennen
 | 1 | radar aan of uit |
 | 2 | wekker gooien |
 | 3 | energiedrank |
-| E | deur openen of intrappen, sleutel oppakken, in of uit een kast kruipen, labjas aantrekken |
+| E | deur openen of intrappen, sleutel oppakken, in of uit een kast kruipen, labjas aantrekken, digibord gebruiken, op een stoel gaan zitten of opstaan (opstaan kan ook met WASD) |
 | L | deur op slot of van het slot, met de sleutel van die deur of de loper (ligt in een lokaal op de 1e of 2e). Docenten komen er niet door en lopen om; het monster ramt hem na een paar seconden eruit |
 | G | examenbril af of op, zodra je hem hebt (zonder bril zie je kleur, maar pakt Mevrouw Kraai je dan, dan ben je dood) |
 | Esc | pauzemenu (Verder, Besturing, Naar titelscherm) |
 | R | opnieuw beginnen (zonder titelscherm) |
+
+**Benoembord.** In lokaal 103 (Grieks, Xenophon, Anabasis 1.1.1-2) en 104 (Latijn, Caesar, De Bello Gallico 1.1) staat een tekst op het digibord die je zelf benoemt in de schoolnotatie. Kijk naar het bord en druk E: het bord komt groot in beeld en je tekent met de muis. In de kolom links kies je een kleur (nominativus blauw, genitivus oranje, dativus geel, accusativus groen, ablativus roze, vocativus paars, of bruin), marker (brede stift over het woord) of pen (dunne streep), en blader je met de pijlen; "Wis pagina" wist alleen de pagina die je ziet. Sneltoetsen: 1 tot 7 kleur, M marker, P pen, pijltjes of muiswiel bladeren. Esc of E stopt. Wat je tekent blijft per pagina staan en is ook in het lokaal op het bord te zien. Het spel loopt intussen door. In VR teken je met de wijsstraal en de trekker; de trekker naast het bord stopt.
+
+**Zitten.** Kijk naar een stoel (lokalen, mediatheek, kantine, aula, lerarenkamer) en druk E. Je kijkt op zithoogte naar de tafel en het bord en kunt rondkijken; WASD of E en je staat op naast de stoel. Docenten zien je gewoon.
 
 Testtoetsen: F1 debug, F2 gebouw herladen, F3 vliegen, F4 realistisch of eng, F5 werklicht, F6 dag of nacht, G examenbril (zwart-wit).
 

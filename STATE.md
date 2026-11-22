@@ -13,6 +13,13 @@ Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke 
 - **Buitenkant**: de examenzolder (nu z 12,75 tot 20,75, knieschot 1,5 m) steekt niet meer uit boven de meisjestuin, dus er zweeft geen metselwerk meer. Onder de toiletten en de toren zit een dichte technische ruimte naast de keldertrap. De hoofdingang is een dubbele deur van 3,2 m hoog, en rector, bestuurders, administratie en conciërge hebben ramen aan de straatkant. De aula heeft weer baksteen (geen `brick: false`).
 - **Bouwer**: een rechte trap kan `"balustrade": "right"` hebben (balustrade rechts als je omhoog loopt), voor de trap in de westvleugel.
 - Velden die de bouwer nog niet leest: `facade` (aula, mediatheek) en `style` bij deuren (`glas`, `glas_2x2`, `zwart`).
+- **Benoembord** (`scripts/world/annotate_board.gd`, `board_canvas.gd`) in 103 (Grieks: Xenophon, Anabasis 1.1.1-2, 3 pagina's, polytoon) en 104 (Latijn: Caesar, BG 1.1.1-4, 4 pagina's). Teksten letterlijk vergeleken met Perseus en The Latin Library. Koppeling via het lokaalnummer (`AnnotateBoard.ROOMS`), aangemaakt in `Furnisher._board`.
+- Vormgeving naar het echte programma (docs/referentie/78): wit vlak, dunne titelbalk met "Pagina 1 van 4", smalle kolom links met nom/gen/dat/acc/abl/voc plus bruin ("overig"), Marker of Pen, pijlen, "Wis pagina". Font Palatino Linotype (SystemFont met terugval); de test controleert dat het font elk teken heeft.
+- E zet het bord **groot in beeld** (in de enge stijl is de 3D-wereld te grof om te lezen), tekenen met de muis, Esc of E stopt, spel loopt door, je loopt niet weg. Strepen per pagina bewaard en zichtbaar op het bord in het lokaal (SubViewport). VR: tekenen met wijsstraal en trekker, trekker naast het bord stopt (niet getest met een echte bril).
+- **Zitten** (`scripts/world/seat.gd`, `Player.sit` en `stand_up`): E op een stoel, oog op 1,15 m, rondkijken kan, WASD of E staat op naast de stoel (geen plek door een muur). Lokaalstoelen, mediatheek, aula, kantine, lerarenkamer; examentafels niet. Je blijft zichtbaar.
+- Stoelregistratie: één regel per plek in `furnish.gd` (`SeatSet.add_desks`/`add_at`), met `SeatSet.DESK_CHAIR` (0,46 m) als afstand tafel-stoel. Verandert die afstand in `_desk_chair_mesh`, pas dan deze constante aan.
+- **Test**: `--boardtest` in `tools/check.sh`. Screenshots: `--bordproef` (voorbeeldstrepen), `--bordscherm --bordpagina=N`, `--zit`.
+- **Open**: op de linkervleugel van het bord in 103 staat nog "Hodie: Caesar DBG I, 1" (`_board_text`, hoort bij Latijn); in de Godot-webexport werken systeemfonts niet, daar ontbreekt het polytone Grieks waarschijnlijk (niet getest).
 
 ## Stand (ronde 9): webversie om te vergelijken
 
