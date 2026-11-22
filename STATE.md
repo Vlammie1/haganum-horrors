@@ -46,6 +46,14 @@ Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke 
 - **Lampen bij trappen**: geen hanglamp meer boven een trap of trapgat (`_over_stair`); elke trap krijgt wandlampen (`fixture: wall`) 2,3 m boven de neuslijn langs de muur, boven het bordes, langs de rechte trappen en langs de ronde muur van de wenteltrap.
 - **Data**: `tools/ronde10_hal_patch.py` (borstwering hal 1,3 m, halramen 2 m breed en opnieuw verdeeld, keldertrappen buiten met buitenklinkers); opnieuw draaien is veilig.
 - **Let op**: openingen met een bovenlicht hebben in `_collect_openings` `y1` = bovenkant van het gat en `door_h` = deurhoogte. Losse meshes die in de onderdelen gaan moeten geïndexeerd zijn (`append_from` laat anders driehoeken weg).
+## Stand (ronde 10): buitenkant, torentje, meisjestuin, poort
+- **Data**: alles in `tools/ronde10_buiten_patch.py` (na de plattegrond-patch draaien; opnieuw draaien is veilig). Uitleg van de velden: `docs/GEBOUW_FORMAAT.md`, kop Buiten.
+- **Torentje** (`scripts/building/tower_builder.gd`, foto 20 en 37): het trappenhuis met de wenteltrap is rond van de kelder tot de 2e (`"round": true`, geen rechte muren). Binnen gepleisterd, buiten donkerrode baksteen met dunne lichte banden en verspringende raampjes; doorgangen naar elke deur; boven het dak een kroon met consoles, acht torentjes, lantaarn, koepel en spits (top op 20,5 m). Het navigatienet loopt door de toren van de kelder tot de 2e.
+- **Meisjestuin** (foto 36): zandkleurig grind 0,3 m lager dan het plein, zeventien zitblokken in de opstelling van de foto (blauw, groen, crème, oudroze; sommige gestapeld; met botsing), tuinmuren met haag, bankje, bordesjes met leuning bij de deuren, doorgang in de zuidmuur. De oude tuinmuur van 2,6 m stond dubbel op de gevel van de hal en is weg.
+- **Poort** (foto 25 en 27): zandstenen portaal aan de straatkant met pilasters, boogvelden met medaillons, fries met GYMNASIUM en HAGANUM, reliëf met twee liggende figuren en een fronton; het poortgebouw is hoger met ramen aan beide kanten. De hekken (`CourtyardGate`) zijn ongewijzigd.
+- **Hoofdingang** (foto 51): zandstenen omlijsting met rondboog en gedenksteen, halfrond bordes met zwarte leuningen, boogstenen om en om licht en rood boven de ramen, halfzuilen, hekjes voor de lichtschachten.
+- **Gevels en straat** (foto 23, 24, 52 tot 54): donkerrode baksteen, doorlopende lichte banden op vensterbank- en kozijnhoogte, gevelankers, regenpijpen; hek met bakstenen pijlers om het hele terrein (alleen de poort leidt naar de straat); woonhuizen in de rooilijn naast de poort met een tuinmuur en groene deur aan de binnenplaats; roodbruine klinkers; bomen aan de schoolkant; bovenleiding van de tram; zwarte hekjes rond de keldertrappen. De extra roeden in het glas zijn weg (de kozijnen zelf hebben roeden); rondboogramen van de bouwer (`rise`, `top`) krijgen ook buiten een rond gat.
+- **Gevonden in de plattegrond (niet aangepast)**: de examenzolder steekt 7,25 m uit boven de meisjestuin (x 0 tot 7,25, z 9,75 tot 12,75); `_masses` zet daar een zwevend blok metselwerk onder vanaf 4,6 m. Dat is vermoedelijk "de muur in de meisjestuin". Ook de toiletten op de 1e (x 22 tot 28, z 12,75 tot 17,25) zweven boven de binnenplaats, en de hoofdingang is 2,15 m hoog (op foto 51 ruim 3 m).
 
 ## Stand (ronde 9): webversie om te vergelijken
 
@@ -73,7 +81,7 @@ Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke 
 - **Navigatienet**: de bewaarde versie hangt ook af van de bouwscripts, zodat nieuwe inrichting een nieuw net geeft.
 - **Export**: `export_presets.cfg` (Windows en Web), `Exporteren.bat`. Geluiden, textures en JSON worden via `res://` geladen in plaats van via een pad op schijf, zodat ze ook in de .exe en de webversie werken (de rooktest controleert dat ze laden).
 - **Export**: het navigatienet wordt vooraf berekend (`--bakenav`, `data/navigatie.res`) en in de .exe en de website gebruikt; de bestandswachter (automatisch herladen) staat in exports uit. De .exe is getest (rooktest, docenttest). De website is gemaakt maar niet in een echte browser getest: de testbrowser hier heeft geen grafische kaart. `Webtest.bat` opent hem lokaal.
-- **Open**: de muur in de meisjestuin (onduidelijk wat er niet klopt).
+- **Open**: de muur in de meisjestuin (onduidelijk wat er niet klopt). Zie ronde 10: een zwevend blok onder de examenzolder.
 
 ## Stand (ronde 6)
 

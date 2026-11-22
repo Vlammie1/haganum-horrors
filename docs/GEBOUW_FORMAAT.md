@@ -154,25 +154,39 @@ Let op: de deur naar een trappenhuis op een hogere verdieping moet uitkomen op h
 
 ## Buiten
 
-Ruimtes met `type: "outdoor"` hebben geen plafond (tuin, plein). Met `"garden": true` krijgt zo'n ruimte een gazon met grindpad, heesters, bomen en een bank (de meisjestuin).
+Ruimtes met `type: "outdoor"` hebben geen plafond (tuin, plein). Met `"garden": true` is zo'n ruimte de meisjestuin; hoe die eruitziet, staat in `outside.garden` (hieronder).
+
+Een trappenhuis met `"round": true` (en `open_sides` op alle vier de kanten) is rond: dat is het torentje met de wenteltrap. `scripts/building/tower_builder.gd` zet om de wenteltrap een ronde muur, binnen gepleisterd en buiten van baksteen, met doorgangen naar de deuren. Waar een andere ruimte tegen het trappenhuis ligt, blijft de muur binnen de rechthoek; aan de vrije kanten bolt de toren naar buiten. Boven het dak loopt de toren door tot `top`, met een kroon van torentjes, een lantaarn, een koepel en een spits.
 
 `scripts/building/outside_builder.gd` maakt de rest vanzelf uit de ruimtes:
 
-- Gevels: elke buitenmuur krijgt aan de buitenkant baksteen, met natuurstenen verdiepingsbanden, een hardstenen plint, lekdorpels en lateien bij de ramen, extra roeden in het glas en een kroonlijst.
+- Gevels: elke buitenmuur krijgt aan de buitenkant donkerrode baksteen, met natuurstenen verdiepingsbanden, een hardstenen plint, doorlopende banden op vensterbank- en kozijnhoogte, lekdorpels en lateien bij de ramen, smeedijzeren gevelankers, zinken regenpijpen (alleen waar op geen verdieping een raam zit) en een kroonlijst.
 - Daken: de bovenste ruimtes krijgen een steil leien dakvlak met dakkapellen, de zolder een zadeldak met trapgevels en schoorstenen. Steekt een ruimte uit boven een plek zonder ruimte eronder, dan komt er metselwerk onder.
 - Rondom: plein en stoep van klinkers, asfalt met stoepranden en tramrails, een stoep met bomen aan de overkant en daarachter een rij huizen (een deel van de ramen brandt). Lantaarns langs het plein.
 
 ```json
 "outside": {
   "street_side": "all", "margin": 22, "lamp_spacing": 18,
-  "walls": [[x0, z0, x1, z1]],                       // tuinmuren met penanten
-  "gate": { "at": [x, z], "axis": "x", "width": 4.5, "depth": 7 },   // poortgebouw met gewelf en hekken
+  "walls": [[x0, z0, x1, z1]],                       // tuinmuren met penanten (open waar de poort staat)
+  "wall_doors": [[x, z, "x"]],                        // groene deur met rondboog in een tuinmuur (decor)
+  "gate": { "at": [x, z], "axis": "x", "width": 4.5, "depth": 7 },   // poortgebouw met gewelf, hekken en zandstenen portaal aan de straat
   "bike_shed": [x, z, lengte, diepte],               // fietsenstalling met fietsen
-  "cars": [[x, z, yaw]]                              // geparkeerde auto's
+  "bike_sheds": [{ "id", "at": [x, z], "length", "depth", "axis", "bikes", "abandoned" }],
+  "cars": [[x, z, yaw]],                             // geparkeerde auto's
+  "tower": { "stair": "school_wenteltrap_west", "radius": 2.8, "top": 20.5 },
+  "garden": { "room": "ruimte_begane_grond", "extra": [[x, z, b, d]], "sunken": 0.3,
+              "walls": [[x0, z0, x1, z1]], "gaps": [[x0, z0, x1, z1]], "blocks_at": [x, z] },
+  "houses": [{ "from": [x, z], "to": [x, z], "depth": 5.5, "seed": 24 }],   // woonhuizen in de rooilijn
+  "fence": { "offset": 3.5, "front": z },             // hek om het terrein; "front" is de lijn aan de straatkant
+  "tram": { "side": "north", "pole_spacing": 24 },    // bovenleiding boven de tramrails
+  "railings": ["kelder_buiten_n"]                     // zwart hekje rond een keldertrap (open aan de bovenkant)
 }
 ```
 
-`python tools/school_patch.py` zet dit blok, de lokalen met vak en bordmuur, de 1e en 2e verdieping, de aula en het oostelijke trappenhuis. Alles wat het toevoegt heeft een id met `school_`; opnieuw draaien is veilig (na `tools/route_patch.py`).
+- `garden`: grindveld over de tuinruimte plus `extra`, `sunken` meter lager dan het plein, met zeventien zitblokken in blauw, groen, crème en roze in de opstelling van foto 36 rond `blocks_at` (sommige gestapeld; je kunt erop staan), een bankje, tuinmuren met een haag ervoor, doorgangen met een tree, en bij elke deur die op de tuin uitkomt een bordesje met leuningen. Waar later een lokaal tegen een tuinmuur wordt getekend, vervalt dat stuk muur.
+- `fence`: bakstenen pijlers, een lage voet en smeedijzeren spijlen op `offset` van het gebouw, aan de straatkant op `front`, vast aan het poortgebouw en de huizen. Je komt alleen door de poort op straat.
+
+`python tools/school_patch.py` zet het oude blok, de lokalen met vak en bordmuur, de 1e en 2e verdieping, de aula en het oostelijke trappenhuis. `python tools/ronde10_buiten_patch.py` zet de velden van ronde 10 (torentje, tuin, huizen, hek, tram, hekjes); opnieuw draaien is veilig.
 
 ## Materialen
 
