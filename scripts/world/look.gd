@@ -22,6 +22,7 @@ var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var sky: Sky
 var post: ShaderMaterial
+var _post_layer: CanvasLayer
 
 
 func setup(p_settings: Dictionary) -> void:
@@ -72,6 +73,9 @@ func setup(p_settings: Dictionary) -> void:
 	# nabewerking onder de HUD
 	var layer := CanvasLayer.new()
 	layer.layer = 5
+	# in VR bestaat geen plat scherm om na te bewerken (VR.apply_look doet de bril via de omgeving)
+	layer.visible = not VR.active
+	_post_layer = layer
 	add_child(layer)
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -204,3 +208,9 @@ func apply() -> void:
 		hud.set_overlay(0.2 if real else 0.55, 0.0 if real else 0.05)
 	if player != null:
 		player.set_style(real)
+	if VR.active:
+		var vr_prefs: Dictionary = UiKit.load_prefs()
+		var main := get_parent()
+		if main != null and main.get("vr_rig") != null:
+			vr_prefs = main.vr_rig.prefs
+		VR.apply_look(self, vr_prefs)

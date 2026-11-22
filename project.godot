@@ -44,3 +44,13 @@ psx_vertex={
 "type": "float",
 "value": 0.0
 }
+
+[xr]
+
+; VR alleen in de export "Windows VR" (custom feature "vr") of met --xr-mode on (Start-VR.bat).
+; Zo start de gewone .exe nooit SteamVR of de Meta-app.
+openxr/enabled.vr=true
+shaders/enabled.vr=true
+openxr/default_action_map="res://openxr_action_map.tres"
+; geen Godot-venster als er geen bril is: het spel meldt dat zelf (VR.failure)
+openxr/startup_alert=false

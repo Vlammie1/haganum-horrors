@@ -3,6 +3,7 @@
 
 # Builds, opnieuw te maken met Exporteren.bat
 export/windows/
+export/windows-vr/
 export/web/
 export/*.zip
 

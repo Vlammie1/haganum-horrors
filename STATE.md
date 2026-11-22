@@ -2,6 +2,16 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 8): VR
+
+- **VR via de pc** (OpenXR): Meta Quest 3 met Quest Link, Air Link, Steam Link of Virtual Desktop. Code in `scripts/vr/`, uitleg in `docs/VR_INSTALLEREN.md`. Aan met de export "Windows VR" (custom feature `vr`, zet `xr/openxr/enabled.vr` aan), `Start-VR.bat` (`--xr-mode on -- --vr`) of `--vrsim` (zonder bril).
+- **Spel ongewijzigd**: de rig drukt dezelfde acties in als het toetsenbord; `player.camera` is het hoofd. Haakjes in `main.gd`, `player.gd`, `hud.gd`, `look.gd`, `title.gd`, `pause.gd`, `ui_kit.gd`.
+- **Lichaam en hoofd**: lichaam draait mee met het hoofd, echt rondlopen verplaatst het lichaam met botsing (hoofd max. 0,16 m uit het midden, in een muur wordt het zwart), ooghoogte = echte hoogte maar nooit boven die van het spel, echt bukken bukt mee (staand), lengte gemeten bij Spelen of opnieuw centreren.
+- **Handen** (`assets/vr/hands`, CC0/MIT uit Godot XR Tools): telefoon of zaklamp in de lamphand, interactie door te wijzen (anders kijken), wekker uit de hand, grip bij je ogen = examenbril. Zonder tracking: terug naar het hoofd.
+- **Schermen**: HUD rustig volgend op 1,45 m, menu vast in de ruimte met laserstraal, radar en hulpmiddelen om de pols; zwart/oogleden/flitsen/vignet als bol om de ogen.
+- **Comfort en beeld**: stap- of vloeiend draaien, comfortrand, staand of zittend, lopen naar kijk- of handrichting, linkshandig, kwaliteit Laag tot Ultra, 72/90/120 Hz. In VR altijd realistisch, geen TAA/SSR/automatische belichting. Pauze als de sessie de focus verliest (bril af, Meta-menu).
+- **Test**: `--vrsim --vrtest` in `tools/check.sh`. Ook gedraaid met Monado (open-source OpenXR, gesimuleerde bril en WMR-controllers, software-Vulkan): stereo, tracking, geen fouten; ook de geëxporteerde VR-data start OpenXR vanzelf. **Niet getest op een echte Quest 3**: gevoel, prestaties, knoppen.
+
 ## Stand (ronde 7)
 
 - **Poort**: als de tijd om is, springt het monster je in je gezicht (`Director._gate_shut`).
