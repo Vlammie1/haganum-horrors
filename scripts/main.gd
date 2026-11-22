@@ -126,6 +126,12 @@ func _ready() -> void:
 	if _args.has("storytest"):
 		_run_story_test.call_deferred()
 		return
+	if _args.has("collisioncheck"):
+		_run_collision_check.call_deferred()
+		return
+	if _args.has("chasetest"):
+		_run_chase_test.call_deferred()
+		return
 	if _args.has("closettest"):
 		_run_closet_test.call_deferred()
 		return
@@ -209,7 +215,7 @@ func _title_wanted() -> bool:
 
 
 func _is_test_run() -> bool:
-	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare"]:
+	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest"]:
 		if _args.has(a):
 			return true
 	return false
@@ -396,6 +402,16 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+	# gluren door de kier van de kast: Q of de rechtermuisknop
+	if InputMap.has_action("peek"):
+		InputMap.erase_action("peek")
+	InputMap.add_action("peek")
+	var pk := InputEventKey.new()
+	pk.physical_keycode = KEY_Q
+	InputMap.action_add_event("peek", pk)
+	var pm := InputEventMouseButton.new()
+	pm.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("peek", pm)
 
 
 func _setup_audio() -> void:
@@ -1326,29 +1342,199 @@ func _run_closet_test() -> void:
 		human.state = Teacher.State.SCRIPTED
 		human._has_target = false
 		human.global_position = Vector3(0, -60, 0)
-	# monster op 7 m: een heel zacht geluid uit de kast hoort het niet
+	# het monster zat je achterna en jij kroop net de kast in: het klikken van de deur verraadt
+	# je niet. Het komt naar de plek waar het je het laatst zag, zoekt, en vindt niets zolang je
+	# stil zit (ook niet als je rondkijkt).
+	spot.interact(player)
+	await get_tree().physics_frame
+	mon.global_position = near + Vector3.UP * 0.1
+	mon.release(Teacher.State.CHASE)
+	mon.ignore_player = 0.0
+	mon.awareness = 1.2
+	mon.last_seen = spot.exit_position()
+	mon.go_to(spot.exit_position())
+	await get_tree().physics_frame
+	spot.interact(player)
+	ok.call(player.hidden_in == spot and mon._closet_target == null, "achtervolgd de kast in: het klikken van de deur hoort het monster niet")
+	var closest := INF
+	var w := 0.0
+	while w < 14.0 and caught[0] == "":
+		await get_tree().physics_frame
+		w += get_physics_process_delta_time()
+		closest = minf(closest, mon.global_position.distance_to(spot.global_position))
+		if int(w * 10.0) % 7 == 0:
+			player.rotate_y(0.01)
+	ok.call(closest < 3.5, "het monster kwam bij de kast zoeken (%.1f m)" % closest)
+	ok.call(caught[0] == "" and not spot.ripped and mon._closet_target == null, "stil zitten (wel rondkijken): het monster rukt de kast niet open (%s)" % caught[0])
+	# gluren door de kier: de deur gaat een stukje open, stil
+	Input.action_press("peek")
+	await get_tree().create_timer(1.0).timeout
+	ok.call(spot.crack > 0.8 and player.peeking and caught[0] == "" and mon._closet_target == null, "gluren door de kier (kier %.2f), het monster merkt niets" % spot.crack)
+	Input.action_release("peek")
+	await get_tree().create_timer(0.6).timeout
+	# zaklamp werkt in de kast
+	player.toggle_flashlight()
+	ok.call(player.flashlight.visible, "zaklamp aan in de kast")
+	player.toggle_flashlight()
+	# radar aan in de kast: het monster hoort het piepen en komt op de kast af
 	mon.global_position = near + Vector3.UP * 0.1
 	mon.release()
-	mon.ignore_player = 0.0
-	mon._wait = 99.0
-	Events.make_noise(spot.global_position + Vector3.UP, 0.8)
-	await get_tree().physics_frame
-	ok.call(mon._closet_target == null, "allerkleinste geluid uit de kast: het monster merkt niets")
-	# met de radar aan in de kast hoort het monster het piepen en rukt de kast open
 	mon._wait = 99.0
 	player.add_tool("radar")
 	player.toggle_radar()
-	var w := 0.0
 	var targeted := false
-	while w < 25.0 and caught[0] == "":
+	w = 0.0
+	while w < 10.0 and not targeted:
+		await get_tree().physics_frame
+		w += get_physics_process_delta_time()
+		targeted = mon._closet_target == spot
+	player.toggle_radar()
+	ok.call(targeted, "radar in de kast: het monster komt op het piepen af")
+	# terugzetten, en nu bewegen in de kast: het monster hoort het schuifelen, rukt de kast open
+	# en pakt je (schrikmoment)
+	mon.state = Teacher.State.SCRIPTED
+	mon._closet_target = null
+	mon._has_target = false
+	mon.global_position = NavigationServer3D.map_get_closest_point(map, spot.exit_position() + (near - spot.exit_position()).normalized() * 2.5) + Vector3.UP * 0.1
+	await get_tree().create_timer(0.5).timeout
+	mon.release()
+	mon._wait = 99.0
+	mon.ignore_player = 0.0
+	var before_x := player.global_position
+	Input.action_press("move_left")
+	targeted = false
+	w = 0.0
+	while w < 2.4:
 		await get_tree().physics_frame
 		w += get_physics_process_delta_time()
 		if mon._closet_target == spot:
 			targeted = true
-	ok.call(targeted, "radar in de kast: het monster komt op het piepen af")
+	Input.action_release("move_left")
+	ok.call(player.global_position.distance_to(before_x) > 0.05, "bewegen in de kast (%.2f m)" % player.global_position.distance_to(before_x))
+	w = 0.0
+	while w < 20.0 and caught[0] == "":
+		await get_tree().physics_frame
+		w += get_physics_process_delta_time()
+		if mon._closet_target == spot:
+			targeted = true
+	ok.call(targeted, "bewegen in de kast: het monster hoort het")
 	ok.call(caught[0].ends_with("/catch") and spot.ripped, "het monster rukt de kast open en pakt je (%s, na %.1f s)" % [caught[0], w])
+	var scared := false
+	for i in 30:
+		await get_tree().process_frame
+		if hud._glitch_root.visible:
+			scared = true
+	ok.call(scared, "schrikmoment na het openrukken")
 	print("KAST: %s" % ("GOED" if fails.is_empty() else "FOUT (%d)" % fails.size()))
 	get_tree().quit(0 if fails.is_empty() else 1)
+
+
+## Jachttest: het monster in een lange gang achter de speler. Hoe hard rent het gemiddeld (van
+## ver) en hoe hard valt het uit (dichtbij)? Moet sneller zijn dan lopen, van ver net iets
+## trager dan sprinten (wegrennen kan), dichtbij sneller dan sprinten.
+func _run_chase_test() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var mon: Teacher = null
+	for t in director.teachers:
+		t.state = Teacher.State.SCRIPTED
+		t._has_target = false
+		t.global_position = Vector3(0, -80, 0)
+		if t.monster:
+			mon = t
+	if mon == null:
+		for who in director.characters:
+			if bool(director.characters[who].get("monster", false)):
+				mon = director._spawn(director.characters[who], Vector3(0, -80, 0))
+	director.over = true   # niet gepakt worden: alleen meten
+	var map := get_world_3d().navigation_map
+	var p := NavigationServer3D.map_get_closest_point(map, Vector3(66.0, 8.8, 22.25))
+	player.global_position = p + Vector3.UP * 0.05
+	player.frozen = true
+	# zaklamp aan: dan ziet het monster je van 16 m (zonder licht pas van 7 m)
+	player.flashlight.visible = true
+	mon.global_position = NavigationServer3D.map_get_closest_point(map, Vector3(49.5, 8.8, 22.25)) + Vector3.UP * 0.1
+	mon.release(Teacher.State.CHASE)
+	mon.ignore_player = 0.0
+	mon.awareness = 1.5
+	mon.last_seen = player.global_position
+	mon.go_to(player.global_position)
+	var t := 0.0
+	var marks := {}
+	while t < 20.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var d := mon.global_position.distance_to(player.global_position)
+		for m in [15.5, 7.5, 6.0, 2.0]:
+			if d < m and not marks.has(m):
+				marks[m] = t
+		if _args.has("verbose") and int(t * 60.0) % 15 == 0:
+			print("  t %.1f d %.1f v %.2f st %d sf %.2f aw %.2f pos %s" % [t, d, Vector2(mon.velocity.x, mon.velocity.z).length(), mon.state, float(mon._body.get("speed_factor")), mon.awareness, str(mon.global_position.snapped(Vector3.ONE * 0.1))])
+		if d < 2.0:
+			break
+	var far := 8.0 / maxf(0.01, float(marks.get(7.5, 99.0)) - float(marks.get(15.5, 0.0)))
+	var close := 4.0 / maxf(0.01, float(marks.get(2.0, 99.0)) - float(marks.get(6.0, 0.0)))
+	print("JACHT: van ver %.1f m/s, dichtbij %.1f m/s (lopen %.1f, sprinten %.1f)" % [far, close, player.walk_speed, player.sprint_speed])
+	var good := far > player.walk_speed + 0.6 and far < player.sprint_speed and close > player.sprint_speed
+	print("JACHT: %s" % ("GOED" if good else "FOUT"))
+	get_tree().quit(0 if good else 1)
+
+
+## Botsingstest: elk blok zonder botsvorm dat als meubel in de weg staat (onderkant bij de
+## vloer, hoger dan 40 cm, breder dan een poot), moet in een andere botsvorm liggen. Anders loop
+## je er dwars doorheen. Ook de tafeltjes en stoelen in MultiMeshes worden nagelopen.
+func _run_collision_check() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_3d().direct_space_state
+	var shape := BoxShape3D.new()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = 1
+	var bad := {}
+	var checked := 0
+	var probe := func(center: Vector3, half: Vector3, what: String) -> void:
+		shape.size = half * 2.0
+		q.transform = Transform3D(Basis(), center)
+		if space.intersect_shape(q, 1).is_empty():
+			var key := "%s@%s" % [what, str((center * 2.0).round() / 2.0)]
+			bad[key] = true
+	for a in builder.audit_boxes:
+		var bb: AABB = a["box"]
+		var e: float = a["elev"]
+		var lo := bb.position.y - e
+		var hi := bb.end.y - e
+		if lo > 0.45 or hi < 0.5:
+			continue
+		if minf(bb.size.x, bb.size.z) < 0.14 or maxf(bb.size.x, bb.size.z) < 0.3:
+			continue
+		var mat := String(a["mat"])
+		if mat in ["plint", "lijst", "kozijn", "nachtglas", "glas", "lijn_wit", "lijn_rood", "lijn_blauw", "sportvloer", "mat_blauw", "blad_groen"]:
+			continue
+		checked += 1
+		var y0 := e + maxf(lo, 0.35)
+		var y1 := e + minf(hi, 1.4)
+		var c := Vector3(bb.get_center().x, (y0 + y1) * 0.5, bb.get_center().z)
+		# de kern van het blok (60%): raakt die geen enkele botsvorm, dan loop je erdoorheen
+		probe.call(c, Vector3(bb.size.x * 0.3, (y1 - y0) * 0.3, bb.size.z * 0.3), "%s (%s)" % [mat, a["from"]])
+	# (MultiMeshes zonder beeld overslaan: de dummy-renderer bewaart hun transformaties niet;
+	# tafeltjes en stoelen krijgen hun botsvorm in Furnisher._desks)
+	for n in ([] if DisplayServer.get_name() == "headless" else building_root.find_children("*", "MultiMeshInstance3D", true, false)):
+		var mmi := n as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		if mm == null or mm.mesh == null:
+			continue
+		var ab := mm.mesh.get_aabb()
+		if ab.size.y < 0.4 or maxf(ab.size.x, ab.size.z) < 0.3:
+			continue
+		for i in mm.instance_count:
+			var xf := mmi.global_transform * mm.get_instance_transform(i)
+			checked += 1
+			var c := xf * (ab.get_center() + Vector3(0, -ab.size.y * 0.1, 0))
+			probe.call(c, Vector3(0.08, 0.08, 0.08), "multimesh %s" % mmi.name)
+	for k in bad.keys():
+		print("  DOORLOOPBAAR  %s" % k)
+	print("BOTSING: %d nagelopen, %d zonder botsvorm" % [checked, bad.size()])
+	get_tree().quit(0)
 
 
 ## Verkentest: met --verkennen is er geen docent of monster, ook niet na een tijd (als het

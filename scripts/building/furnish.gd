@@ -2397,6 +2397,8 @@ func _end_plant(p: Vector3) -> void:
 	if not _clear(Rect2(p.x - 0.3, p.z - 0.3, 0.6, 0.6)):
 		return
 	_rb("terracotta", _body, p.x - 0.18, p.x + 0.18, 0.0, 0.4, p.z - 0.18, p.z + 0.18)
+	# de bladeren zijn ook in de weg: je loopt er niet dwars doorheen
+	_col_box(_xf, Vector3(p.x, 0.65, p.z), Vector3(0.55, 0.9, 0.55))
 	for k in 7:
 		var ang := k * TAU / 7.0
 		var tip := _xf * Vector3(p.x + cos(ang) * 0.35, 1.0 + _rng.randf_range(-0.15, 0.2), p.z + sin(ang) * 0.35)

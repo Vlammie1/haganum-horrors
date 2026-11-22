@@ -1353,6 +1353,9 @@ func _process(delta: float) -> void:
 			target = maxf(target, clampf(1.0 - d / 18.0, 0.3, 1.0))
 		if t.monster and t.state == Teacher.State.CHASE:
 			target = maxf(target, clampf(1.0 - d / 25.0, 0.5, 1.0))
+			# vlak achter je: het beeld trilt mee met zijn stappen
+			if d < 9.0:
+				shake = maxf(shake, (1.0 - d / 9.0) * 0.35)
 		if t.giant and d < 30.0:
 			var near := 1.0 - d / 30.0
 			target = maxf(target, near)

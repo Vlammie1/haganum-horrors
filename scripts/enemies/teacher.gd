@@ -14,6 +14,12 @@ enum State { PATROL, INVESTIGATE, CHASE, SCRIPTED, COOLDOWN }
 
 ## Zachter dan dit uit een kast hoort het monster niet.
 const CLOSET_MIN := 2.0
+## Het monster valt uit als het je ziet en dichterbij is dan dit (m): tot LUNGE_FACTOR keer zo snel.
+const LUNGE_RANGE := 7.0
+const LUNGE_FACTOR := 1.35
+## Tijdens een jacht volgt het monster je ook zonder je te zien (het hoort en ruikt je), zolang je
+## dichterbij bent dan dit en niet in een kast zit.
+const TRACK_RANGE := 10.0
 
 var id := "vos"
 var display_name := "Meneer Vos"
@@ -70,6 +76,8 @@ var _agitated := 0.0
 var _passing_player := false
 ## De kast waar het monster geluid uit hoorde; het gaat hem openmaken.
 var _closet_target: HideSpot = null
+## Net de jacht kwijt: zolang dit loopt, rent het monster nog naar de laatst geziene plek.
+var _hunt_t := 0.0
 
 
 func setup(def: Dictionary, p_player: Player, p_home: Vector3) -> void:
@@ -162,6 +170,10 @@ func _build_visual(_s: float) -> void:
 # ---------------------------------------------------------------- gedrag
 
 func go_to(p: Vector3) -> void:
+	# niet elk frame een nieuw pad laten zoeken als het doel nauwelijks verschuift (in een jacht
+	# kwam go_to elk frame): tot het nieuwe pad klaar is staat de docent anders even stil
+	if _has_target and p.distance_to(_target) < 0.35:
+		return
 	_target = p
 	_has_target = true
 	_agent.target_position = p
@@ -282,6 +294,7 @@ func _physics_process(delta: float) -> void:
 	_door_cd = maxf(0.0, _door_cd - delta)
 	_catch_cd = maxf(0.0, _catch_cd - delta)
 	ignore_player = maxf(0.0, ignore_player - delta)
+	_hunt_t = maxf(0.0, _hunt_t - delta)
 	if _passing_player and ignore_player <= 0.0 and player != null:
 		remove_collision_exception_with(player)
 		_passing_player = false
@@ -302,11 +315,24 @@ func _physics_process(delta: float) -> void:
 			speed = scripted_speed if scripted_speed > 0.0 else walk_speed * 1.35
 		State.INVESTIGATE:
 			speed = walk_speed * (1.3 if monster else 1.15)
+			if monster and _hunt_t > 0.0:
+				speed = chase_speed * 0.9
 		State.COOLDOWN:
 			speed = walk_speed * 1.2
+	var accel := 8.0
 	if monster:
 		# schokkerig: rukken en stiltes, gemiddeld even snel
-		speed *= float(_body.get("speed_factor"))
+		var sf := float(_body.get("speed_factor"))
+		# heeft het je in het vizier en is het dichtbij, dan valt het uit: zonder stiltes en even
+		# sneller dan jij sprint. Op afstand blijft het iets trager, zodat wegrennen (met je
+		# stamina) kan.
+		if state == State.CHASE and player != null and player.hidden_in == null:
+			var pd := global_position.distance_to(player.global_position)
+			if pd < LUNGE_RANGE:
+				sf = maxf(sf, 1.15) * lerpf(LUNGE_FACTOR, 1.0, pd / LUNGE_RANGE)
+		speed *= sf
+		if state == State.CHASE:
+			accel = 14.0
 	var hv := Vector3.ZERO
 	if _has_target:
 		var next := _agent.get_next_path_position()
@@ -319,8 +345,8 @@ func _physics_process(delta: float) -> void:
 				to = _target - global_position
 				to.y = 0.0
 			hv = to.normalized() * speed
-	velocity.x = lerpf(velocity.x, hv.x, clampf(8.0 * delta, 0.0, 1.0))
-	velocity.z = lerpf(velocity.z, hv.z, clampf(8.0 * delta, 0.0, 1.0))
+	velocity.x = lerpf(velocity.x, hv.x, clampf(accel * delta, 0.0, 1.0))
+	velocity.z = lerpf(velocity.z, hv.z, clampf(accel * delta, 0.0, 1.0))
 	_step_up(delta)
 	move_and_slide()
 
@@ -493,11 +519,17 @@ func _perceive(delta: float) -> void:
 					_voice.scream()
 			state = State.CHASE
 			last_seen = player.global_position
+	elif monster and state == State.CHASE and player.hidden_in == null and dist < TRACK_RANGE:
+		# het jaagt: ook om een hoek of in het donker volgt het je op het gehoor
+		last_seen = player.global_position
+		awareness = maxf(awareness - delta * 0.1, 0.6)
 	else:
 		awareness = maxf(0.0, awareness - delta * (0.6 if monster else 0.35))
 		if state == State.CHASE and awareness < 0.4:
-			# kwijt: zoek op de laatst geziene plek
+			# kwijt: zoek op de laatst geziene plek (het monster rent er nog even naartoe)
 			state = State.INVESTIGATE
+			if monster:
+				_hunt_t = 6.0
 			go_to(last_seen)
 
 
