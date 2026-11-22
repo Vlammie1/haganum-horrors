@@ -80,6 +80,7 @@ De foto's met `vr_` in de naam zijn schermafbeeldingen uit de 360-gradentour van
 - Gymzaal: ligt op kelderniveau. Achter de deuren aan de korte kant is een trap omhoog (naar links). De drie ramen boven in de lange wand liggen op de hoogte van de begane grond; rechts daarvan is de trap naar beneden.
 - Frans 008: kijkt via een glazen deur uit op de bankjesruimte, die met grote ramen aan de gang van de lokalen op de begane grond ligt.
 - Grote trap op de 1e verdieping: je komt eerst op een stukje gang uit, niet direct bij een deur.
+- Westkant begane grond (schets 89): vanaf de grote trap loop je naar links een gang in. Aan het eind zit het muzieklokaal. Onder de gang ligt de docentenkamer, met via twee deuren twee kleine kamers (alleen een ronde tafel en drie stoelen). Boven de gang gaat een trap naar de 1e verdieping, naar een overloop. Daar zitten het tekenlokaal (boven muziek) en het dramalokaal (boven de docentenkamer en de kleine kamers). Alle deuren hier zijn crème met 2x2 glas, zoals bij Grieks.
 
 ## Wat we bewust niet nabouwen
 
