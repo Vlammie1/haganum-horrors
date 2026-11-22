@@ -48,7 +48,8 @@ var locked_by_player := false
 ##   lokaal    crème, 2 x 2 glas boven, twee panelen onder (alle gewone lokaaldeuren)
 ##   voordeur  groen, 2 x 2 glas, lichtgroene panelen, messing klink, deurdranger
 ##   admin     groene dubbele deur met 2 x 3 glas per blad (administratie)
-##   glas      glazen deur in een smal aluminium kozijn ("style": "glas" of "glass", of "glass": true)
+##   zwart     dichte zwarte deur met vier panelen (dramalokaal)
+##   glas      glazen deur in een smal stalen kozijn ("style": "glas" of "glass", of "glass": true)
 ## "style" in building.json gaat voor; anders volgt het uit het materiaal en "exit".
 var style := "lokaal"
 ## Hoogte van een recht bovenlicht boven de deur (het glas zelf maakt de bouwer).
@@ -103,6 +104,10 @@ func setup(def: Dictionary, defaults: Dictionary, wall_t: float, mat: Material) 
 		style = "glas"
 	if style in ["glass", "glazen"]:
 		style = "glas"
+	elif style in ["glas_2x2", "creme", "crème"]:
+		style = "lokaal"
+	elif style in ["black", "dicht_zwart"]:
+		style = "zwart"
 	double = bool(def.get("double", false)) and not kickable
 	# lage kant: links (-x) bij axis x; bij axis z draait de deur 90 graden en is de lage kant lokaal +x
 	var low := -1.0 if String(def.get("axis", "x")) != "z" else 1.0
@@ -191,7 +196,9 @@ func _door_mesh(size: Vector3, knob_side: float) -> ArrayMesh:
 	var metal := SurfaceTool.new()
 	for st: SurfaceTool in [wood, panel, glass, metal]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var used := {}
 	var box := func(st: SurfaceTool, pos: Vector3, s: Vector3) -> void:
+		used[st] = true
 		var bm := BoxMesh.new()
 		bm.size = s
 		st.append_from(bm, 0, Transform3D(Basis(), pos))
@@ -209,6 +216,23 @@ func _door_mesh(size: Vector3, knob_side: float) -> ArrayMesh:
 		box.call(glass, Vector3(0, 0.05, 0), Vector3(w - 2 * f, h - 0.29, 0.012))
 		for sgn: float in [-1.0, 1.0]:
 			box.call(metal, Vector3(knob_side * (w * 0.5 - 0.14), 0.0, sgn * 0.06), Vector3(0.03, 0.9, 0.03))
+	elif style == "zwart":
+		# dicht blad met vier verdiepte panelen, geen glas
+		box.call(wood, Vector3.ZERO, Vector3(w, h, t))
+		var pw2 := (w - 0.11 * 3.0) * 0.5
+		for row: float in [-1.0, 1.0]:
+			var py := row * h * 0.22 + 0.02
+			var ph := h * 0.36
+			for k: float in [-1.0, 1.0]:
+				var cx := k * (pw2 * 0.5 + 0.055)
+				for sgn: float in [-1.0, 1.0]:
+					box.call(panel, Vector3(cx, py, sgn * (t * 0.5 + 0.002)), Vector3(pw2 - 0.06, ph - 0.06, 0.006))
+					box.call(wood, Vector3(cx, py - ph * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(pw2 + 0.02, 0.03, 0.012))
+					box.call(wood, Vector3(cx, py + ph * 0.5, sgn * (t * 0.5 + 0.006)), Vector3(pw2 + 0.02, 0.03, 0.012))
+		var kx2 := knob_side * (w * 0.5 - 0.075)
+		for sgn: float in [-1.0, 1.0]:
+			box.call(metal, Vector3(kx2, y0 + 0.98, sgn * (t * 0.5 + 0.005)), Vector3(0.045, 0.2, 0.01))
+			box.call(metal, Vector3(kx2 - knob_side * 0.05, y0 + 1.02, sgn * (t * 0.5 + 0.035)), Vector3(0.12, 0.022, 0.022))
 	else:
 		var green := style in ["voordeur", "admin"]
 		var cols := 2
@@ -257,11 +281,19 @@ func _door_mesh(size: Vector3, knob_side: float) -> ArrayMesh:
 		if green:
 			box.call(metal, Vector3(-knob_side * (w * 0.5 - 0.22), h * 0.5 - 0.07, -t * 0.5 - 0.03), Vector3(0.3, 0.06, 0.06))
 	var mesh := ArrayMesh.new()
-	var mats: Array = [material, panel_material if panel_material else material, _shared("glass"), _shared("steel" if style == "glas" else "brass")]
+	var leaf_mat: Material = _shared("dark") if style == "zwart" else material
+	var mats: Array = [leaf_mat, panel_material if panel_material else leaf_mat, _shared("glass"), _shared("steel" if style in ["glas", "zwart"] else "brass")]
 	var tools := [wood, panel, glass, metal]
 	for i in tools.size():
+		if not used.has(tools[i]):
+			continue
+		# een SurfaceTool zonder geometrie geeft een lege array (of null op de plek van de
+		# hoekpunten): eerst controleren, dan pas omzetten
 		var arrays := (tools[i] as SurfaceTool).commit_to_arrays()
-		if (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		if arrays.size() <= Mesh.ARRAY_VERTEX or arrays[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if verts.is_empty():
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[i])

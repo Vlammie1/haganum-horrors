@@ -84,5 +84,5 @@ De foto's met `vr_` in de naam zijn schermafbeeldingen uit de 360-gradentour van
 ## Wat we bewust niet nabouwen
 
 - Het muurschilderij en de reliëfs kopiëren we niet. Er komt een eigen, vaag schilderij-vlak voor in de plaats.
-- De beelden worden eigen lowpoly-figuren in klassieke stijl, geen kopieën van bestaande beelden.
+- De beelden zijn modellen van de echte antieke beelden die in de hal staan (3D-scans van gipsafgietsels, bronnen in `assets/models/beelden/BRONNEN.md`).
 - Geen echte docenten, leerlingen, namen of gezichten.

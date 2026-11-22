@@ -185,12 +185,12 @@
   },
   "balustrade": {
     "pattern": "stone",
-    "base": "#d9cfbd",
-    "grout": "#c4b9a6",
-    "grime": 0.3,
+    "base": "#aba699",
+    "grout": "#9a958a",
+    "grime": 0.35,
     "pbr": "Concrete034",
     "pbr_scale": 1.0,
-    "pbr_strength": 0.5
+    "pbr_strength": 0.6
   },
   "buiten_grond": {
     "pattern": "checker",
@@ -328,5 +328,22 @@
     "roughness": 0.9,
     "grime": 0.25,
     "_uitleg": "vaag muurschilderij boven het bordes van de grote trap: onderkant 3,95 m boven de onderste vloer, 2,6 m hoog"
+  },
+  "messing": {
+    "pattern": "paint",
+    "base": "#b08a46",
+    "roughness": 0.25,
+    "grime": 0.05,
+    "_uitleg": "koperen leuning langs de tegels van de grote trap"
+  },
+  "trap_pijler": {
+    "pattern": "stone",
+    "base": "#a7a69f",
+    "grout": "#9b9a93",
+    "grime": 0.35,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.55,
+    "_uitleg": "vierkante pijlers van grijze natuursteen bij de grote trap"
   }
 }

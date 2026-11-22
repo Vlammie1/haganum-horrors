@@ -1310,6 +1310,10 @@ func _build_light(def: Dictionary, level: Dictionary, lvl: Node3D) -> void:
 	var at: Array = def.get("at", [0, 0, 3])
 	var y := float(at[2]) if at.size() > 2 else float(level.get("height", 3.2)) - 0.4
 	var fixture := String(def.get("fixture", "bulb"))
+	# geen hanglamp boven een trap of trapgat (in de looplijn): daar hangen wandlampen van de
+	# trap zelf (StairBuilder)
+	if fixture in ["dome", "bulb", "globe", ""] and _over_stair(level, float(at[0]), float(at[1])):
+		return
 	# hangt de lamp in een trapgat (geen plafond erboven)? Dan loopt het snoer door tot het
 	# eerste plafond dat er wel is; zonder plafond erboven komt er geen hanglamp
 	if fixture in ["dome", "bulb", ""] and _in_holes(ceiling_holes.get(String(level.get("id", "")), []), float(at[0]), float(at[1])):
@@ -1324,6 +1328,23 @@ func _build_light(def: Dictionary, level: Dictionary, lvl: Node3D) -> void:
 	light.rotation_degrees.y = float(def.get("rot", 0.0))
 	lvl.add_child(light)
 	lights.append(light)
+
+
+## Ligt dit punt van een verdieping boven of in een trap (van deze verdieping, erdoorheen, of
+## aankomend in het trapgat)?
+func _over_stair(level: Dictionary, x: float, z: float) -> bool:
+	var e := float(level.get("elevation", 0.0))
+	for st in data.get("stairs", []):
+		var lo := level_by_id(String(st.get("level", "")))
+		var hi := level_by_id(String(st.get("to", "")))
+		if lo.is_empty() or hi.is_empty():
+			continue
+		if e < float(lo.get("elevation", 0.0)) - 0.01 or e > float(hi.get("elevation", 0.0)) + 0.01:
+			continue
+		var rc: Array = st.get("rect", [0, 0, 0, 0])
+		if x > float(rc[0]) - 0.3 and x < float(rc[0]) + float(rc[2]) + 0.3 and z > float(rc[1]) - 0.3 and z < float(rc[1]) + float(rc[3]) + 0.3:
+			return true
+	return false
 
 
 func _in_holes(holes: Array, x: float, z: float) -> bool:

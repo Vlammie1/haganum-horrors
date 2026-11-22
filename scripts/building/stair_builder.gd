@@ -24,8 +24,12 @@ var b: BuildingBuilder
 var _xf := Transform3D()
 var _stone := "balustrade"
 var _wood := "leuning_hout"
-## Opschriften onder een muurschilderij; worden na het samenvoegen aan de trap-node gehangen.
+## Opschriften en wandlampen; worden na het samenvoegen aan de trap-node gehangen.
 var _mural_labels: Array = []
+## Botsing van de trap die nu gebouwd wordt (trappalen botsen ook).
+var _body: StaticBody3D = null
+## Wenteltrap: [cx, cz, R, a_start, da, r, n], voor de wandlampen langs de ronde muur.
+var _spiral_info: Array = []
 
 
 func _init(builder: BuildingBuilder) -> void:
@@ -49,6 +53,7 @@ func build_all(root: Node3D) -> void:
 		var body := StaticBody3D.new()
 		body.set_meta("surface", "stone")
 		node.add_child(body)
+		_body = body
 		b._parts = {}
 		if String(st.get("type", "switchback")) == "spiral":
 			# verdiepingen waar de wenteltrap onderweg langs komt: daar komt een uitgang
@@ -62,10 +67,15 @@ func build_all(root: Node3D) -> void:
 			_straight(st, e1 - e0, body)
 		else:
 			_switchback(st, e1 - e0, body)
+		if String(st.get("type", "switchback")) == "spiral" and not _spiral_info.is_empty():
+			_spiral_lamps()
 		b._commit_parts(node, e0)
-		for l: Label3D in _mural_labels:
+		for l: Node3D in _mural_labels:
 			node.add_child(l)
+			if l is FlickerLight:
+				b.lights.append(l)
 		_mural_labels = []
+		_spiral_info = []
 
 
 # ---------------------------------------------------------------- bordestrap
@@ -166,9 +176,17 @@ func _switchback(st: Dictionary, rise: float, body: StaticBody3D) -> void:
 		else:
 			_wall_rail(side[2], side[3], side[4], side[5], vl - s * (b.wall_t * 0.5 + 0.07), s)
 			_wall_tiles(side[2], side[3], side[4], side[5], vl - s * (b.wall_t + 0.004), s, g)
+			# wandlamp halverwege de steekboom, ruim boven de neuslijn
+			var um: float = (float(side[2]) + float(side[4])) * 0.5
+			var ym: float = (float(side[3]) + float(side[5])) * 0.5
+			_lamp(um, ym + 2.3, vl - s * b.wall_t, Vector3(0, 0, -s))
 	# bordesmuur
 	if _edge_open(level_id, false, L, 1.0, 0.0, W, mid):
 		_rail_line(Vector2(L - 0.07, 0.0), Vector2(L - 0.07, W), mid, body, false)
+	else:
+		# twee wandlampen boven het bordes, aan weerszijden (het midden is voor het schilderij)
+		for vv: float in [W * 0.08, W * 0.92]:
+			_lamp(L - b.wall_t, mid + 2.35, vv, Vector3(-1, 0, 0))
 
 	# --- vierkante stenen pijlers op de hoeken van het trapgat bij het bordes, van de vloer tot
 	# het plafond, met een rondboog ertussen onder het bordes (zoals op de foto's)
@@ -180,7 +198,7 @@ func _switchback(st: Dictionary, rise: float, body: StaticBody3D) -> void:
 	if bool(st.get("mural", String(st.get("id", "")) == "grote_trap")):
 		_mural(L, W, mid, rise)
 	# --- kruisgewelf van gele baksteen boven het bovenste trappenhuis (er begint geen trap meer)
-	if not continues and bool(st.get("vault", true)):
+	if not _stair_above(st) and bool(st.get("vault", true)):
 		_stair_vault(st, rise)
 
 	# --- balustrade rond het trapgat op de verdieping erboven, waar de vloer doorloopt
@@ -236,12 +254,25 @@ func _straight(st: Dictionary, rise: float, body: StaticBody3D) -> void:
 	else:
 		_wall_rail(bottom, r, u_end, rise, off, -1.0)
 	_wall_rail(bottom, r, u_end, rise, W - off, 1.0)
+	_lamp((bottom + u_end) * 0.5, rise * 0.5 + 2.3, W - b.wall_t * 0.5, Vector3(0, 0, -1))
 
 
 ## Begint er een andere trap op de bovenste verdieping in dezelfde rechthoek?
 func _stair_starts_here(st: Dictionary) -> bool:
 	for other in b.data.get("stairs", []):
 		if other != st and String(other.get("level", "")) == String(st.get("to", "")) and other.get("rect") == st.get("rect"):
+			return true
+	return false
+
+
+## Begint er op de bovenste verdieping een trap die deze rechthoek raakt (ook als hij anders ligt)?
+func _stair_above(st: Dictionary) -> bool:
+	var rc: Array = st.get("rect")
+	for other in b.data.get("stairs", []):
+		if other == st or String(other.get("level", "")) != String(st.get("to", "")):
+			continue
+		var ro: Array = other.get("rect", [0, 0, 0, 0])
+		if float(ro[0]) < float(rc[0]) + float(rc[2]) and float(ro[0]) + float(ro[2]) > float(rc[0]) and float(ro[1]) < float(rc[1]) + float(rc[3]) and float(ro[1]) + float(ro[3]) > float(rc[1]):
 			return true
 	return false
 
@@ -333,10 +364,12 @@ func _col(body: StaticBody3D, pos: Vector3, size: Vector3, basis: Basis) -> void
 
 ## Schuine stenen balustrade langs een steekboom. (ua, ya)-(ub, yb) is de neuslijn.
 func _sloped_balustrade(ua: float, ya: float, ub: float, yb: float, v: float, body: StaticBody3D, g: float) -> void:
-	# trapboom (zijwang) onder de spijlen, leuning erboven
-	_slope(_stone, null, ua, ya, ub, yb, v - 0.09, v + 0.09, -0.5, 0.1)
-	_slope(_stone, null, ua, ya, ub, yb, v - 0.1, v + 0.1, RAIL_H - 0.02, RAIL_H + 0.07)
-	_slope(_wood, null, ua, ya, ub, yb, v - 0.05, v + 0.05, RAIL_H + 0.07, RAIL_H + 0.11)
+	# trapboom (zijwang) onder de balusters, brede stenen handregel erboven (geen hout: op de
+	# foto's is de hele balustrade van grijze zandsteen)
+	_slope(_stone, null, ua, ya, ub, yb, v - 0.11, v + 0.11, -0.5, 0.1)
+	_slope(_stone, null, ua, ya, ub, yb, v - 0.13, v + 0.13, 0.1, 0.16)
+	_slope(_stone, null, ua, ya, ub, yb, v - 0.12, v + 0.12, RAIL_H - 0.06, RAIL_H + 0.06)
+	_slope(_stone, null, ua, ya, ub, yb, v - 0.15, v + 0.15, RAIL_H + 0.06, RAIL_H + 0.13)
 	# botsvorm over de hele hoogte; een schuine doos steekt aan de uiteinden voorbij de leuning
 	# (onzichtbaar, je bleef er op het bordes aan haken), dus die uiteinden inkorten
 	var theta := absf(atan2(yb - ya, ub - ua))
@@ -344,18 +377,15 @@ func _sloped_balustrade(ua: float, ya: float, ub: float, yb: float, v: float, bo
 	var dir := signf(ub - ua)
 	if absf(ub - ua) > 2.0 * over + 0.1:
 		_slope("", body, ua + dir * over, lerpf(ya, yb, over / absf(ub - ua)), ub - dir * over, lerpf(yb, ya, over / absf(ub - ua)), v - 0.08, v + 0.08, -0.5, RAIL_H + 0.15, true)
-	# spijlen: twee per trede, met een dikke buik onderin
+	# dikke ronde stenen balusters met een buik, ongeveer om de 22 cm
 	var lo := minf(ua, ub)
 	var hi := maxf(ua, ub)
-	var count := maxi(1, int(round((hi - lo) / (g * 0.5))))
+	var count := maxi(1, int(round((hi - lo) / 0.22)))
 	for i in count:
 		var u := lo + (i + 0.5) * (hi - lo) / count
 		var t := (u - ua) / (ub - ua)
 		var line := lerpf(ya, yb, t)
-		var y0 := line + 0.08
-		var y1 := line + RAIL_H - 0.02
-		_lb(_stone, null, u - 0.035, u + 0.035, v - 0.035, v + 0.035, y0, y1)
-		_lb(_stone, null, u - 0.055, u + 0.055, v - 0.055, v + 0.055, y0 + 0.1, y0 + 0.32)
+		_baluster(u, v, line + 0.16, line + RAIL_H - 0.06)
 
 
 ## Vlakke balustrade van p0 naar p1 (lokale (u, v), recht langs u of v) op hoogte y.
@@ -372,25 +402,92 @@ func _rail_line(p0: Vector2, p1: Vector2, y: float, body: StaticBody3D, low_base
 		else:
 			_lb(mat, col, t0, t1, s0, s1, y0, y1)
 	var base := -0.04 if low_base else 0.0
-	blk.call(a0, a1, line - 0.1, line + 0.1, y + base, y + 0.14, _stone, body)
-	blk.call(a0, a1, line - 0.1, line + 0.1, y + RAIL_H - 0.02, y + RAIL_H + 0.07, _stone, body)
-	blk.call(a0, a1, line - 0.05, line + 0.05, y + RAIL_H + 0.07, y + RAIL_H + 0.11, _wood, null)
+	blk.call(a0, a1, line - 0.12, line + 0.12, y + base, y + 0.12, _stone, body)
+	blk.call(a0, a1, line - 0.1, line + 0.1, y + 0.12, y + 0.16, _stone, null)
+	blk.call(a0, a1, line - 0.12, line + 0.12, y + RAIL_H - 0.06, y + RAIL_H + 0.06, _stone, body)
+	blk.call(a0, a1, line - 0.15, line + 0.15, y + RAIL_H + 0.06, y + RAIL_H + 0.13, _stone, null)
 	# botsvorm tussen voet en leuning, zodat je er niet tussendoor glipt
 	if body != null:
 		var c := Vector3((a0 + a1) * 0.5, y + RAIL_H * 0.5, line) if along_u else Vector3(line, y + RAIL_H * 0.5, (a0 + a1) * 0.5)
 		var size := Vector3(a1 - a0, RAIL_H, 0.12) if along_u else Vector3(0.12, RAIL_H, a1 - a0)
 		_col(body, _xf * c, size, _xf.basis)
-	var n := maxi(1, int((a1 - a0) / 0.17))
+	var n := maxi(1, int((a1 - a0) / 0.22))
 	for i in n:
 		var c := a0 + (i + 0.5) * (a1 - a0) / n
-		blk.call(c - 0.035, c + 0.035, line - 0.035, line + 0.035, y + 0.14, y + RAIL_H - 0.02, _stone, null)
-		blk.call(c - 0.055, c + 0.055, line - 0.055, line + 0.055, y + 0.24, y + 0.46, _stone, null)
+		if along_u:
+			_baluster(c, line, y + 0.16, y + RAIL_H - 0.06)
+		else:
+			_baluster(line, c, y + 0.16, y + RAIL_H - 0.06)
 
 
-## Trappaal: dikke stenen post met een kap.
+## Trappaal: dikke vierkante stenen post met voet en kap.
 func _newel(u: float, v: float, y: float) -> void:
-	_lb(_stone, null, u - 0.12, u + 0.12, v - 0.12, v + 0.12, y - 0.3, y + RAIL_H + 0.12)
-	_lb(_stone, null, u - 0.15, u + 0.15, v - 0.15, v + 0.15, y + RAIL_H + 0.12, y + RAIL_H + 0.2)
+	_lb(_stone, null, u - 0.17, u + 0.17, v - 0.17, v + 0.17, y - 0.3, y + 0.12)
+	_lb(_stone, _body, u - 0.15, u + 0.15, v - 0.15, v + 0.15, y + 0.12, y + RAIL_H + 0.1)
+	_lb(_stone, null, u - 0.18, u + 0.18, v - 0.18, v + 0.18, y + RAIL_H + 0.1, y + RAIL_H + 0.17)
+	_lb(_stone, null, u - 0.14, u + 0.14, v - 0.14, v + 0.14, y + RAIL_H + 0.17, y + RAIL_H + 0.22)
+
+
+static var _bal_parts: Array = []
+
+## Ronde stenen baluster van y0 tot y1 (lokale trapcoördinaten): vierkante voet, buik, hals, kop.
+func _baluster(u: float, v: float, y0: float, y1: float) -> void:
+	if _bal_parts.is_empty():
+		var mk := func(rb: float, rt: float) -> CylinderMesh:
+			var c := CylinderMesh.new()
+			c.bottom_radius = rb
+			c.top_radius = rt
+			c.height = 1.0
+			c.radial_segments = 10
+			c.rings = 1
+			return c
+		# [mesh, van, tot] als deel van de hoogte
+		_bal_parts = [[mk.call(0.05, 0.075), 0.08, 0.3], [mk.call(0.075, 0.07), 0.3, 0.42], [mk.call(0.07, 0.035), 0.42, 0.7], [mk.call(0.035, 0.045), 0.7, 0.86]]
+	var h := y1 - y0
+	_lb(_stone, null, u - 0.065, u + 0.065, v - 0.065, v + 0.065, y0, y0 + h * 0.08)
+	_lb(_stone, null, u - 0.065, u + 0.065, v - 0.065, v + 0.065, y0 + h * 0.86, y1)
+	for part: Array in _bal_parts:
+		var f0: float = part[1]
+		var f1: float = part[2]
+		var yc := y0 + h * (f0 + f1) * 0.5
+		var basis := _xf.basis * Basis.from_scale(Vector3(1, h * (f1 - f0), 1))
+		b._mesh_part(_stone, part[0], Transform3D(basis, _xf * Vector3(u, yc, v)))
+
+
+## Wandlamp op lokale trapcoördinaten (u, y, v), met de voorkant in lokale richting inward.
+func _lamp(u: float, y: float, v: float, inward: Vector3) -> void:
+	var l := FlickerLight.new()
+	l.setup({"fixture": "wall", "state": "on", "group": "blackout", "energy": 0.9, "range": 7.0,
+		"shadow": false, "color": "#ffe2b8"}, b.shadows)
+	l.position = _xf * Vector3(u, y, v)
+	var d := (_xf.basis * inward).normalized()
+	l.rotation.y = atan2(d.x, d.z)
+	_mural_labels.append(l)
+
+
+## Wandlampen langs de ronde muur van een wenteltrap: ongeveer elke driekwart rondgang één,
+## 2,3 m boven de tree eronder.
+func _spiral_lamps() -> void:
+	var cx: float = _spiral_info[0]
+	var cz: float = _spiral_info[1]
+	var R: float = _spiral_info[2]
+	var a0: float = _spiral_info[3]
+	var da: float = _spiral_info[4]
+	var r: float = _spiral_info[5]
+	var n: int = _spiral_info[6]
+	var step := maxi(6, int(round(PI * 1.5 / maxf(da, 0.05))))
+	var i := step / 2
+	while i < n:
+		var a := a0 + (i + 0.5) * da
+		var p := Vector3(cx + cos(a) * (R + 0.02), (i + 1) * r + 2.3, cz + sin(a) * (R + 0.02))
+		var l := FlickerLight.new()
+		l.setup({"fixture": "wall", "state": "on", "group": "blackout", "energy": 0.7, "range": 6.0,
+			"shadow": false, "color": "#ffe2b8"}, b.shadows)
+		l.position = p
+		var d := Vector3(cx - p.x, 0, cz - p.z).normalized()
+		l.rotation.y = atan2(d.x, d.z)
+		_mural_labels.append(l)
+		i += step
 
 
 ## Muurschilderij op de bordesmuur (u = L), boven de tegels van het bordes, met een band tekst.
@@ -400,8 +497,8 @@ func _mural(L: float, W: float, mid: float, rise: float) -> void:
 	if y1 - y0 < 1.0:
 		return
 	var face := L - b.wall_t - 0.006
-	_lb("muurschildering", null, face - 0.01, face, W * 0.12, W * 0.88, y0, y1)
-	_lb("traptrede", null, face - 0.02, face, W * 0.12, W * 0.88, y0 - 0.22, y0 - 0.02)
+	_lb("muurschildering", null, face - 0.01, face, W * 0.17, W * 0.83, y0, y1)
+	_lb("traptrede", null, face - 0.02, face, W * 0.17, W * 0.83, y0 - 0.22, y0 - 0.02)
 	var l := Label3D.new()
 	l.text = "ΜΗΔΕΙΣ ΑΓΕΩΜΕΤΡΗΤΟΣ ΕΙΣΙΤΩ"
 	l.font_size = 56
@@ -433,14 +530,20 @@ func _wall_tiles(ua: float, ya: float, ub: float, yb: float, v: float, s: float,
 
 ## Vierkante pijler van grijze natuursteen met voet en kapiteel.
 func _pillar(u: float, v: float, y0: float, y1: float, body: StaticBody3D) -> void:
-	var r := 0.24
-	_lb("hardsteen_grijs", body, u - r, u + r, v - r, v + r, y0, y1)
-	_lb("hardsteen_grijs", null, u - r - 0.06, u + r + 0.06, v - r - 0.06, v + r + 0.06, y0, y0 + 0.35)
-	_lb("hardsteen_grijs", null, u - r - 0.03, u + r + 0.03, v - r - 0.03, v + r + 0.03, y0 + 0.35, y0 + 0.42)
-	for yy: float in [1.9, y1 - 0.5]:
-		if yy > y0 + 0.6 and yy < y1 - 0.2:
-			_lb("hardsteen_grijs", null, u - r - 0.05, u + r + 0.05, v - r - 0.05, v + r + 0.05, yy, yy + 0.08)
-			_lb("hardsteen_grijs", null, u - r - 0.03, u + r + 0.03, v - r - 0.03, v + r + 0.03, yy + 0.08, yy + 0.16)
+	var r := 0.26
+	var m := "trap_pijler"
+	_lb(m, body, u - r, u + r, v - r, v + r, y0, y1)
+	# geprofileerde voet: plint, terugspringende lijsten
+	_lb(m, null, u - r - 0.09, u + r + 0.09, v - r - 0.09, v + r + 0.09, y0, y0 + 0.3)
+	_lb(m, null, u - r - 0.06, u + r + 0.06, v - r - 0.06, v + r + 0.06, y0 + 0.3, y0 + 0.4)
+	_lb(m, null, u - r - 0.035, u + r + 0.035, v - r - 0.035, v + r + 0.035, y0 + 0.4, y0 + 0.47)
+	# kapiteel onder het plafond (uitkragende lijsten) en een band halverwege
+	for ring: Array in [[y1 - 0.55, 0.03, 0.06], [y1 - 0.49, 0.07, 0.08], [y1 - 0.41, 0.1, 0.1], [y1 - 0.31, 0.13, 0.12]]:
+		var yy: float = ring[0]
+		var o: float = ring[1]
+		_lb(m, null, u - r - o, u + r + o, v - r - o, v + r + o, yy, yy + float(ring[2]))
+	var band := y0 + (y1 - y0) * 0.5
+	_lb(m, null, u - r - 0.04, u + r + 0.04, v - r - 0.04, v + r + 0.04, band, band + 0.1)
 
 
 ## Kruisgewelven van gele baksteen onder het plafond van het bovenste trappenhuis, in vakken
@@ -466,16 +569,16 @@ func _stair_vault(st: Dictionary, rise: float) -> void:
 			HallBuilder.groin_vault(b, x0, z0 + d * i / n, x0 + w, z0 + d * (i + 1) / n, spring, top)
 
 
-## Houten leuning op beugels langs de muur, evenwijdig aan de neuslijn.
+## Koperen leuning op beugels langs de muur (tegen de tegels), evenwijdig aan de neuslijn.
 func _wall_rail(ua: float, ya: float, ub: float, yb: float, v: float, s: float) -> void:
-	_slope(_wood, null, ua, ya, ub, yb, v - 0.03, v + 0.03, RAIL_H - 0.06, RAIL_H)
+	_slope("messing", null, ua, ya, ub, yb, v - 0.025, v + 0.025, RAIL_H - 0.05, RAIL_H)
 	var lo := minf(ua, ub)
 	var hi := maxf(ua, ub)
 	var n := maxi(2, int((hi - lo) / 1.2) + 1)
 	for i in n:
 		var u := lerpf(lo + 0.15, hi - 0.15, float(i) / float(n - 1))
 		var line := lerpf(ya, yb, (u - ua) / (ub - ua))
-		_lb("radiator", null, u - 0.015, u + 0.015, minf(v, v + s * 0.08), maxf(v, v + s * 0.08), line + RAIL_H - 0.09, line + RAIL_H - 0.05)
+		_lb("messing", null, u - 0.012, u + 0.012, minf(v, v + s * 0.08), maxf(v, v + s * 0.08), line + RAIL_H - 0.08, line + RAIL_H - 0.05)
 
 
 # ---------------------------------------------------------------- wenteltrap
@@ -538,6 +641,7 @@ func _spiral(st: Dictionary, rise: float, body: StaticBody3D, mids: Array = []) 
 	if total < PI:
 		total += TAU
 	var da := total / n
+	_spiral_info = [cx, cz, R, a_start, da, r, n]
 	# doorgangen in de ronde muur op de tussenverdiepingen: [hoek, hoogte]
 	var exits: Array = []
 	for m in mids:

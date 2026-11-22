@@ -81,7 +81,7 @@ Boven elke deur aan de kant van een gang, hal of trappenhuis hangt een groen noo
 - `hinge`: `start` (standaard, scharnier aan de lage kant: links bij `axis: x`, boven bij `axis: z`) of `end`.
 - `swing`: `1` (standaard, draait open naar -z of -x: boven of links op de kaart) of `-1`.
 
-- `style`: uiterlijk: `lokaal` (crème, 2 x 2 glas, panelen), `voordeur` (groen), `admin` (groene dubbele deur met bovenlicht), `glas` (glazen deur). Zonder `style`: groen bij `material: deur_groen` of een uitgang, admin naast een ruimte met naam "Administratie", anders lokaal.
+- `style`: uiterlijk: `lokaal` of `glas_2x2` (crème, 2 x 2 glas, panelen), `voordeur` (groen), `admin` (groene dubbele deur met bovenlicht), `glas` (glazen deur in een stalen kader), `zwart` (dichte zwarte deur). Zonder `style`: groen bij `material: deur_groen` of een uitgang, admin naast een ruimte met naam "Administratie", anders lokaal.
 - `arch`: `none` of `round`. Een deur of doorgang in een muur van de hal krijgt vanzelf een halfrond bovenlicht (of een rondboog als dat niet past).
 
 ## Raam (`windows[]`)
@@ -129,7 +129,7 @@ Uit de plattegrond-editor. Het spel gebruikt ze nog niet; ze zijn de opdracht vo
 ```
 
 `type`:
-- `beeld`: gipsen figuur op een groene sokkel.
+- `beeld`: gipsen beeld (3D-scan van een antiek afgietsel) op een groene houten sokkel. `model` kiest het beeld: `discuswerper`, `augustus`, `venus_van_milo`, `sofokles`, `demeter_zittend`, `sileen_met_kind`, `penelope_zittend`, `athena_giustiniani`; zonder `model` gaan ze in die volgorde van noord naar zuid.
 - `sleutel`: met `key` (de sleutel-id van een deur) en `label`.
 - `verstopplek`: kast, met `yaw` in graden (de deur wijst die kant op).
 - `docent`: startplek, met `who` (id uit `data/characters.json`). Docenten zonder markering patrouilleren op hun `home_level`.

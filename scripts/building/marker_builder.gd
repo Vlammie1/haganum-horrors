@@ -17,12 +17,14 @@ func _init(builder: BuildingBuilder) -> void:
 func build(level: Dictionary, lvl: Node3D) -> void:
 	var elev := float(level.get("elevation", 0.0))
 	var statues: Array = []
+	var models: Array = []
 	for m in level.get("markers", []):
 		var at: Array = m.get("at", [0, 0])
 		var p := Vector3(float(at[0]), 0, float(at[1]))
 		match String(m.get("type", "")):
 			"beeld":
 				statues.append(p)
+				models.append(String(m.get("model", "")))
 			"sleutel":
 				var key := Pickup.new()
 				key.key_id = String(m.get("key", m.get("label", m.get("id", "sleutel"))))
@@ -44,14 +46,42 @@ func build(level: Dictionary, lvl: Node3D) -> void:
 			var p0: Vector3 = statues[0]
 			if p0.x > float(rc[0]) and p0.x < float(rc[0]) + float(rc[2]) and p0.z > float(rc[1]) and p0.z < float(rc[1]) + float(rc[3]):
 				_room_center = Vector3(float(rc[0]) + float(rc[2]) * 0.5, 0, float(rc[1]) + float(rc[3]) * 0.5)
-		_statues(statues, lvl, elev)
+		_statues(statues, models, lvl, elev)
 
 
-## Beelden zoals in de hal: een groen geschilderde houten sokkel in twee treden met een zwart
-## naambordje, daarop een witte stenen plaat en een gipsen figuur. De meeste staan, met een
-## gewaad dat over één schouder valt; het vijfde (of een enkel beeld) zit.
-## Per beeld één mesh met één gedeeld materiaal, dus één tekenopdracht per beeld.
-func _statues(points: Array, lvl: Node3D, elev: float) -> void:
+## Beelden zoals in de hal: afgietsels van echte antieke beelden (3D-scans, zie
+## assets/models/beelden/BRONNEN.md) op een groen geschilderde houten sokkel in twee treden met
+## een zwart naambordje. Het model komt uit "model" bij de markering; anders gaan de beelden in
+## de hal van noord naar zuid zoals op de foto's: discuswerper (bij de administratie), Augustus
+## met uitgestrekte arm, Venus van Milo, Sofokles, zittende Demeter, Silenus met het kind.
+## Een los beeld op een andere verdieping is Athena. Alle beelden delen één gipsmateriaal.
+const HAL_BEELDEN := ["discuswerper", "augustus", "venus_van_milo", "sofokles", "demeter_zittend", "sileen_met_kind", "penelope_zittend"]
+## Draaiing van elk model zodat de voorkant naar lokale +z wijst (de scans liggen elk anders).
+const BEELD_DRAAI := {
+	"discuswerper": 0.0, "augustus": 0.0, "venus_van_milo": 0.0, "sofokles": 0.0,
+	"demeter_zittend": 0.0, "sileen_met_kind": -0.8, "penelope_zittend": 0.0, "athena_giustiniani": 0.0,
+}
+static var _beeld_mesh := {}
+
+
+static func statue_mesh(naam: String) -> Mesh:
+	if _beeld_mesh.has(naam):
+		return _beeld_mesh[naam]
+	var mesh: Mesh = null
+	var path := "res://assets/models/beelden/%s.glb" % naam
+	if ResourceLoader.exists(path):
+		var scene := load(path) as PackedScene
+		if scene != null:
+			var inst := scene.instantiate()
+			for n in inst.find_children("*", "MeshInstance3D", true, false):
+				mesh = (n as MeshInstance3D).mesh
+				break
+			inst.free()
+	_beeld_mesh[naam] = mesh
+	return mesh
+
+
+func _statues(points: Array, models: Array, lvl: Node3D, elev: float) -> void:
 	var node := Node3D.new()
 	node.name = "Beelden"
 	lvl.add_child(node)
@@ -59,21 +89,65 @@ func _statues(points: Array, lvl: Node3D, elev: float) -> void:
 	var body := StaticBody3D.new()
 	node.add_child(body)
 	b._parts = {}
-	var rng := RandomNumberGenerator.new()
-	var i := 0
-	for p: Vector3 in points:
-		rng.seed = int(p.x * 100.0 + p.z * 7.0)
-		var seated := (i % 5 == 3)
+	# vaste volgorde van noord naar zuid (dan west naar oost), zodat elk beeld zijn plek houdt
+	var order: Array = range(points.size())
+	order.sort_custom(func(i: int, j: int) -> bool:
+		var pi: Vector3 = points[i]
+		var pj: Vector3 = points[j]
+		return pi.z < pj.z - 0.01 or (absf(pi.z - pj.z) <= 0.01 and pi.x < pj.x))
+	var k := 0
+	for idx: int in order:
+		var p: Vector3 = points[idx]
+		var naam: String = models[idx]
+		if naam == "":
+			naam = "athena_giustiniani" if points.size() == 1 else HAL_BEELDEN[k % HAL_BEELDEN.size()]
+		k += 1
+		var mesh := statue_mesh(naam)
+		var front := _front(p)
+		var yaw := atan2(front.x, front.z)
+		var foot := Vector2(0.56, 0.5)
+		if mesh != null:
+			var ab := mesh.get_aabb()
+			var rot := Basis(Vector3.UP, yaw + float(BEELD_DRAAI.get(naam, 0.0)))
+			var c0 := rot * ab.position
+			var c1 := rot * ab.end
+			foot = Vector2(maxf(0.5, absf(c1.x - c0.x) * 0.8), maxf(0.45, absf(c1.z - c0.z) * 0.8))
 		var top := 0.62
-		b._box("sokkel", body, p + Vector3.UP * 0.16, Vector3(0.95 if seated else 0.85, 0.32, 0.85 if seated else 0.8))
-		b._box("sokkel", body, p + Vector3.UP * 0.45, Vector3(0.8 if seated else 0.72, 0.26, 0.72 if seated else 0.66))
-		b._box("sokkel_rand", null, p + Vector3.UP * 0.325, Vector3(0.98 if seated else 0.88, 0.03, 0.88 if seated else 0.83))
-		b._box("gips", body, p + Vector3.UP * (top + 0.06), Vector3(0.7 if seated else 0.6, 0.12, 0.62 if seated else 0.56))
-		# zwart naambordje op de voorkant (de kant van de hal: naar het midden van de ruimte)
-		b._box("spot_zwart", null, p + Vector3.UP * 0.2 + _front(p) * (0.43 if seated else 0.41), Vector3(0.22, 0.09, 0.012) if absf(_front(p).z) > 0.5 else Vector3(0.012, 0.09, 0.22))
-		_figure(p + Vector3.UP * (top + 0.12), rng, seated)
-		i += 1
+		b._box("sokkel", body, p + Vector3.UP * 0.16, Vector3(foot.x + 0.3, 0.32, foot.y + 0.3))
+		b._box("sokkel", body, p + Vector3.UP * 0.45, Vector3(foot.x + 0.16, 0.26, foot.y + 0.16))
+		b._box("sokkel_rand", null, p + Vector3.UP * 0.325, Vector3(foot.x + 0.33, 0.03, foot.y + 0.33))
+		b._box("gips", body, p + Vector3.UP * (top + 0.05), Vector3(foot.x + 0.06, 0.1, foot.y + 0.06))
+		# zwart naambordje op de voorkant (naar het midden van de ruimte)
+		var half := (foot.y if absf(front.z) > 0.5 else foot.x) * 0.5 + 0.151
+		b._box("spot_zwart", null, p + Vector3.UP * 0.2 + front * half, Vector3(0.22, 0.09, 0.012) if absf(front.z) > 0.5 else Vector3(0.012, 0.09, 0.22))
+		if mesh == null:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(p.x * 100.0 + p.z * 7.0)
+			_figure(p + Vector3.UP * (top + 0.1), rng, naam.contains("zittend"))
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = _gips_material()
+		mi.position = p + Vector3.UP * (top + 0.1)
+		mi.rotation.y = yaw + float(BEELD_DRAAI.get(naam, 0.0))
+		node.add_child(mi)
+		# het beeld zelf botst als één doos
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		var ab2 := mesh.get_aabb()
+		shape.size = Vector3(foot.x, ab2.size.y, foot.y)
+		cs.shape = shape
+		cs.position = mi.position + Vector3.UP * ab2.size.y * 0.5
+		body.add_child(cs)
 	b._commit_parts(node, elev)
+
+
+static func _gips_material() -> StandardMaterial3D:
+	if _gips == null:
+		_gips = StandardMaterial3D.new()
+		_gips.albedo_color = Color(0.9, 0.88, 0.83)
+		_gips.roughness = 0.8
+	return _gips
 
 
 ## Richting waarin een beeld kijkt: naar het midden van de ruimte waarin het staat.
@@ -94,10 +168,7 @@ static var _gips: StandardMaterial3D
 ## de linkerschouder en een slip die langs de zij valt, of zittend op een rots met het gewaad
 ## over de knieën.
 func _figure(base: Vector3, rng: RandomNumberGenerator, seated: bool) -> void:
-	if _gips == null:
-		_gips = StandardMaterial3D.new()
-		_gips.albedo_color = Color(0.9, 0.88, 0.83)
-		_gips.roughness = 0.8
+	_gips_material()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var put := func(mesh: Mesh, xf: Transform3D) -> void:
