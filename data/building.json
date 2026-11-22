@@ -196,7 +196,7 @@
         {
           "id": "kelder_aula",
           "type": "aula",
-          "rect": [-1.5, 26.25, 20.25, 9.5],
+          "rect": [-1.5, 26.25, 20.25, 13.5],
           "wall": "hal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -208,12 +208,13 @@
           "open_sides": [
             "east"
           ],
-          "brick": false
+          "brick": false,
+          "facade": "north"
         },
         {
           "id": "kelder_kantine",
           "type": "canteen",
-          "rect": [18.75, 18.75, 5, 17],
+          "rect": [18.75, 26.25, 5, 13.5],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -286,6 +287,45 @@
           },
           "name": "Keldertrap",
           "furnish": false
+        },
+        {
+          "id": "r10_kelder_gang",
+          "type": "corridor",
+          "rect": [18.75, 18.75, 5, 7.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gang naar de aula"
+        },
+        {
+          "id": "ruimte_begane_grond_5",
+          "type": "gym",
+          "rect": [84.5, 27, 21, 11.5],
+          "wall": "lokaal_muur",
+          "floor": "sportvloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gymzaal",
+          "height": 7.5
+        },
+        {
+          "id": "r10_gym_trappenhuis",
+          "type": "stairwell",
+          "rect": [82.5, 27, 2, 10],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Trap gymzaal",
+          "height": 3.9,
+          "furnish": false
         }
       ],
       "doors": [
@@ -328,9 +368,9 @@
         {
           "id": "deur_kelder_3",
           "label": "Deur",
-          "at": [5.3, 26.25],
+          "at": [6.4, 26.25],
           "axis": "x",
-          "width": 2.4,
+          "width": 1.4,
           "locked": false
         },
         {
@@ -436,9 +476,116 @@
             "sleutel_kelder"
           ],
           "locked_message": "Op slot. Je hebt alle sleutels nodig."
+        },
+        {
+          "id": "r10_deur_trap_aula",
+          "label": "Deur",
+          "at": [17.2, 26.25],
+          "axis": "x",
+          "width": 1.8,
+          "locked": false,
+          "double": true
+        },
+        {
+          "id": "r10_raam_gevel_0",
+          "at": [1.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 5.2,
+          "top": 7.0
+        },
+        {
+          "id": "r10_raam_gevel_1",
+          "at": [4.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 5.2,
+          "top": 7.0
+        },
+        {
+          "id": "r10_deur_gymzaal",
+          "label": "Gymzaal",
+          "at": [84.5, 28.25],
+          "axis": "z",
+          "width": 1.8,
+          "locked": false,
+          "double": true
         }
       ],
-      "windows": [],
+      "windows": [
+        {
+          "id": "r10_raam_gym_hoog_0",
+          "at": [84.5, 33.6],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 5.6,
+          "top": 6.5
+        },
+        {
+          "id": "r10_raam_gym_hoog_1",
+          "at": [84.5, 34.8],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 5.6,
+          "top": 6.5
+        },
+        {
+          "id": "r10_raam_gym_hoog_2",
+          "at": [84.5, 36.0],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 5.6,
+          "top": 6.5
+        },
+        {
+          "id": "r10_raam_gym_licht_0",
+          "at": [86.0, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        },
+        {
+          "id": "r10_raam_gym_licht_1",
+          "at": [88.9, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        },
+        {
+          "id": "r10_raam_gym_licht_2",
+          "at": [91.8, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        },
+        {
+          "id": "r10_raam_gym_licht_3",
+          "at": [94.7, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        },
+        {
+          "id": "r10_raam_gym_licht_4",
+          "at": [100.5, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        },
+        {
+          "id": "r10_raam_gym_licht_5",
+          "at": [103.4, 27],
+          "axis": "x",
+          "width": 2.6,
+          "sill": 5.6,
+          "top": 7.1
+        }
+      ],
       "lights": [],
       "markers": [
         {
@@ -450,13 +597,13 @@
         {
           "id": "kelder_kast_kantine",
           "type": "verstopplek",
-          "at": [23.2, 21.5],
+          "at": [23.2, 28.5],
           "yaw": 90
         },
         {
           "id": "kelder_sleutel",
           "type": "sleutel",
-          "at": [20.6, 19.3],
+          "at": [20.2, 33.6],
           "key": "sleutel_kelder",
           "label": "Sleutel van de kantine"
         }
@@ -553,14 +700,14 @@
         {
           "id": "ruimte_begane_grond_2",
           "type": "teachers_room",
-          "rect": [-21.25, -8.25, 11.25, 13],
+          "rect": [-3.25, 18.75, 10.5, 7.5],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
             "type": "flat",
             "material": "plafond"
           },
-          "name": "Lerarenkamer"
+          "name": "Docentenkamer"
         },
         {
           "id": "ruimte_begane_grond_3",
@@ -702,32 +849,20 @@
         {
           "id": "ruimte_begane_grond_4",
           "type": "library",
-          "rect": [23.75, 23.75, 31, 12],
+          "rect": [23.75, 23.75, 20, 12],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
             "type": "flat",
             "material": "plafond"
           },
-          "name": "Mediatheek"
-        },
-        {
-          "id": "ruimte_begane_grond_5",
-          "type": "gym",
-          "rect": [82.5, 27, 15.75, 10],
-          "wall": "lokaal_muur",
-          "floor": "sportvloer",
-          "ceiling": {
-            "type": "flat",
-            "material": "plafond"
-          },
-          "name": "Gymzaal",
-          "height": 6.5
+          "name": "Mediatheek",
+          "facade": "north"
         },
         {
           "id": "gang_begane_grond_5",
           "type": "corridor",
-          "rect": [80.5, 27, 2, 8.5],
+          "rect": [80.5, 27, 2, 10.25],
           "wall": "gang_muur",
           "floor": "gang_vloer",
           "ceiling": {
@@ -828,7 +963,7 @@
         {
           "id": "ruimte_begane_grond_10",
           "type": "toilet",
-          "rect": [80.5, 35.5, 2, 1.75],
+          "rect": [77.5, 35.5, 3, 1.75],
           "wall": "lokaal_muur",
           "floor": "lokaal_vloer",
           "ceiling": {
@@ -851,7 +986,7 @@
         {
           "id": "kelder_balkon",
           "type": "corridor",
-          "rect": [18.75, 26.25, 5, 9.5],
+          "rect": [18.75, 26.25, 5, 5.2],
           "wall": "gang_muur",
           "floor": "gang_vloer",
           "ceiling": {
@@ -860,16 +995,12 @@
           },
           "name": "Balkon",
           "open_sides": [
-            "west"
+            "west",
+            "south"
           ],
           "balustrade": [
             "west"
-          ],
-          "balustrade_gaps": {
-            "west": [
-              [33.5, 35.75]
-            ]
-          }
+          ]
         },
         {
           "id": "kelder_buiten_n",
@@ -908,6 +1039,179 @@
             "west"
           ],
           "name": "Keldertrap"
+        },
+        {
+          "id": "r10_balkon_zuid",
+          "type": "corridor",
+          "rect": [18.75, 31.45, 3.4, 8.3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Balkon",
+          "open_sides": [
+            "west",
+            "north",
+            "east"
+          ],
+          "balustrade": [
+            "west",
+            "east"
+          ]
+        },
+        {
+          "id": "r10_balkon_trapgat",
+          "type": "stairwell",
+          "rect": [22.15, 31.45, 1.6, 8.3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "open_sides": [
+            "west",
+            "north"
+          ],
+          "furnish": false
+        },
+        {
+          "id": "r10_gym_berging",
+          "type": "storage",
+          "rect": [82.5, 27, 2, 2.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Berging",
+          "furnish": false
+        },
+        {
+          "id": "r10_gym_trapgat",
+          "type": "stairwell",
+          "rect": [82.5, 29.5, 2, 7.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "furnish": false
+        },
+        {
+          "id": "r10_concierge",
+          "type": "office",
+          "rect": [-21.25, -8.25, 11.25, 13],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Conciërge"
+        },
+        {
+          "id": "r10_gang_west",
+          "type": "corridor",
+          "rect": [-6.75, 12.75, 14, 6],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gang muzieklokaal"
+        },
+        {
+          "id": "r10_muzieklokaal",
+          "type": "classroom",
+          "rect": [-15.75, 12.75, 9, 13.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Muzieklokaal",
+          "subject": "muziek"
+        },
+        {
+          "id": "r10_spreekkamer_1",
+          "type": "meeting_room",
+          "rect": [-6.75, 18.75, 3.5, 3.75],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Spreekkamer"
+        },
+        {
+          "id": "r10_spreekkamer_2",
+          "type": "meeting_room",
+          "rect": [-6.75, 22.5, 3.5, 3.75],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Spreekkamer"
+        },
+        {
+          "id": "r10_gang_mediatheek",
+          "type": "corridor",
+          "rect": [43.75, 23.75, 11, 2.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gang mediatheek"
+        },
+        {
+          "id": "r10_sfinxkamer",
+          "type": "showcase",
+          "rect": [43.75, 26.25, 3.5, 3.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Sfinx",
+          "furnish": false
+        },
+        {
+          "id": "r10_studiecel",
+          "type": "meeting_room",
+          "rect": [43.75, 29.75, 3.5, 6],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Studiecel"
+        },
+        {
+          "id": "r10_studieruimte",
+          "type": "classroom",
+          "rect": [47.25, 26.25, 7.5, 9.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Studieruimte",
+          "board": "east"
         }
       ],
       "doors": [
@@ -1095,7 +1399,8 @@
           "at": [64.8, 30.25],
           "axis": "x",
           "width": 1,
-          "locked": false
+          "locked": false,
+          "style": "glas"
         },
         {
           "id": "deur_begane_grond_20",
@@ -1212,15 +1517,6 @@
           "opening": true
         },
         {
-          "id": "school_0_deur_gymzaal",
-          "label": "Gymzaal",
-          "at": [82.5, 31.5],
-          "axis": "z",
-          "width": 1.8,
-          "locked": false,
-          "swing": -1
-        },
-        {
           "id": "school_0_deur_materiaalhok",
           "label": "Materiaalhok",
           "at": [80.5, 27.75],
@@ -1231,9 +1527,9 @@
         {
           "id": "school_0_deur_wc",
           "label": "WC",
-          "at": [81.5, 35.5],
-          "axis": "x",
-          "width": 1,
+          "at": [80.5, 36.4],
+          "axis": "z",
+          "width": 0.9,
           "locked": false
         },
         {
@@ -1253,6 +1549,124 @@
           "width": 4.5,
           "height": 3.4,
           "opening": true
+        },
+        {
+          "id": "r10_deur_gym_berging",
+          "label": "Deur",
+          "at": [82.5, 28.25],
+          "axis": "z",
+          "width": 0.9,
+          "locked": false
+        },
+        {
+          "id": "r10_opening_gymtrap",
+          "label": "",
+          "at": [82.5, 36.4],
+          "axis": "z",
+          "width": 1.0,
+          "locked": false,
+          "height": 2.6,
+          "opening": true
+        },
+        {
+          "id": "r10_boog_gang_west",
+          "label": "",
+          "at": [7.25, 17.25],
+          "axis": "z",
+          "width": 2.4,
+          "locked": false,
+          "height": 3.0,
+          "opening": true
+        },
+        {
+          "id": "r10_deur_muzieklokaal",
+          "label": "Deur",
+          "at": [-6.75, 17.25],
+          "axis": "z",
+          "width": 1.0,
+          "locked": false,
+          "style": "glas_2x2"
+        },
+        {
+          "id": "r10_deur_muziek_buiten",
+          "label": "Deur naar buiten",
+          "at": [-15.75, 24.0],
+          "axis": "z",
+          "width": 1.0,
+          "locked": true,
+          "swing": -1,
+          "exit": true,
+          "keys": [
+            "sleutel_begane_grond",
+            "sleutel_eerste",
+            "sleutel_tweede",
+            "sleutel_kelder"
+          ],
+          "locked_message": "Op slot. Je hebt alle sleutels nodig."
+        },
+        {
+          "id": "r10_deur_docentenkamer",
+          "label": "Deur",
+          "at": [5.6, 18.75],
+          "axis": "x",
+          "width": 1.0,
+          "locked": false,
+          "style": "glas_2x2"
+        },
+        {
+          "id": "r10_deur_spreekkamer_1",
+          "label": "Deur",
+          "at": [-3.25, 20.6],
+          "axis": "z",
+          "width": 0.9,
+          "locked": false,
+          "style": "glas_2x2"
+        },
+        {
+          "id": "r10_deur_spreekkamer_2",
+          "label": "Deur",
+          "at": [-3.25, 24.4],
+          "axis": "z",
+          "width": 0.9,
+          "locked": false,
+          "style": "glas_2x2"
+        },
+        {
+          "id": "r10_opening_gang_mediatheek",
+          "label": "",
+          "at": [43.75, 25.0],
+          "axis": "z",
+          "width": 1.6,
+          "locked": false,
+          "height": 2.6,
+          "opening": true
+        },
+        {
+          "id": "r10_deur_sfinxkamer",
+          "label": "Deur",
+          "at": [45.5, 26.25],
+          "axis": "x",
+          "width": 0.9,
+          "locked": false,
+          "style": "glas"
+        },
+        {
+          "id": "r10_deur_studiecel",
+          "label": "Deur",
+          "at": [43.75, 30.6],
+          "axis": "z",
+          "width": 0.9,
+          "locked": false,
+          "style": "glas"
+        },
+        {
+          "id": "r10_deur_studieruimte",
+          "label": "Deur",
+          "at": [50.5, 26.25],
+          "axis": "x",
+          "width": 1.0,
+          "locked": false,
+          "style": "glas"
         }
       ],
       "windows": [
@@ -1323,20 +1737,6 @@
           "at": [7.25, 10],
           "axis": "z",
           "width": 1.4,
-          "sill": 1,
-          "top": 3.9
-        },
-        {
-          "at": [82.5, 33.8],
-          "axis": "z",
-          "width": 0.8,
-          "sill": 1,
-          "top": 3.9
-        },
-        {
-          "at": [82.5, 34.85],
-          "axis": "z",
-          "width": 0.8,
           "sill": 1,
           "top": 3.9
         },
@@ -1536,57 +1936,57 @@
           "id": "school_0_raam_mediatheek_0",
           "at": [26, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_1",
           "at": [28.7, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_2",
           "at": [31.4, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_3",
           "at": [34.1, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_4",
           "at": [36.8, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_5",
           "at": [39.5, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_6",
           "at": [42.2, 35.75],
           "axis": "x",
-          "width": 1.6,
-          "sill": 0.95,
-          "top": 3.9
+          "width": 2.4,
+          "sill": 0.45,
+          "top": 4.0
         },
         {
           "id": "school_0_raam_mediatheek_7",
@@ -1694,6 +2094,150 @@
           "width": 2.32,
           "sill": 1,
           "top": 3.8
+        },
+        {
+          "id": "r10_raam_gym_trap_0",
+          "at": [84.5, 33.6],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 1.6,
+          "top": 2.5
+        },
+        {
+          "id": "r10_raam_gym_trap_1",
+          "at": [84.5, 34.8],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 1.6,
+          "top": 2.5
+        },
+        {
+          "id": "r10_raam_gym_trap_2",
+          "at": [84.5, 36.0],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 1.6,
+          "top": 2.5
+        },
+        {
+          "id": "r10_raam_muziek_w0",
+          "at": [-15.75, 15.0],
+          "axis": "z",
+          "width": 1.2,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_muziek_w1",
+          "at": [-15.75, 17.6],
+          "axis": "z",
+          "width": 1.2,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_muziek_w2",
+          "at": [-15.75, 20.2],
+          "axis": "z",
+          "width": 1.2,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_muziek_z0",
+          "at": [-13.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_muziek_z1",
+          "at": [-10.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_muziek_z2",
+          "at": [-8.0, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 2.0,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_spreekkamer",
+          "at": [-5.0, 26.25],
+          "axis": "x",
+          "width": 1.2,
+          "sill": 1.0,
+          "top": 3.2
+        },
+        {
+          "id": "r10_raam_docenten_buiten",
+          "at": [-2.4, 26.25],
+          "axis": "x",
+          "width": 1.2,
+          "sill": 1.0,
+          "top": 3.2
+        },
+        {
+          "id": "r10_raam_docenten_aula_0",
+          "at": [1.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.2,
+          "top": 3.0
+        },
+        {
+          "id": "r10_raam_docenten_aula_1",
+          "at": [4.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.2,
+          "top": 3.0
+        },
+        {
+          "id": "r10_glaswand_008",
+          "at": [66.05, 30.25],
+          "axis": "x",
+          "width": 1.3,
+          "sill": 0.1,
+          "top": 2.15
+        },
+        {
+          "id": "r10_glaswand_sfinx",
+          "at": [43.75, 28.0],
+          "axis": "z",
+          "width": 2.6,
+          "sill": 0.3,
+          "top": 2.7
+        },
+        {
+          "id": "r10_glaswand_studiecel",
+          "at": [43.75, 33.2],
+          "axis": "z",
+          "width": 2.4,
+          "sill": 0.9,
+          "top": 2.7
+        },
+        {
+          "id": "r10_raam_oude_gevel_0",
+          "at": [34.0, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.8,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_oude_gevel_1",
+          "at": [39.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.8,
+          "top": 3.6
         }
       ],
       "lights": [
@@ -1747,7 +2291,7 @@
         },
         {
           "id": "school_0_lamp_mediatheek_4",
-          "at": [43.5, 27, 4.28],
+          "at": [41.5, 27, 4.28],
           "rot": 0,
           "state": "on",
           "group": "blackout",
@@ -1759,7 +2303,7 @@
         },
         {
           "id": "school_0_lamp_mediatheek_5",
-          "at": [43.5, 32.5, 4.28],
+          "at": [41.5, 32.5, 4.28],
           "rot": 0,
           "state": "flicker",
           "group": "blackout",
@@ -1865,7 +2409,7 @@
         {
           "id": "school_0_kast_gym",
           "type": "verstopplek",
-          "at": [81.95, 29],
+          "at": [81.95, 32.6],
           "yaw": 90
         },
         {
@@ -1873,6 +2417,18 @@
           "type": "verstopplek",
           "at": [-20.6, -2],
           "yaw": -90
+        },
+        {
+          "id": "r10_kast_docentenkamer_n",
+          "type": "verstopplek",
+          "at": [2.0, 19.25],
+          "yaw": 180
+        },
+        {
+          "id": "r10_kast_docentenkamer_z",
+          "type": "verstopplek",
+          "at": [3.0, 25.75],
+          "yaw": 0
         }
       ]
     },
@@ -2012,7 +2568,7 @@
           "type": "stairwell",
           "rect": [7.25, 16.5, 11.5, 9.75],
           "wall": "trap_muur",
-          "floor": "trap_vloer",
+          "floor": "gang_vloer",
           "ceiling": {
             "type": "flat",
             "material": "plafond"
@@ -2089,7 +2645,8 @@
             "material": "plafond"
           },
           "number": "108",
-          "board": "south"
+          "board": "south",
+          "subject": "scheikunde"
         },
         {
           "id": "v1_lokaal_208_2",
@@ -2158,6 +2715,129 @@
           "note": "geen normale stoelen en banken en geen bord",
           "subject": "practicum",
           "board": "none"
+        },
+        {
+          "id": "r10_overloop_kop",
+          "type": "corridor",
+          "rect": [-6.75, 12.75, 3.5, 1.85],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Overloop",
+          "open_sides": [
+            "south",
+            "east"
+          ]
+        },
+        {
+          "id": "r10_trapgat_west",
+          "type": "stairwell",
+          "rect": [-3.25, 12.75, 10.5, 1.85],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "open_sides": [
+            "south",
+            "west"
+          ],
+          "furnish": false
+        },
+        {
+          "id": "r10_overloop",
+          "type": "corridor",
+          "rect": [-6.75, 14.6, 14, 4.15],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Overloop",
+          "open_sides": [
+            "north"
+          ],
+          "balustrade": [
+            "north"
+          ],
+          "balustrade_gaps": {
+            "north": [
+              [-6.75, -2.25]
+            ]
+          }
+        },
+        {
+          "id": "r10_tekenlokaal",
+          "type": "classroom",
+          "rect": [-15.75, 12.75, 8.1, 13.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "pitched",
+            "material": "plafond",
+            "ridge_axis": "z",
+            "knee_height": 2.8,
+            "ridge_height": 5.8,
+            "beams": true,
+            "beam_spacing": 2.7,
+            "tie_height": 0.6
+          },
+          "name": "Tekenlokaal",
+          "subject": "tekenen"
+        },
+        {
+          "id": "r10_teken_spouw_n",
+          "type": "stairwell",
+          "rect": [-7.65, 12.75, 0.9, 3.25],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "furnish": false
+        },
+        {
+          "id": "r10_teken_doorgang",
+          "type": "room",
+          "rect": [-7.65, 16.0, 0.9, 1.2],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "furnish": false
+        },
+        {
+          "id": "r10_teken_spouw_z",
+          "type": "stairwell",
+          "rect": [-7.65, 17.2, 0.9, 9.05],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "furnish": false
+        },
+        {
+          "id": "r10_dramalokaal",
+          "type": "classroom",
+          "rect": [-6.75, 18.75, 14, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Dramalokaal",
+          "subject": "drama"
         }
       ],
       "doors": [
@@ -2231,8 +2911,8 @@
           "label": "",
           "at": [18.75, 14.63],
           "axis": "z",
-          "width": 3.75,
-          "height": 2.9,
+          "width": 2.4,
+          "height": 3.0,
           "opening": true
         },
         {
@@ -2243,23 +2923,6 @@
           "width": 3.2,
           "height": 2.9,
           "opening": true
-        },
-        {
-          "id": "v1_deur_tweede",
-          "label": "Deur",
-          "at": [7.98, 12.75],
-          "axis": "x",
-          "width": 1.45,
-          "locked": false
-        },
-        {
-          "id": "v1_deur_tweede_2",
-          "label": "Deur",
-          "at": [9.55, 12.75],
-          "axis": "x",
-          "width": 1.48,
-          "locked": false,
-          "hinge": "end"
         },
         {
           "id": "v1_deur_tweede_3",
@@ -2337,6 +3000,55 @@
           "width": 1.23,
           "locked": false,
           "swing": -1
+        },
+        {
+          "id": "r10_deur_tekenlokaal",
+          "label": "Deur",
+          "at": [-7.65, 16.6],
+          "axis": "z",
+          "width": 1.0,
+          "locked": false,
+          "style": "glas_2x2"
+        },
+        {
+          "id": "r10_opening_doorgang_teken",
+          "label": "",
+          "at": [-6.75, 16.6],
+          "axis": "z",
+          "width": 1.0,
+          "locked": false,
+          "height": 2.2,
+          "opening": true
+        },
+        {
+          "id": "r10_boog_overloop_westvleugel",
+          "label": "",
+          "at": [7.25, 15.55],
+          "axis": "z",
+          "width": 1.6,
+          "locked": false,
+          "height": 3.0,
+          "opening": true
+        },
+        {
+          "id": "r10_deur_dramalokaal",
+          "label": "Deur",
+          "at": [-4.5, 18.75],
+          "axis": "x",
+          "width": 1.0,
+          "locked": false,
+          "material": "spot_zwart",
+          "style": "zwart"
+        },
+        {
+          "id": "r10_boog_overloop_west",
+          "label": "",
+          "at": [8.75, 12.75],
+          "axis": "x",
+          "width": 2.4,
+          "locked": false,
+          "height": 3.0,
+          "opening": true
         }
       ],
       "windows": [
@@ -2662,6 +3374,54 @@
           "width": 1.9,
           "sill": 1,
           "top": 3.4
+        },
+        {
+          "id": "r10_raam_teken_z0",
+          "at": [-13.0, 26.25],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.9,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_teken_z1",
+          "at": [-9.6, 26.25],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.9,
+          "top": 3.6
+        },
+        {
+          "id": "r10_raam_teken_n0",
+          "at": [-11.7, 12.75],
+          "axis": "x",
+          "width": 2.0,
+          "sill": 1.0,
+          "top": 3.8
+        },
+        {
+          "id": "r10_raam_drama_0",
+          "at": [-4.0, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.0
+        },
+        {
+          "id": "r10_raam_drama_1",
+          "at": [0.5, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.0
+        },
+        {
+          "id": "r10_raam_drama_2",
+          "at": [5.0, 26.25],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1.0,
+          "top": 3.0
         }
       ],
       "lights": [],
@@ -2699,7 +3459,7 @@
         {
           "id": "v1_beeld_tweede",
           "type": "beeld",
-          "at": [7.75, 16]
+          "at": [18.2, 16.3]
         },
         {
           "id": "v1_verstopplek_tweede",
@@ -2713,6 +3473,12 @@
           "at": [-8.75, -5.25],
           "key": "sleutel_eerste",
           "label": "Sleutel van het betalab"
+        },
+        {
+          "id": "r10_notitie_muurschildering",
+          "type": "notitie",
+          "at": [14.5, 13.3],
+          "text": "Muurschildering met Griekse tekst eronder (foto 01, 88)"
         }
       ]
     },
@@ -3847,11 +4613,31 @@
       "type": "straight",
       "level": "kelder",
       "to": "begane_grond",
-      "rect": [10.5, 33.5, 8.25, 2.1],
-      "start": "west",
-      "holes": false,
+      "rect": [22.15, 31.45, 1.6, 8.15],
+      "start": "south",
       "balustrade": true,
       "label": "Trap van het balkon naar de aula"
+    },
+    {
+      "id": "r10_trap_gymzaal",
+      "type": "straight",
+      "level": "kelder",
+      "to": "begane_grond",
+      "rect": [82.5, 29.5, 2, 7.5],
+      "start": "north",
+      "top_landing": 1.2,
+      "label": "Trap naar de gymzaal"
+    },
+    {
+      "id": "r10_trap_west",
+      "type": "straight",
+      "level": "begane_grond",
+      "to": "eerste",
+      "rect": [-3.25, 12.9, 9.5, 1.7],
+      "start": "east",
+      "balustrade": true,
+      "top_landing": 1.0,
+      "label": "Trap naar tekenen en drama"
     }
   ],
   "spawn": {

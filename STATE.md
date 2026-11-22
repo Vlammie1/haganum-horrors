@@ -2,6 +2,16 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 10)
+
+- **Plattegrond** (`tools/ronde10_plattegrond_patch.py`, opnieuw draaien is veilig, ids met `r10_`), naar de foto's en schetsen in `docs/referentie/`.
+- **Aula**: 20,25 x 13,5 m, geen podium. Het balkon loopt over de hele breedte achterin, de kantine zit er helemaal onder (open naar de aula). De trap naar het balkon ligt rechts op het balkon tegen de achtermuur. De oude gevel is de noordmuur (`"facade": "north"`), met de deur in het midden en twee ramen van de docentenkamer erin. Ingangen: gevel, trappenhuis, balkon (gang en mediatheek). Waar de kantine naast het trappenhuis doorliep, ligt nu een gang.
+- **Gymzaal** op kelderniveau, 21 x 11,5 m en 7,5 m hoog. Achter de deur in de korte westmuur gaat de trap naar links omhoog; links hoog in die muur drie ramen op de hoogte van de begane grond. Lichtstraat in de lange noordmuur. De WC zit nu aan het eind van de gang bij de kleedkamers.
+- **Westvleugel**: vanaf de grote trap (begane grond) een gang naar links met aan het eind het muzieklokaal (`subject: muziek`, buitendeur met alle sleutels), de docentenkamer (verhuisd; de oude plek is nu de conciërge) met twee spreekkamers (`meeting_room`) en langs de noordmuur een trap naar de 1e. Daar een overloop met het tekenlokaal (`subject: tekenen`, kap met spanten) en het dramalokaal (`subject: drama`, zwarte deur). Tussen tekenlokaal en overloop zit een dikke muur, zodat de dakgoot niet in de overloop steekt.
+- **1e verdieping**: de overloop van de grote trap is vrije ruimte met een tegelvloer, met bogen naar de gang met 107 en 108, naar de korte gang oost en naar de westvleugel. De trap zelf is niet gedraaid: de foto's 73, 74 en 87 kloppen met de huidige richting.
+- **Mediatheek** 20 x 12 m met glazen pui; ernaast een gang naar de bankjes, de sfinxkamer (`showcase`), een studiecel en een studieruimte. Frans 008 heeft een glazen deur met glazen zijpaneel naar de bankjes; 108 is ook scheikunde.
+- Velden die de bouwer nog niet leest: `facade` (aula, mediatheek) en `style` bij deuren (`glas`, `glas_2x2`, `zwart`).
+
 ## Stand (ronde 9): webversie om te vergelijken
 
 - **`web/`**: het gebouw in three.js, uit dezelfde `data/building.json`, naast het Godot-spel (niets in Godot veranderd). Start: `Webversie.bat` of `cd web && npm run dev`. Uitleg en wat ontbreekt: `web/README.md`.
