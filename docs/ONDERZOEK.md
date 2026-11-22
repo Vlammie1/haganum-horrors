@@ -81,6 +81,8 @@ De foto's met `vr_` in de naam zijn schermafbeeldingen uit de 360-gradentour van
 - Frans 008: kijkt via een glazen deur uit op de bankjesruimte, die met grote ramen aan de gang van de lokalen op de begane grond ligt.
 - Grote trap op de 1e verdieping: je komt eerst op een stukje gang uit, niet direct bij een deur.
 - Westkant begane grond (schets 89): vanaf de grote trap loop je naar links een gang in. Aan het eind zit het muzieklokaal. Onder de gang ligt de docentenkamer, met via twee deuren twee kleine kamers (alleen een ronde tafel en drie stoelen). Boven de gang gaat een trap naar de 1e verdieping, naar een overloop. Daar zitten het tekenlokaal (boven muziek) en het dramalokaal (boven de docentenkamer en de kleine kamers). Alle deuren hier zijn crème met 2x2 glas, zoals bij Grieks.
+- Aula en balkon (schets 90): het balkon loopt over de hele breedte langs de achterkant van de aula. Rechts op het balkon, tegen de achtermuur, ligt de trap naar beneden; hij daalt van links naar rechts. In het midden van het balkon is een doorgang naar achteren en links een ingang. De kantine zit onder het balkon, met de opening naar de aula toe.
+- Overloop 1e verdieping bij de grote trap: daar is een stuk vrije ruimte en de trap staat de andere kant op dan nu in het spel.
 
 ## Wat we bewust niet nabouwen
 
