@@ -100,8 +100,11 @@ VR staat aan via `project.godot`: `xr/openxr/enabled.vr=true` en `xr/shaders/ena
 Zo start de gewone .exe nooit SteamVR. De knoppen staan in `openxr_action_map.tres` (standaard
 van Godot, plus Windows Mixed Reality-controllers).
 
-In VR is de stijl altijd "realistisch": de enge stijl tekent op lage resolutie met grove
-pixels en wiebelende hoekpunten, en dat is in een bril misselijkmakend. Altijd uit in VR:
+De stijl kies je in VR apart (Instellingen > Stijl, sleutel `vr_style`, standaard
+Realistisch). De enge stijl is in VR iets anders dan op het scherm: de pixelige textures,
+dichte mist, smalle felle zaklamp, korrel en het zware vignet blijven, maar de wiebelende
+hoekpunten en het grove pixelraster van het scherm gaan eruit. Die rekenen per scherm, dus
+in een bril per oog anders, en dat maakt misselijk. Altijd uit in VR:
 TAA (veegt bij elke hoofdbeweging), SSR (verschilt per oog) en automatische belichting. De
 kwaliteit (Laag, Middel, Hoog, Ultra) zet resolutie, MSAA, globale belichting, mist, SSAO,
 SSIL, het aantal lampen met schaduw en vaste foveatie (VRS).

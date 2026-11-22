@@ -67,6 +67,9 @@ Menuknop (links)         pauze
 
 Linkshandig? Instellingen > Hoofdhand > Links: dan wisselen de handen.
 
+Enger? Instellingen > Stijl > "Eng": pixelige muren, dikke mist, korrel en een
+smallere zaklamp.
+
 Comfort
 -------
 Word je misselijk? Kies in Instellingen: Draaien "Stap 30", Comfortrand "Sterk",

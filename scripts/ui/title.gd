@@ -266,7 +266,8 @@ func _on_changed(id: String, value: Variant) -> void:
 		main.apply_prefs(prefs)
 
 
-## Instellingen in VR: comfort, handen, beeld. De muis en de pixelstijl doen in VR niet mee.
+## Instellingen in VR: comfort, handen, stijl, beeld. De muis doet in VR niet mee; de stijl is een
+## eigen keuze (vr_style), want de enge stijl ziet er in de bril anders uit.
 func _show_vr_settings() -> void:
 	var it := func(id: String, text: String, options: Array) -> Dictionary:
 		return {"id": id, "text": text, "kind": "choice", "options": options, "index": VR.pref(prefs, id)}
@@ -277,6 +278,7 @@ func _show_vr_settings() -> void:
 		it.call("vr_posture", "Houding", ["Staand", "Zittend"]),
 		it.call("vr_move", "Lopen naar", ["Kijkrichting", "Hand"]),
 		it.call("vr_hand", "Hoofdhand", ["Rechts", "Links"]),
+		it.call("vr_style", "Stijl", ["Eng", "Realistisch"]),
 		it.call("vr_quality", "Beeld", ["Laag", "Middel", "Hoog", "Ultra"]),
 		it.call("vr_rate", "Verversing", ["72 Hz", "90 Hz", "120 Hz"]),
 		{"id": "volume", "text": "Volume", "kind": "slider", "value": float(prefs.get("volume", 0.8))},

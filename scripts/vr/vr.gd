@@ -27,6 +27,7 @@ const DEFAULTS := {
 	"vr_move": 0,       # lopen naar 0 de kijkrichting, 1 de richting van je hand
 	"vr_hand": 0,       # hoofdhand: 0 rechts, 1 links
 	"vr_quality": 2,    # 0 laag, 1 middel, 2 hoog, 3 ultra
+	"vr_style": 1,      # 0 eng, 1 realistisch (eigen keuze, los van de stijl op het scherm)
 	"vr_rate": 1,       # 0 72 Hz, 1 90 Hz, 2 120 Hz
 }
 const RATES := [72.0, 90.0, 120.0]
@@ -114,6 +115,12 @@ static func apply_look(look: Look, prefs: Dictionary) -> void:
 	look.cam_attr.auto_exposure_enabled = false
 	# de examenbril (zwart-wit) zit op een scherm in de nabewerking; in VR doet de omgeving het
 	env.adjustment_saturation = 0.0 if look.bril else 1.0
+
+
+## De beeldstijl in VR. Eng is in de bril zonder wiebelende hoekpunten en zonder grove
+## schermpixels (zie Look.apply); de pixelige textures, mist, korrel en kleuren blijven.
+static func style_name(prefs: Dictionary) -> String:
+	return "eng" if pref(prefs, "vr_style") == 0 else "realistisch"
 
 
 static func shadow_lights(prefs: Dictionary) -> int:

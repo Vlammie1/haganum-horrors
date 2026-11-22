@@ -94,8 +94,8 @@ func _ready() -> void:
 	var st := String(_args.get("style", prefs.get("style", settings.get("style", "eng"))))
 	look.style = {"psx": "eng", "clean": "realistisch"}.get(st, st)
 	if VR.active:
-		# in een bril is de grove pixelstijl misselijkmakend: VR is altijd realistisch
-		look.style = "realistisch"
+		# VR heeft een eigen stijlkeuze: de enge stijl ziet er in een bril anders uit dan op een scherm
+		look.style = String(_args.get("style", VR.style_name(prefs)))
 	look.time = String(_args.get("time", settings.get("time", "nacht")))
 	look.bril = _args.has("bril")
 	look.bril_owned = look.bril
@@ -295,6 +295,11 @@ func apply_prefs(prefs: Dictionary) -> void:
 	if prefs.has("style") and String(prefs["style"]) != look.style and not VR.active:
 		look.style = String(prefs["style"])
 		look.apply()
+	if VR.active and VR.style_name(prefs) != look.style:
+		look.style = VR.style_name(prefs)
+		# vr_rig.apply_prefs hieronder past het beeld opnieuw toe
+		if vr_rig == null:
+			look.apply()
 	if prefs.has("volume"):
 		UiKit.apply_volume(float(prefs["volume"]))
 	if vr_rig != null:

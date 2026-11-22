@@ -98,7 +98,8 @@ func _eng_scale() -> float:
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(func():
-		if style != "realistisch":
+		# in VR bepaalt de kwaliteit de resolutie (VR.apply_look), niet het pixelraster
+		if style != "realistisch" and not VR.active:
 			get_viewport().scaling_3d_scale = _eng_scale())
 
 
@@ -124,7 +125,9 @@ func apply() -> void:
 		vp.use_taa = false
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		RenderingServer.global_shader_parameter_set("psx_snap", float(settings.get("eng_texels_per_meter", 28.0)))
-		RenderingServer.global_shader_parameter_set("psx_vertex", float(settings.get("eng_vertex_grid", 120.0)))
+		# wiebelende hoekpunten rekenen op een raster per scherm; in een bril wiebelt dan elk oog
+		# anders, en dat maakt misselijk
+		RenderingServer.global_shader_parameter_set("psx_vertex", 0.0 if VR.active else float(settings.get("eng_vertex_grid", 120.0)))
 
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX if real else Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.15 if real else 1.25
