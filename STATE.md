@@ -2,6 +2,13 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 9): webversie om te vergelijken
+
+- **`web/`**: het gebouw in three.js, uit dezelfde `data/building.json`, naast het Godot-spel (niets in Godot veranderd). Start: `Webversie.bat` of `cd web && npm run dev`. Uitleg en wat ontbreekt: `web/README.md`.
+- Overgezet: bouwer (ruimtes, muren, ramen, radiatoren, plafonds, zadeldak), alle drie de trapsoorten, lokalen en examentafels, noodbordjes, deuren (intrappen), stroomstoring, zaklamp, eng en realistisch, examenbril, geluid, WebXR.
+- Niet overgezet: docenten, monster, verhaal, menu's, overige inrichting, buitenkant.
+- Getest in headless Chromium (software-GPU): speelbaar na 1,2-2,1 s, geen shaderfouten, lopen en traplopen werken. **Niet getest** op een echte chromebook, pc-GPU of Quest.
+
 ## Stand (ronde 8): VR
 
 - **VR via de pc** (OpenXR): Meta Quest 3 met Quest Link, Air Link, Steam Link of Virtual Desktop. Code in `scripts/vr/`, uitleg in `docs/VR_INSTALLEREN.md`. Aan met de export "Windows VR" (custom feature `vr`, zet `xr/openxr/enabled.vr` aan), `Start-VR.bat` (`--xr-mode on -- --vr`) of `--vrsim` (zonder bril).

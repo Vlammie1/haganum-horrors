@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <title>Haganum's Horrors (web)</title>
+    <style>
+      :root { color-scheme: dark; --fg: #e8e3d6; --dim: #9a9488; --accent: #6fd39a; }
+      html, body { margin: 0; height: 100%; background: #000; color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+      #load { position: fixed; inset: 0; display: grid; place-items: center; background: #000; z-index: 10; overflow-y: auto; padding: 16px 0; box-sizing: border-box; }
+      #load .box { width: min(560px, calc(100vw - 32px)); text-align: center; }
+      #load h1 { font: 600 34px/1.1 Georgia, serif; letter-spacing: .04em; margin: 0 0 6px; }
+      #load .sub { color: var(--dim); margin-bottom: 22px; }
+      #load .bar { height: 3px; background: #222; overflow: hidden; border-radius: 2px; }
+      #load .bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .2s; }
+      #load .status { color: var(--dim); margin-top: 10px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+      #load .times { margin: 18px auto 0; color: var(--dim); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: left; display: inline-block; }
+      #load .times b { color: var(--accent); font-weight: 600; }
+      #load .buttons { margin-top: 22px; display: none; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      #load.ready .buttons { display: flex; }
+      #load.ready .bar { visibility: hidden; }
+      button { font: inherit; color: #000; background: var(--fg); border: 0; padding: 10px 22px; border-radius: 4px; cursor: pointer; }
+      button.alt { background: transparent; color: var(--fg); outline: 1px solid #555; }
+      button:disabled { opacity: .4; cursor: default; }
+      #help { color: var(--dim); font-size: 13px; margin-top: 18px; }
+      #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+      #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,.6); }
+      #msg { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 18px; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .3s; padding: 0 16px; }
+      #act { position: absolute; left: 0; right: 0; top: 56%; text-align: center; color: var(--fg); font-size: 14px; text-shadow: 0 1px 2px #000; }
+      #stats { position: absolute; left: 10px; top: 10px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #cfe; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 4px; white-space: pre; display: none; }
+      #stam { position: absolute; left: 50%; bottom: 24px; width: 160px; margin-left: -80px; height: 3px; background: rgba(255,255,255,.12); }
+      #stam i { display: block; height: 100%; background: rgba(255,255,255,.55); }
+    </style>
+  </head>
+  <body>
+    <div id="load">
+      <div class="box">
+        <h1>Haganum's Horrors</h1>
+        <div class="sub">Webversie om te vergelijken met het Godot-spel</div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="status" id="status">Laden…</div>
+        <div class="times" id="times"></div>
+        <div class="buttons">
+          <button id="play">Spelen</button>
+          <button id="vr" class="alt" disabled>VR</button>
+        </div>
+        <div id="help">WASD lopen · muis kijken · Shift rennen · Ctrl bukken · Spatie springen · E deur · F zaklamp<br />B stroomstoring · G examenbril · F4 stijl · F1 cijfers · F3 vliegen · F7 kwaliteit</div>
+      </div>
+    </div>
+    <div id="hud">
+      <div id="cross"></div>
+      <div id="act"></div>
+      <div id="msg"></div>
+      <div id="stam"><i id="stamfill"></i></div>
+      <div id="stats"></div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -28,6 +28,13 @@ De website is licht gemaakt voor zwakke computers (ook chromebooks): geen fotote
 
 Daarvoor moeten de Godot-exportbestanden (export templates 4.7.2) geïnstalleerd zijn in `%APPDATA%\Godot\export_templates.7.2.stable`.
 
+## Webversie (three.js, om te vergelijken)
+
+In `web/` staat een tweede versie die rechtstreeks in de browser draait (ook op chromebook en
+in de browser van de Quest, zonder pc). Hij leest dezelfde `data/building.json` en laat het
+Godot-spel ongemoeid. Dubbelklik `Webversie.bat` (nodig: Node.js en Python 3). Wat er wel en
+niet in zit: `web/README.md`.
+
 ## VR (Meta Quest 3)
 
 Het spel is ook in VR te spelen, via de pc: Meta Quest 3 (of een andere pc-VR-bril) met Quest Link, Air Link, Steam Link of Virtual Desktop. Het spel zelf is hetzelfde; je kijkt met de bril, loopt met de linker stick, houdt je telefoon (zaklamp) in je linkerhand, wijst met rechts naar deuren en sleutels en hebt de radar om je pols. Menu's hangen als scherm in de ruimte.
