@@ -210,8 +210,15 @@ func _straight(st: Dictionary, rise: float, body: StaticBody3D) -> void:
 	if u_end < L - 0.02:
 		_lb(mat, body, u_end, L, 0.0, W, rise - 0.25, rise)
 	# leuning aan beide muren; met "balustrade" staat aan de open kant (v = 0) een balustrade
+	# "balustrade": "right" zet hem aan de andere kant (v = W, rechts als je omhoog loopt)
 	var off := b.wall_t * 0.5 + 0.07
-	if bool(st.get("balustrade", false)):
+	var bal: Variant = st.get("balustrade", false)
+	if typeof(bal) == TYPE_STRING and String(bal) == "right":
+		_sloped_balustrade(bottom, r, u_end, rise, W - 0.08, body, g)
+		_newel(bottom - 0.02, W - 0.08, 0.0)
+		_wall_rail(bottom, r, u_end, rise, off, -1.0)
+		return
+	if typeof(bal) == TYPE_BOOL and bool(bal):
 		_sloped_balustrade(bottom, r, u_end, rise, 0.08, body, g)
 		_newel(bottom - 0.02, 0.08, 0.0)
 	else:
