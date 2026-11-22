@@ -41,6 +41,8 @@ var _chair_seat := "stoel_beuk"
 var _board_panel := "bordwand_blauw"
 ## Tafeltjes met stoel in het huidige lokaal (a, s), voor aankleding die ertussen moet passen.
 var _seat_rects: Array[Rect2] = []
+## Mediatheek: ligt de oude gevel aan de kant s = _S (in plaats van s = 0)?
+var _lib_flip := false
 ## Plek (s) van de klok op het houten paneel naast het bord; NAN = geen paneel.
 var _clock_c := NAN
 
@@ -141,7 +143,12 @@ func classroom(prop: Dictionary, room: Dictionary, level: Dictionary, node: Node
 	elif lab or chem_class:
 		_demo_table(false)
 	else:
-		_teacher_desk(subject)
+		if String(room.get("number", "")) == "008":
+			_podium_desk(subject)
+		else:
+			_teacher_desk(subject)
+	if subject in ["klassieke_talen", "frans", "muziek"]:
+		_floor_tape()
 	_blinds()
 
 	# --- kast tegen een muur
@@ -669,7 +676,11 @@ func _language_room(subject: String, last_back: float) -> void:
 
 
 func _classics_room(last_back: float) -> void:
-	_map_somewhere(true, "IMPERIVM ROMANVM", 2.0, 1.4)
+	# grote oude wandkaarten hoog aan de muur, collages met foto's eronder (foto's 76 en 77)
+	_high_map("IMPERIVM ROMANVM", 2.2, 1.2)
+	_high_map("ΕΛΛΑΣ", 1.8, 1.1)
+	for k in 3:
+		_collage_somewhere()
 	_poster_somewhere(Color("#efe6cf"), "CARPE DIEM", "Horatius, Carmina I, 11\nSPQR\nalea iacta est")
 	_poster_somewhere(Color("#e3e9ef"), "ΓΝΩΘΙ ΣΕΑΥΤΟΝ", "ken uzelf\nΜΗΔΕΝ ΑΓΑΝ\nniets te veel")
 	# borstbeelden op sokkels in de hoeken achterin
@@ -1547,6 +1558,84 @@ func _drum_kit(p: Vector3, basis: Basis) -> void:
 	_col_box(Transform3D(basis, p), Vector3(0, 0.55, 0.0), Vector3(1.3, 1.1, 1.1))
 
 
+# ----------------------------------------------------------------- Grieks lokaal en Frans 008
+
+## Oude wandkaart hoog aan de muur, boven 2,5 m (foto's 76 en 77).
+func _high_map(title: String, w: float, h: float) -> void:
+	var y0 := minf(2.5, _H - h - 0.15)
+	if y0 < 1.6:
+		_map_somewhere(true, title, w, h)
+		return
+	var where := _wall_place(w, y0, y0 + h)
+	if where.is_empty():
+		return
+	var xf := _wall_xf(where.wall, where.c, y0 + h * 0.5, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _map_tex(true)
+	mat.roughness = 0.85
+	_flat(xf, Vector2(w, h), mat)
+	for yy: float in [h * 0.5 + 0.015, -h * 0.5 - 0.015]:
+		_xb("frame_donker", null, xf, Vector3(0, yy, 0.02), Vector3(w + 0.08, 0.03, 0.03))
+	var t := _label(title, 40, 0.0016, Color("#2b2418"), w)
+	t.transform = xf * Transform3D(Basis(), Vector3(0, h * 0.5 - 0.06, 0.008))
+	_node.add_child(t)
+
+
+## Collage van foto's en gekleurde vellen op een muur, op ooghoogte.
+func _collage_somewhere() -> void:
+	var w := _rng.randf_range(1.0, 1.6)
+	var where := _wall_place(w, 1.35, 2.1)
+	if where.is_empty():
+		return
+	var xf := _wall_xf(where.wall, where.c, 1.72, 0.0)
+	var cols := [Color("#d8c9a2"), Color("#e0447a"), Color("#e8873a"), Color("#c8302c"), Color("#7aa0b8"), Color("#eee8d8")]
+	_flat(xf, Vector2(w, 0.7), _color_mat(cols[_rng.randi() % 3]))
+	for k in int(w / 0.2):
+		var x := -w * 0.5 + 0.12 + k * 0.2
+		_flat(xf * Transform3D(Basis(), Vector3(x, _rng.randf_range(-0.15, 0.15), 0.003)), Vector2(0.16, 0.12), _color_mat(cols[_rng.randi() % cols.size()]), false)
+
+
+## Geel-zwarte tape op de vloer om het stuk voor het bord (foto's 69, 77, 84).
+func _floor_tape() -> void:
+	var w := minf(4.6, _S - 1.2)
+	var a1 := 1.7
+	var s0 := _S * 0.5 - w * 0.5
+	var s1 := _S * 0.5 + w * 0.5
+	var segs := [[0.05, a1, s0, s0 + 0.05], [0.05, a1, s1 - 0.05, s1], [a1 - 0.05, a1, s0, s1]]
+	for sg in segs:
+		var a0: float = sg[0]
+		var aa: float = sg[1]
+		var b0: float = sg[2]
+		var b1: float = sg[3]
+		var along_a := aa - a0 > b1 - b0
+		var ln := (aa - a0) if along_a else (b1 - b0)
+		var n := int(ln / 0.1)
+		for k in n:
+			var mat := "lijn_geel" if k % 2 == 0 else "frame_donker"
+			if along_a:
+				_rb(mat, null, a0 + k * ln / n, a0 + (k + 1) * ln / n, 0.0, 0.004, b0, b1)
+			else:
+				_rb(mat, null, a0, aa, 0.0, 0.004, b0 + k * ln / n, b0 + (k + 1) * ln / n)
+
+
+## Bureau van de docent op een grijze verhoging bij de ramen (Frans 008, foto 69).
+func _podium_desk(subject: String) -> void:
+	var ph := 0.2
+	var span := _front_span(1.0, 1.75, 1.5)
+	var s0: float = span[0] - 0.3
+	var s1: float = span[1] + 0.3
+	var r := Rect2(0.15, s0, 2.2, s1 - s0)
+	if not _clear(r):
+		_teacher_desk(subject)
+		return
+	_rb("kastjes_voeg", _body, r.position.x, r.end.x, 0.0, ph, r.position.y, r.end.y)
+	_rb("aluminium", null, r.end.x - 0.03, r.end.x + 0.003, 0.0, ph + 0.003, r.position.y, r.end.y)
+	var keep := _xf
+	_xf.origin += Vector3.UP * ph
+	_teacher_desk(subject)
+	_xf = keep
+
+
 # ----------------------------------------------------------------- wanddingen
 
 ## Poster op de eerste vrije plek: achtermuur, dan zijmuren.
@@ -2045,16 +2134,27 @@ func _globe(p: Vector3) -> void:
 
 # ================================================================= mediatheek
 
-## Mediatheek naar de foto's 32 en 43 tot 46: blauwgrijze vloer met lichthouten stroken, blokken
-## witte boekenkasten met oranje, lichtblauwe en lichtgroene pijlers, gipsen bustes op sokkels,
-## lichthouten leestafels met stoelen op stalen poten, een verhoging met een lichthouten vloer
-## langs de ramen met bordeauxrode banken en witte tafels, een houten lattenwand. Geen computers.
+## Mediatheek, precies naar de foto's 32 en 43 tot 46:
+## - blauwgrijs linoleum, met lichtgeel hout onder en tussen de kasten;
+## - lijnen witte open boekenkasten (2,2 m) met vierkante pijlers tot het plafond: fel oranje,
+##   en lichtblauwe of lichtgroene pijlers met een nis waarin een gipsen buste staat;
+## - de muur zonder ramen is de oude bakstenen gevel met een lichte stenen band en raampjes,
+##   met donkerblauwe kasten ervoor;
+## - twee lange lichthouten leestafels, één onderbroken door een wit blok, stoelen met
+##   lichthouten zitting en rug op verchroomde poten; een witte balie met boeken en stoelen ervoor;
+##   vitrinekasten met bustes erop en schilderijen erboven;
+## - langs de glazen pui (rolgordijnen half omlaag) een verhoging met een oranjebruine houten
+##   vloer en een lichthouten rand, met witte hoekige tafels op chromen poten, een lange witte
+##   tafel langs de ramen, een bordeauxrode en een roestbruine bank, een witte vakkenkast en een
+##   wand van lichthouten lamellen;
+## - een glazen kamer met een liggende sfinx naast de verhoging;
+## - lichtgele verlaagde plafondranden met inbouwspots. Geen computers.
 func library(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> void:
 	var rc: Array = room.get("rect")
 	var front := "west" if float(rc[2]) >= float(rc[3]) else "north"
-	_begin(room, level, node, elev, front, "Mediatheek", 2.8)
+	_begin(room, level, node, elev, front, "Mediatheek", 2.0)
 	_rng.seed = hash(String(room.get("id", "mediatheek")))
-	# de lange muur met de meeste ramen
+	# de lange muur met de meeste ramen is de glazen pui; de andere is de oude gevel
 	var win_wall := "right"
 	var most := -1
 	for wall in ["left", "right"]:
@@ -2065,131 +2165,314 @@ func library(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> 
 		if n > most:
 			most = n
 			win_wall = wall
-	var other_wall := "left" if win_wall == "right" else "right"
-	_rb("vloer_blauwgrijs", null, 0.0, _D, 0.0, 0.01, 0.0, _S)
+	var old_wall := "left" if win_wall == "right" else "right"
+	# s gemeten vanaf de oude gevel (0) naar de pui (_S)
+	_lib_flip = old_wall != "left"
 	var chairs: Array = []
+	_rb("vloer_blauwgrijs", null, 0.0, _D, 0.0, 0.01, 0.0, _S)
 
-	# verhoging langs de ramen
-	var pd := minf(2.6, _S * 0.24)
-	var ps0 := _S - pd if win_wall == "right" else 0.0
-	var ps1 := ps0 + pd
-	var inner_s := ps0 if win_wall == "right" else ps1
-	var into := -1.0 if win_wall == "right" else 1.0
-	var ph := 0.18
-	if most > 0:
-		for seg in _runs(win_wall, 0.0, 0.3, pd + 0.3):
-			var a0: float = float(seg[0]) + 0.1
-			var a1: float = float(seg[1]) - 0.1
-			if a1 - a0 < 3.0:
-				continue
-			_rb("vloer_hout", _body, a0, a1, 0.0, ph, ps0, ps1)
-			_rb("paneel_hout", null, a0, a1, 0.0, ph + 0.005, inner_s - 0.03, inner_s + 0.03)
-			_keep_clear.append(Rect2(a0, ps0, a1 - a0, pd))
-			var k := 0
-			var a := a0 + 1.2
-			while a + 1.2 < a1:
-				var ws := _S - 0.3 if win_wall == "right" else 0.3
-				if k % 2 == 0:
-					# bordeauxrode bank tegen de ramen met een tafeltje ervoor
-					_rb("bank_bordeaux", _body, a - 1.0, a + 1.0, ph, ph + 0.45, ws - 0.25, ws + 0.25)
-					_rb("bank_bordeaux", null, a - 1.0, a + 1.0, ph + 0.45, ph + 0.8, ws - into * 0.2 - 0.06, ws - into * 0.2 + 0.06)
-					var ts := ws + into * 0.85
-					_white_table(a, ts, ph, 0.9, 0.6)
-				else:
-					# witte tafel haaks op de ramen met vier stoelen
-					var ts := ws + into * 0.9
-					_white_table(a, ts, ph, 0.75, 1.3)
-					for sg: float in [-1.0, 1.0]:
-						for off: float in [-0.35, 0.35]:
-							var t := _chair_at(a + sg * 0.6, ts + off, 0.0 if sg > 0.0 else PI)
-							t.origin.y += ph
-							chairs.append(t)
-				k += 1
-				a += 2.4
-
-	# balie naast de eerste deur; die plek blijft vrij van kasten
-	var door := _first_door()
-	if not door.is_empty():
-		_desk_counter(door)
-
-	# witte boekenkasten langs de muren zonder ramen
-	for wall in ["front", "back", other_wall]:
-		var length := _S if wall in ["front", "back"] else _D
-		var c := 0.6
-		while c + 0.5 < length - 0.1:
-			var hi := 2.1
-			var ok := _free(wall, c - 0.5, c + 0.5, 0.0, hi, 0.05)
-			if not ok:
-				hi = 0.85
-				ok = _free(wall, c - 0.5, c + 0.5, 0.0, hi, 0.05)
-			if ok and _clear(_footprint(wall, c, 1.0, 0.4)):
-				_bookcase(_wall_xf(wall, c, 0.0, 0.0), 1.0, hi, 0.34, 5 if hi > 1.5 else 2, false, "boekenkast_wit")
-			c += 1.02
-
-	# blokken vrijstaande kasten met gekleurde pijlers tot aan het plafond
-	var stacks_end := _D * 0.45
-	var zs0 := 1.5 if win_wall == "right" else ps1 + 1.4
-	var zs1 := ps0 - 1.4 if win_wall == "right" else _S - 1.5
-	var pillars := ["pijler_oranje", "pijler_blauw", "pijler_groen"]
-	var row := 0
-	var a := 2.2
-	if zs1 - zs0 > 2.5:
-		_rb("vloer_hout", null, 1.4, stacks_end + 0.6, 0.01, 0.014, zs0 - 0.5, zs1 + 0.5)
-	while a < stacks_end:
-		var s := zs0
-		var blk := 0
-		while s + 2.5 <= zs1:
-			if _clear(Rect2(a - 0.35, s, 0.7, 2.5)):
-				for k in 2:
-					var xf := Transform3D(_xf.basis * Basis(Vector3.UP, PI * 0.5), _xf * Vector3(a, 0, s + 0.5 + k * 1.0))
-					_bookcase(xf, 1.0, 2.0, 0.56, 5, true, "boekenkast_wit")
-				var pc := s + 2.25
-				var pm: String = pillars[(row + blk) % pillars.size()]
-				if (row + blk) % 4 == 1:
-					# gipsen buste op een lichtblauwe sokkel aan het eind van het blok
-					_rb("pijler_blauw", _body, a - 0.22, a + 0.22, 0.0, 1.25, pc - 0.22, pc + 0.22)
-					_bust(_xf * Vector3(a, 1.25, pc), _xf.basis * Basis(Vector3.UP, PI))
-				else:
-					_rb(pm, _body, a - 0.25, a + 0.25, 0.0, _H, pc - 0.25, pc + 0.25)
-			s += 3.0
-			blk += 1
-		a += 2.4
-		row += 1
-
-	# lichthouten leestafels met stoelen op stalen poten
-	var ra := stacks_end + 1.4
-	while ra < _D - 1.3:
-		var rs := zs0 + 0.4
-		while rs + 0.9 < zs1 + 1.0:
-			if _clear(Rect2(ra - 1.0, rs - 1.0, 2.0, 2.0)):
-				_rb("tafel_hout", null, ra - 0.4, ra + 0.4, 0.72, 0.75, rs - 0.8, rs + 0.8)
-				_rb("tafel_rand", null, ra - 0.402, ra + 0.402, 0.71, 0.725, rs - 0.802, rs + 0.802)
-				for la: float in [ra - 0.34, ra + 0.34]:
-					for ls: float in [rs - 0.74, rs + 0.74]:
-						_rb("chroom", null, la - 0.02, la + 0.02, 0.0, 0.71, ls - 0.02, ls + 0.02)
-				_col_box(_xf, Vector3(ra, 0.375, rs), Vector3(0.8, 0.75, 1.6))
-				for sg: float in [-1.0, 1.0]:
-					for off: float in [-0.4, 0.4]:
-						if _rng.randf() < 0.85:
-							chairs.append(_chair_at(ra + sg * 0.62 + _rng.randf_range(-0.05, 0.05), rs + off, (0.0 if sg > 0.0 else PI) + _rng.randf_range(-0.2, 0.2)))
-				if _rng.randf() < 0.5:
-					_rb("schrift_%d" % _rng.randi_range(0, 2), null, ra - 0.15, ra + 0.1, 0.75, 0.78, rs - 0.2, rs + 0.15)
-			rs += 3.2
-		ra += 3.0
-
-	# houten lattenwand tegen de achtermuur
-	for seg in _runs("back", 0.1, 2.8, 0.0):
+	# --- oude bakstenen gevel met een stenen band, raampjes en donkerblauwe kasten ervoor
+	for seg in _runs(old_wall, 0.0, _H - 0.1):
 		var c0: float = seg[0]
 		var c1: float = seg[1]
+		var xf := _wall_xf(old_wall, (c0 + c1) * 0.5, 0.0)
+		_xb("baksteen_oud", null, xf, Vector3(0, _H * 0.5, 0.02), Vector3(c1 - c0, _H, 0.04))
+		_xb("sokkel_steen", null, xf, Vector3(0, 2.45, 0.06), Vector3(c1 - c0, 0.16, 0.06))
+		var k := 0
+		var c := c0 + 2.0
+		while c < c1 - 1.5:
+			var wxf := _wall_xf(old_wall, c, 0.0)
+			_xb("kozijn", null, wxf, Vector3(0, 3.3, 0.05), Vector3(1.1, 1.3, 0.04))
+			_xb("lichtstraat", null, wxf, Vector3(0, 3.3, 0.075), Vector3(0.94, 1.14, 0.01))
+			_xb("kozijn", null, wxf, Vector3(0, 3.3, 0.08), Vector3(0.05, 1.14, 0.02))
+			c += 4.5 + 1.5 * (k % 2)
+			k += 1
+	for seg in _runs(old_wall, 0.0, 2.2, 0.5):
+		var c0: float = seg[0]
+		var c1: float = minf(seg[1], _D * 0.55)
+		var c := c0 + 0.55
+		while c + 0.5 < c1:
+			_bookcase(_wall_xf(old_wall, c, 0.0, 0.06), 1.0, 2.1, 0.34, 6, false, "kast_blauw")
+			c += 1.02
+
+	# --- lijnen witte open boekenkasten met pijlers, lichtgeel hout eronder en ertussen
+	var st0 := 3.0
+	var st1 := _D * 0.55
+	var lines: Array = [_sw(2.4), _sw(5.4)]
+	_rb("vloer_geelhout", null, st0 - 0.4, st1 + 0.4, 0.01, 0.015, minf(lines[0], lines[1]) - 0.9, maxf(lines[0], lines[1]) + 0.9)
+	var colors := ["pijler_blauw", "pijler_groen"]
+	for li in lines.size():
+		var ls: float = lines[li]
+		var a := st0 + li * 1.2
+		var idx := 0
+		while a + 1.8 <= st1:
+			# kast van twee vakken, dubbelzijdig, langs a
+			if _clear(Rect2(a, ls - 0.4, 1.8, 0.8)):
+				var xf := Transform3D(_xf.basis, _xf * Vector3(a + 0.9, 0, ls))
+				_bookcase(xf, 1.8, 2.2, 0.6, 6, true, "boekenkast_wit")
+			a += 1.8
+			var pc := a + 0.3
+			if pc + 0.3 > st1 or not _clear(Rect2(pc - 0.35, ls - 0.35, 0.7, 0.7)):
+				a += 1.4
+				continue
+			if li == 0 or idx % 3 != 1:
+				_rb("pijler_oranje", _body, pc - 0.28, pc + 0.28, 0.0, _H, ls - 0.28, ls + 0.28)
+			else:
+				# pijler met een nis: gekleurd blok onder, buste in de nis, gekleurd blok erboven
+				var col: String = colors[(idx / 3) % 2]
+				_rb(col, _body, pc - 0.3, pc + 0.3, 0.0, 1.15, ls - 0.3, ls + 0.3)
+				_rb(col, null, pc - 0.3, pc + 0.3, 2.05, 2.9, ls - 0.3, ls + 0.3)
+				_rb("boekenkast_wit", null, pc - 0.29, pc + 0.29, 1.15, 2.05, ls - 0.29 if li == 1 else ls - 0.05, ls + 0.05 if li == 1 else ls + 0.29)
+				_bust(_xf * Vector3(pc, 1.15, ls), _xf.basis * Basis(Vector3.UP, PI * 0.5 if old_wall == "left" else -PI * 0.5))
+			a = pc + 0.3
+			idx += 1
+			# een doorgang na elke twee kasten
+			if idx % 2 == 0:
+				a += 1.3
+	# een kast haaks op het eind van elke lijn
+	for ls: float in lines:
+		var a := st1 + 0.5
+		if _clear(Rect2(a - 0.4, minf(ls, _sw(4.2)) , 0.8, 1.8)):
+			var mid := (ls + _sw(4.2)) * 0.5
+			var xf := Transform3D(_xf.basis * Basis(Vector3.UP, PI * 0.5), _xf * Vector3(a, 0, mid))
+			_bookcase(xf, 1.4, 2.2, 0.6, 6, true, "boekenkast_wit")
+
+	# --- vitrinekasten met bustes erop tegen de voormuur, schilderijen erboven
+	var vit := 0
+	for seg in _runs("front", 0.0, 2.6, 0.7):
+		var c := float(seg[0]) + 0.7
+		while c + 0.6 < float(seg[1]) and vit < 4:
+			var xf := _wall_xf("front", c, 0.0)
+			_xb("eiken", _body, xf, Vector3(0, 0.45, 0.25), Vector3(1.1, 0.9, 0.5))
+			_xb("eiken", null, xf, Vector3(0, 1.95, 0.25), Vector3(1.1, 0.04, 0.5))
+			_xb("nachtglas", null, xf, Vector3(0, 1.42, 0.49), Vector3(1.06, 1.0, 0.01))
+			_col_box(xf, Vector3(0, 1.42, 0.25), Vector3(1.1, 1.0, 0.5))
+			for k in 2:
+				var p := xf * Vector3(-0.3 + k * 0.6, 0.92, 0.25)
+				for q in 6:
+					b._box("schrift_%d" % (q % 3), null, p + xf.basis * Vector3(-0.12 + q * 0.05, 0.12, 0), Vector3(0.035, 0.24, 0.17), xf.basis)
+			_bust(xf * Vector3(0, 1.97, 0.25), xf.basis)
+			var pxf := _wall_xf("front", c, 2.75, 0.0)
+			_xb("eiken", null, pxf, Vector3(0, 0, 0.015), Vector3(0.7, 0.85, 0.03))
+			var mat := StandardMaterial3D.new()
+			mat.albedo_texture = _painting_tex(vit + 3)
+			_flat(pxf * Transform3D(Basis(), Vector3(0, 0, 0.026)), Vector2(0.6, 0.75), mat)
+			vit += 1
+			c += 1.6
+
+	# --- witte balie met boeken, stoelen ervoor (foto 43)
+	var ba := 2.0
+	var bs := _sw(8.4)
+	if _clear(Rect2(ba - 0.4, bs - 1.6, 1.6, 3.2)):
+		_rb("werkblad_wit", _body, ba - 0.35, ba + 0.35, 0.0, 1.05, bs - 1.5, bs + 1.5)
+		_rb("werkblad_wit", null, ba - 0.4, ba + 0.4, 1.05, 1.09, bs - 1.55, bs + 1.55)
+		for k in 14:
+			if _rng.randf() < 0.75:
+				_rb("schrift_%d" % (k % 3), null, ba - 0.12, ba + 0.08, 1.09, 1.09 + _rng.randf_range(0.2, 0.26), bs - 1.4 + k * 0.2, bs - 1.37 + k * 0.2)
+		_bust(_xf * Vector3(ba, 1.09, bs + 1.35), _xf.basis * Basis(Vector3.UP, PI * 0.5))
+		for k in 5:
+			chairs.append(_chair_at(ba + 0.75, bs - 1.2 + k * 0.6, 0.0))
+
+	# --- twee lange lichthouten leestafels in een lijn, één met een wit blok ertussen
+	var ta0 := 4.6
+	for ts: float in [_sw(7.6), _sw(_S - 1.7)]:
+		var with_block := ts == _sw(7.6)
+		# met het witte blok: tafel, blok, tafel; de andere is één losse tafel (foto 44)
+		var ta1 := minf(st1 - 0.4, ta0 + (7.8 if with_block else 3.2))
+		if ta1 - ta0 < 3.0:
+			break
+		var a := ta0
+		while a + 2.4 <= ta1:
+			var la := minf(3.2, ta1 - a)
+			if with_block and a > ta0:
+				# wit blok op tafelhoogte, de tafels liggen ertegen
+				if _clear(Rect2(a, ts - 0.5, 1.4, 1.0)):
+					_rb("werkblad_wit", _body, a, a + 1.4, 0.0, 0.76, ts - 0.5, ts + 0.5)
+				a += 1.4
+				la = minf(3.2, ta1 - a)
+				if la < 1.6:
+					break
+			if _clear(Rect2(a, ts - 1.1, la, 2.2)):
+				_rb("tafel_hout", null, a, a + la, 0.73, 0.76, ts - 0.5, ts + 0.5)
+				for la2: float in [a + 0.06, a + la - 0.06]:
+					for ls2: float in [ts - 0.44, ts + 0.44]:
+						_rb("chroom", null, la2 - 0.025, la2 + 0.025, 0.0, 0.73, ls2 - 0.025, ls2 + 0.025)
+				_col_box(_xf, Vector3(a + la * 0.5, 0.38, ts), Vector3(la, 0.76, 1.0))
+				var n := int(la / 0.75)
+				for k in n:
+					for sg: float in [-1.0, 1.0]:
+						if _rng.randf() < 0.8:
+							chairs.append(_chair_at(a + (k + 0.5) * la / n + _rng.randf_range(-0.06, 0.06), ts + sg * 0.75, (PI * 0.5 if sg > 0.0 else -PI * 0.5) + _rng.randf_range(-0.2, 0.2)))
+			a += la
+
+	# --- glazen kamer met een liggende sfinx, en de verhoging langs de pui
+	var pd := minf(3.6, _S * 0.32)
+	var ps := _sw(_S - pd)
+	var p_in := _S - pd
+	var gr0 := st1 + 0.6
+	var gr1 := gr0 + 4.0
+	var pa0 := gr1 + 0.15
+	var pa1 := _D - 0.1
+	if most > 0 and pa1 - pa0 > 5.0:
+		# glazen kamer: stalen stijlen en glas aan de kant van de zaal en de verhoging
+		var g_s0 := minf(_sw(p_in - 0.2), _sw(_S))
+		var g_s1 := maxf(_sw(p_in - 0.2), _sw(_S))
+		var inner := _sw(p_in - 0.2)
+		_rb("nachtglas", null, gr0, gr1, 0.0, 2.8, inner - 0.01, inner + 0.01)
+		_rb("nachtglas", null, gr1 - 0.01, gr1 + 0.01, 0.0, 2.8, g_s0, g_s1)
+		_rb("frame_grijs", null, gr0, gr1, 2.8, _H, inner - 0.06, inner + 0.06)
+		_rb("frame_grijs", null, gr1 - 0.06, gr1 + 0.06, 2.8, _H, g_s0, g_s1)
+		var n := int((gr1 - gr0) / 1.0)
+		for k in n + 1:
+			var a := gr0 + k * (gr1 - gr0) / n
+			_rb("frame_grijs", null, a - 0.03, a + 0.03, 0.0, 2.8, inner - 0.04, inner + 0.04)
+		for k in 4:
+			var s := lerpf(g_s0, g_s1, k / 3.0)
+			_rb("frame_grijs", null, gr1 - 0.04, gr1 + 0.04, 0.0, 2.8, s - 0.03, s + 0.03)
+		_col_box(_xf, Vector3((gr0 + gr1) * 0.5, 1.4, inner), Vector3(gr1 - gr0, 2.8, 0.1))
+		_col_box(_xf, Vector3(gr1, 1.4, (g_s0 + g_s1) * 0.5), Vector3(0.1, 2.8, g_s1 - g_s0))
+		_keep_clear.append(Rect2(gr0 - 0.3, g_s0 - 0.3, gr1 - gr0 + 0.6, g_s1 - g_s0 + 0.6))
+		_sphinx(_xf * Vector3((gr0 + gr1) * 0.5, 0, (g_s0 + g_s1) * 0.5), _xf.basis * Basis(Vector3.UP, PI * 0.5))
+		# klok boven de glazen wand
+		var cxf := Transform3D(_xf.basis * Basis(Vector3.UP, -PI * 0.5 if old_wall == "left" else PI * 0.5), _xf * Vector3((gr0 + gr1) * 0.5, 3.1, inner + (0.07 if old_wall == "right" else -0.07)))
+		var rim := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.18
+		cm.bottom_radius = 0.18
+		cm.height = 0.05
+		rim.mesh = cm
+		rim.material_override = _color_mat(Color("#2a2420"))
+		rim.transform = cxf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+		_node.add_child(rim)
+
+		# verhoging: oranjebruine houten vloer met een lichthouten rand
+		var ph := 0.25
+		var s0 := minf(ps, _sw(_S))
+		var s1 := maxf(ps, _sw(_S))
+		_rb("vloer_oranjehout", _body, pa0, pa1, 0.0, ph, s0, s1)
+		_rb("paneel_hout", null, pa0, pa1, 0.0, ph + 0.004, ps - 0.06, ps + 0.06)
+		_rb("paneel_hout", null, pa0 - 0.06, pa0 + 0.06, 0.0, ph + 0.004, s0, s1)
+		_keep_clear.append(Rect2(pa0, s0, pa1 - pa0, s1 - s0))
+		var into := -1.0 if old_wall == "left" else 1.0   # van de pui de zaal in, langs s
+		var win_s := _sw(_S - 0.5)
+		# lange witte tafel langs de ramen met stoelen aan de zaalkant
+		var lt1 := pa0 + minf(5.0, (pa1 - pa0) * 0.45)
+		_white_table((pa0 + 0.5 + lt1) * 0.5, win_s, ph, lt1 - pa0 - 0.5, 0.75)
+		var nlt := int((lt1 - pa0 - 0.5) / 0.8)
+		for k in nlt:
+			var t := _chair_at(pa0 + 0.5 + (k + 0.5) * (lt1 - pa0 - 0.5) / nlt, win_s + into * 0.7, PI * 0.5 if into > 0.0 else -PI * 0.5)
+			t.origin.y += ph
+			chairs.append(t)
+		# twee witte hoekige tafels die samen een driehoek maken (foto 45)
+		var ca := pa0 + 2.2
+		var cs := _sw(_S - pd * 0.55)
+		for k in 2:
+			var ang := 0.55 * (1.0 if k == 0 else -1.0)
+			var tb := _xf.basis * Basis(Vector3.UP, ang)
+			var c := _xf * Vector3(ca + k * 0.85, 0, cs)
+			b._box("tafel_wit", null, c + Vector3.UP * (ph + 0.735), Vector3(1.6, 0.03, 0.75), tb)
+			for lx: float in [-0.72, 0.72]:
+				for lz: float in [-0.3, 0.3]:
+					b._box("chroom", null, c + tb * Vector3(lx, ph + 0.36, lz), Vector3(0.05, 0.72, 0.05), tb)
+			var cs2 := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(1.6, 0.75, 0.75)
+			cs2.shape = sh
+			cs2.transform = Transform3D(tb, c + Vector3.UP * (ph + 0.375))
+			_body.add_child(cs2)
+			for side: float in [-1.0, 1.0]:
+				var q := c + tb * Vector3(0.3 * side, 0, side * 0.75)
+				var t := Transform3D(Basis.looking_at(c - q, Vector3.UP), q + Vector3.UP * ph)
+				chairs.append(t)
+		# banken: roestbruin en bordeauxrood, een witte vakkenkast tegen de lamellenwand
+		var sa := pa1 - 2.6
+		for k in 2:
+			var mat := "bank_roest" if k == 0 else "bank_bordeaux"
+			var bsx := _sw(_S - pd * (0.3 + 0.45 * k))
+			var bl := 1.8 if k == 0 else 2.3
+			var a0 := sa - 0.5 * k
+			_rb(mat, _body, a0 - bl * 0.5, a0 + bl * 0.5, ph, ph + 0.42, bsx - 0.42, bsx + 0.42)
+			_rb(mat, null, a0 - bl * 0.5, a0 + bl * 0.5, ph + 0.42, ph + 0.82, bsx + into * 0.32 - 0.12, bsx + into * 0.32 + 0.12)
+			for e: float in [a0 - bl * 0.5 + 0.1, a0 + bl * 0.5 - 0.1]:
+				_rb(mat, null, e - 0.1, e + 0.1, ph + 0.42, ph + 0.66, bsx - 0.42, bsx + 0.42)
+		var cube_s := _sw(_S - pd * 0.5)
+		var cxf2 := _wall_xf("back", cube_s, 0.0)
+		cxf2.origin.y += ph
+		_xb("boekenkast_wit", _body, cxf2, Vector3(0, 0.58, 0.2), Vector3(1.1, 1.16, 0.4))
+		for r in 3:
+			for q in 3:
+				_xb("kastjes_voeg", null, cxf2, Vector3(-0.37 + q * 0.37, 0.2 + r * 0.38, 0.39), Vector3(0.32, 0.33, 0.02))
+				if _rng.randf() < 0.7:
+					_xb("schrift_%d" % ((r + q) % 3), null, cxf2, Vector3(-0.37 + q * 0.37, 0.18 + r * 0.38, 0.3), Vector3(0.26, 0.26, 0.12))
+		# glazen pui langs de verhoging en de glazen kamer: de muurdelen tussen de ramen krijgen
+		# glas (licht overdag op, net als de ramen) en alles krijgt witte stijlen en een regel
+		b._mat_cache["nachtglas@pui%.2f" % _elev] = b._material("lichtstraat", _elev)
+		var pu0 := gr0
+		for seg in _runs(win_wall, 0.3, 2.6):
+			var c0: float = maxf(seg[0], pu0)
+			var c1: float = seg[1]
+			if c1 - c0 < 0.1:
+				continue
+			var xf := _wall_xf(win_wall, (c0 + c1) * 0.5, 0.0)
+			_xb("lichtstraat", null, xf, Vector3(0, (0.3 + _H - 0.25) * 0.5, 0.015), Vector3(c1 - c0, _H - 0.55, 0.01))
+		var pxf := _wall_xf(win_wall, (pu0 + _D) * 0.5, 0.0)
+		_xb("kozijn", null, pxf, Vector3(0, 2.9, 0.04), Vector3(_D - pu0, 0.08, 0.06))
+		_xb("kozijn", null, pxf, Vector3(0, _H - 0.28, 0.04), Vector3(_D - pu0, 0.08, 0.06))
+		var nm := int((_D - pu0) / 0.9)
+		for k in nm + 1:
+			var c := pu0 + k * (_D - pu0) / nm
+			_xb("kozijn", null, _wall_xf(win_wall, c, 0.0), Vector3(0, _H * 0.5, 0.045), Vector3(0.07, _H, 0.07))
+		# rolgordijnen half omlaag voor de ramen van de pui
+		for o in _open:
+			if o.wall != win_wall or o.kind != "window":
+				continue
+			var top: float = o.y1
+			var drop := (top - float(o.y0)) * 0.45
+			var wxf := _wall_xf(win_wall, o.c, 0.0)
+			_xb("kastjes_wit", null, wxf, Vector3(0, top + 0.04, 0.06), Vector3(o.half * 2.0 + 0.1, 0.08, 0.08))
+			_xb("rolgordijn", null, wxf, Vector3(0, top - drop * 0.5, 0.06), Vector3(o.half * 2.0 + 0.04, drop, 0.01))
+	# lamellenwand van licht hout tegen de achtermuur, alleen achter de verhoging
+	var lam0 := minf(_sw(_S - pd - 0.6), _sw(_S))
+	var lam1 := maxf(_sw(_S - pd - 0.6), _sw(_S))
+	for seg in _runs("back", 0.0, 3.2):
+		var c0: float = maxf(seg[0], lam0)
+		var c1: float = minf(seg[1], lam1)
 		if c1 - c0 < 1.0:
 			continue
 		var xf := _wall_xf("back", (c0 + c1) * 0.5, 0.0)
-		_xb("tijdlijn", null, xf, Vector3(0, 1.45, 0.005), Vector3(c1 - c0, 2.7, 0.01))
-		var n := int((c1 - c0) / 0.07)
+		var hgt := minf(3.2, _H - 0.4)
+		_xb("tijdlijn", null, xf, Vector3(0, hgt * 0.5, 0.005), Vector3(c1 - c0, hgt, 0.01))
+		var n := int(hgt / 0.06)
 		for k in n:
-			_xb("paneel_hout", null, xf, Vector3(-(c1 - c0) * 0.5 + (k + 0.5) * (c1 - c0) / n, 1.45, 0.02), Vector3(0.045, 2.7, 0.025))
+			_xb("paneel_hout", null, xf, Vector3(0, (k + 0.5) * hgt / n, 0.02), Vector3(c1 - c0, 0.04, 0.025))
+	# lichtgele verlaagde plafondranden met inbouwspots boven de kastlijnen en de verhoging
+	var bands: Array = [[st0 - 0.6, st1 + 0.6, _sw(0.9)], [st0 - 0.6, st1 + 0.6, _sw(6.6)], [pa0, _D, _sw(_S - pd - 0.4)]]
+	for bd in bands:
+		var a0: float = bd[0]
+		var a1: float = bd[1]
+		var bsc: float = bd[2]
+		_rb("soffiet_geel", null, a0, a1, _H - 0.4, _H, bsc - 0.5, bsc + 0.5)
+		var n := int((a1 - a0) / 1.6)
+		for k in n:
+			_rb("lichtkoepel", null, a0 + (k + 0.5) * (a1 - a0) / n - 0.06, a0 + (k + 0.5) * (a1 - a0) / n + 0.06, _H - 0.405, _H - 0.4, bsc - 0.06, bsc + 0.06)
 	_wood_chairs(chairs, "chroom")
 	_end()
+
+
+## Afstand d vanaf de oude gevel van de mediatheek, als s.
+func _sw(d: float) -> float:
+	return _S - d if _lib_flip else d
+
+
+## Liggende sfinx van gips: leeuwenlijf, voorpoten, hoofd met hoofddoek. basis -z is de kop.
+func _sphinx(p: Vector3, basis: Basis) -> void:
+	b._box("sokkel_steen", null, p + Vector3.UP * 0.2, Vector3(0.9, 0.4, 2.2), basis)
+	_blob("gips", p + Vector3.UP * 0.62 + basis * Vector3(0, 0, 0.25), Vector3(0.32, 0.25, 0.7), basis)
+	for sg: float in [-1.0, 1.0]:
+		_blob("gips", p + Vector3.UP * 0.48 + basis * Vector3(sg * 0.17, 0, -0.55), Vector3(0.09, 0.07, 0.4), basis)
+	_blob("gips", p + Vector3.UP * 0.98 + basis * Vector3(0, 0, -0.45), Vector3(0.17, 0.2, 0.16), basis)
+	_blob("gips", p + Vector3.UP * 0.85 + basis * Vector3(0, 0, -0.38), Vector3(0.26, 0.2, 0.08), basis)
+	_col_box(Transform3D(basis, p), Vector3(0, 0.6, 0), Vector3(0.9, 1.2, 2.2))
 
 
 ## Witte tafel op stalen poten (a, s in het midden, y = vloerhoogte), da langs a en ds langs s.
@@ -2535,14 +2818,19 @@ func lockers(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> 
 func canteen(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> void:
 	var rc: Array = room.get("rect")
 	var front := "north" if float(rc[3]) >= float(rc[2]) else "west"
+	# de kantine zit onder het balkon met de open kant naar de aula: balie en automaten staan
+	# tegen de achtermuur, tegenover de open kant (schets 90, foto 65)
+	var open_sides: Array = room.get("open_sides", [])
+	if not open_sides.is_empty():
+		front = {"west": "east", "east": "west", "north": "south", "south": "north"}.get(String(open_sides[0]), front)
 	_begin(room, level, node, elev, front, "Kantine")
 	_rng.seed = hash(String(room.get("id", "kantine")))
 	# balie: dicht front, werkblad, glazen vitrine erop, achter de balie een koelkast
 	# de balie laat aan het eind een doorgang vrij naar de ruimte erachter
 	var s0 := 0.4
 	var s1 := minf(_S - 1.3, 6.0)
-	_vending_row()
 	_keep_clear.append(Rect2(0.0, s0, 2.2, s1 - s0))
+	_vending_row()
 	_rb("bureau_onder", _body, 1.1, 1.7, 0.0, 0.95, s0, s1)
 	_rb("bureau_blad", null, 1.05, 1.75, 0.95, 1.0, s0, s1)
 	_rb("nachtglas", null, 1.35, 1.38, 1.0, 1.4, s0 + 0.2, s1 - 0.6)
@@ -2584,7 +2872,7 @@ koffie  0,80", 30, 0.0022, Color("#1d1d1f"), 1.6)
 ## Rij automaten met een verlicht front (foto 65), tegen de achtermuur of anders een zijmuur.
 ## Het front licht ook op als de stroom uitvalt: ze hangen aan een eigen groep.
 func _vending_row() -> void:
-	for wall in ["back", "left", "right"]:
+	for wall in ["front", "back", "left", "right"]:
 		for seg in _runs(wall, 0.0, 1.95, 1.1):
 			var c0: float = seg[0]
 			var c1: float = seg[1]

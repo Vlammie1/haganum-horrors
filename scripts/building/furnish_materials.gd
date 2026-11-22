@@ -56,6 +56,12 @@ const MATS := {
 	"vloer_blauwgrijs": {"pattern": "paint", "base": "#8b95a6", "roughness": 0.4, "grime": 0.1, "pbr": "Concrete034", "pbr_scale": 2.0, "pbr_strength": 0.3},
 	"vloer_hout": {"pattern": "planks", "base": "#d7b07a", "roughness": 0.35, "grime": 0.05, "pbr": "WoodFloor051", "pbr_scale": 1.0, "pbr_mode": "full", "pbr_strength": 0.7},
 	"vloer_grijs": {"pattern": "paint", "base": "#8e9093", "roughness": 0.4, "grime": 0.1, "pbr": "Concrete034", "pbr_scale": 2.0, "pbr_strength": 0.3},
+	"kast_blauw": {"pattern": "paint", "base": "#2e3b55", "roughness": 0.4, "grime": 0.05},
+	"vloer_geelhout": {"pattern": "planks", "base": "#e4c788", "roughness": 0.35, "grime": 0.04},
+	"vloer_oranjehout": {"pattern": "planks", "base": "#c98a48", "roughness": 0.3, "grime": 0.04, "pbr": "WoodFloor051", "pbr_scale": 1.0, "pbr_mode": "full", "pbr_strength": 0.5},
+	"bank_roest": {"pattern": "paint", "base": "#9b4b2c", "roughness": 0.8, "grime": 0.03},
+	"rolgordijn": {"pattern": "paint", "base": "#e9e7e1", "roughness": 0.9, "grime": 0.02},
+	"soffiet_geel": {"pattern": "paint", "base": "#ecd890", "roughness": 0.6, "grime": 0.03},
 	"bank_bordeaux": {"pattern": "paint", "base": "#6e1d27", "roughness": 0.7, "grime": 0.05},
 	"boekenkast_wit": {"pattern": "paint", "base": "#efeee9", "roughness": 0.45, "grime": 0.08},
 	# aula en kantine
