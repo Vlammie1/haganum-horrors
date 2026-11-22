@@ -50,7 +50,7 @@ static func controls() -> Array:
 		["Ctrl of C", "Bukken (vasthouden)"],
 		["Z of X", "Liggen of weer opstaan"],
 		["Spatie", "Springen"],
-		["E", "Deur, sleutel, kast, labjas"],
+		["E", "Deur, sleutel, kast, labjas, bord, stoel"],
 		["L", "Deur op slot (met sleutel of loper)"],
 		["F", "Zaklamp (telefoon of gevonden zaklamp)"],
 		["1  2  3", "Radar, wekker gooien, energiedrank"],

@@ -29,6 +29,9 @@ extends Node3D
 ##                          De export "Windows VR" doet dit vanzelf.
 ##   --vrsim                VR zonder bril: dezelfde VR-code met een gewone camera (testen)
 ##   --vrtest               test de VR-besturing (met --vrsim, zonder beeld)
+##   --boardtest            test het benoembord in 103 en 104 en het zitten (zonder beeld)
+##   --bordproef            voorbeeldmarkeringen op de benoemborden  --bordscherm  bord groot in beeld
+##   --zit                  op de dichtstbijzijnde stoel zitten (bij --shot)
 ##
 ## Zonder testvlaggen start het spel met het titelscherm "Haganum's Horrors".
 
@@ -153,6 +156,9 @@ func _ready() -> void:
 	if _args.has("vrtest"):
 		_run_vr_test.call_deferred()
 		return
+	if _args.has("boardtest"):
+		BoardTest.run.call_deferred(self)
+		return
 	if _args.has("lineup"):
 		# alle docenten op een rij voor de speler, voor screenshots
 		var i := 0
@@ -215,7 +221,7 @@ func _title_wanted() -> bool:
 
 
 func _is_test_run() -> bool:
-	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest"]:
+	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest", "boardtest"]:
 		if _args.has(a):
 			return true
 	return false

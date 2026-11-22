@@ -2,6 +2,7 @@
 # Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang, een docent,
 # het verhaal, kasten (stilzitten, gluren, radar, schuifelen), botsing van alle meubels en gevels,
 # en hoe hard het monster rent.
+# Het benoembord in 103 en 104 en zitten op een stoel.
 # Ook de VR-besturing (zonder bril, met --vrsim).
 # Gebruik: bash tools/check.sh   (een andere Godot: GODOT=/pad/naar/godot bash tools/check.sh)
 cd "$(dirname "$0")/.."
@@ -36,6 +37,9 @@ echo "$BOTS" | grep -q "BOTSING: [0-9]* nagelopen, 0 zonder" || { echo "CHECK: b
 JACHT=$(timeout 200 $G --headless --path . -- --chasetest 2>&1)
 echo "$JACHT" | grep -E "JACHT|SCRIPT ERROR"
 echo "$JACHT" | grep -q "JACHT: GOED" || { echo "CHECK: jachttest niet goed"; FAIL=1; }
+BORD=$(timeout 200 $G --headless --path . -- --boardtest --noteachers 2>&1)
+echo "$BORD" | grep -E "^  (ok|FOUT)|^BORD: |SCRIPT ERROR"
+echo "$BORD" | grep -q "BORD: GOED" || { echo "CHECK: bordtest niet goed"; FAIL=1; }
 VRT=$(timeout 300 $G --headless --path . -- --vrsim --vrtest --noteachers 2>&1)
 echo "$VRT" | grep -E "^  (ok|FOUT)|^VR: |SCRIPT ERROR"
 echo "$VRT" | grep -q "VR: GOED" || { echo "CHECK: VR-test niet goed"; FAIL=1; }

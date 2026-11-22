@@ -104,6 +104,7 @@ func classroom(prop: Dictionary, room: Dictionary, level: Dictionary, node: Node
 		_lab_benches(rows, first, pitch, group_spans, dw)
 	else:
 		_desks(seat_pos, dw)
+		SeatSet.add_desks(_node, _xf, seat_pos)
 	if subject == "schaken":
 		_chess_sets(seat_pos, dw)
 
@@ -432,6 +433,12 @@ func _board(chalk: bool, subject: String, room: Dictionary) -> void:
 		var cd := ChessDisplay.new()
 		cd.transform = xf * Transform3D(Basis(), Vector3(0, 1.55, 0.085))
 		_node.add_child(cd)
+	# klassieke talen 103 (Grieks) en 104 (Latijn): digibord om zelf te benoemen
+	elif AnnotateBoard.text_for(room) != "":
+		var ab := AnnotateBoard.new()
+		ab.text_id = AnnotateBoard.text_for(room)
+		ab.transform = xf * Transform3D(Basis(), Vector3(0, 1.55, 0.083))
+		_node.add_child(ab)
 	# tekst op de linkervleugel van het bord
 	var wing := width * 0.5 - 1.0
 	if wing > 0.35:
@@ -1354,6 +1361,7 @@ func _chair_wood(p: Vector3, basis: Basis) -> void:
 	cs.shape = shape
 	cs.transform = Transform3D(basis, p + Vector3.UP * 0.43)
 	_body.add_child(cs)
+	SeatSet.add_at(_node, p, -basis.z)
 
 
 # ================================================================= aula
@@ -1660,6 +1668,7 @@ func _aula_chairs(xfs: Array) -> void:
 		cs.shape = shape
 		cs.transform = t * Transform3D(Basis(), Vector3(0, 0.45, 0))
 		_body.add_child(cs)
+		SeatSet.add_at(_node, t.origin, -t.basis.z)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Stoelen"
 	mmi.multimesh = mm
@@ -2427,6 +2436,7 @@ func teachers_room(room: Dictionary, level: Dictionary, node: Node3D, elev: floa
 					var off := _rng.randf_range(-0.08, 0.12)
 					_rb("bureaustoel", _body, ca - 0.21, ca + 0.21, 0.42, 0.48, s + side * (0.85 + off) - 0.21, s + side * (0.85 + off) + 0.21)
 					_rb("bureaustoel", null, ca - 0.2, ca + 0.2, 0.48, 0.92, s + side * (1.06 + off) - 0.03, s + side * (1.06 + off) + 0.03)
+					SeatSet.add_at(_node, _xf * Vector3(ca, 0, s + side * (0.85 + off)), _xf.basis.z * -side)
 			if _rng.randf() < 0.4:
 				_rb("mok", null, ca - 0.04, ca + 0.04, 0.77, 0.87, s - 0.3, s - 0.22)
 	# koffiehoek: aanrecht met koffiezetapparaat tegen de voormuur
