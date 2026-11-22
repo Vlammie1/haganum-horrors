@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { BuildingBuilder, LampDef, SignDef, Rng } from "../build/builder";
 import { Dict } from "../data";
-import { MAX_FOG_LAMPS, lightBoxUniforms, volumeUniforms } from "./volumetric";
+import { MAX_FOG_LAMPS, lightBoxUniforms, renderConfig, volumeUniforms } from "./volumetric";
 import { withVolume } from "./materials";
 
 /**
@@ -204,7 +204,7 @@ export class LampSystem {
     // houd lampen op hun plek als ze al een plek hadden (minder springen)
     this.assigned = ordered.slice(0, this.poolSize);
     // mist: de belangrijkste lampen, afgesneden aan hun ruimte
-    const fog = picks.filter((l) => !l.sign).slice(0, MAX_FOG_LAMPS);
+    const fog = picks.filter((l) => !l.sign).slice(0, renderConfig.fogLamps);
     volumeUniforms.uLampCount.value = fog.length;
     fog.forEach((l, i) => {
       volumeUniforms.uLampPos.value[i].set(l.pos.x, l.pos.y - 0.2, l.pos.z, l.range);

@@ -112,6 +112,9 @@ void main() {
 }
 `;
 
+/** Laag van de objecten die in de dieptevoorpass meedoen (muren, vloeren, grond). */
+export const DEPTH_LAYER = 1;
+
 export class PostChain {
   scene: THREE.WebGLRenderTarget;
   private mips: THREE.WebGLRenderTarget[] = [];
@@ -121,6 +124,14 @@ export class PostChain {
   private up: THREE.ShaderMaterial;
   final: THREE.ShaderMaterial;
   bloomOn = true;
+  /**
+   * Eerst alleen de diepte van muren en vloeren tekenen (goedkoop), daarna de dure materiaalshader
+   * alleen op de pixels die echt zichtbaar zijn. In een gebouw bedekken kamers en gangen elkaar
+   * vaak meerdere keren; dit scheelt op een zwakke GPU het grootste deel van het werk.
+   * Niet in de enge stijl: daar schuiven de hoekpunten in de shader.
+   */
+  prepass = true;
+  private depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   /** breedte en hoogte van het 3D-beeld */
   w = 1;
   h = 1;
@@ -186,7 +197,24 @@ export class PostChain {
   render(scene: THREE.Scene, camera: THREE.Camera, time: number): void {
     const r = this.renderer;
     r.setRenderTarget(this.scene);
-    r.render(scene, camera);
+    if (this.prepass && this.final.uniforms.uScary.value < 0.5) {
+      r.clear();
+      const sm = r.shadowMap;
+      const auto = sm.autoUpdate;
+      sm.autoUpdate = false;
+      const mask = camera.layers.mask;
+      camera.layers.set(DEPTH_LAYER);
+      scene.overrideMaterial = this.depthMat;
+      r.autoClear = false;
+      r.render(scene, camera);
+      scene.overrideMaterial = null;
+      camera.layers.mask = mask;
+      sm.autoUpdate = auto;
+      r.render(scene, camera);
+      r.autoClear = true;
+    } else {
+      r.render(scene, camera);
+    }
     if (this.bloomOn) {
       let src: THREE.Texture = this.scene.texture;
       for (let i = 0; i < this.mips.length; i++) {

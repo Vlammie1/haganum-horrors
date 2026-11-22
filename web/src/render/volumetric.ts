@@ -39,7 +39,7 @@ export const volumeUniforms = {
 };
 
 /** Aantal stappen door de mist per pixel: hangt af van de kwaliteit (0 = alleen de formules). */
-export const volumeDefines = { VOL_STEPS: 8, VOL_SHADOW: 1 };
+export const volumeDefines = { VOL_STEPS: 8, VOL_SHADOW: 1, HH_BUMP: 1 };
 
 export const VOLUME_PARS = /* glsl */ `
 uniform vec3 uFogColor;
@@ -113,6 +113,8 @@ vec3 hhVolume(vec3 col, vec3 wpos) {
 	}
 
 #if VOL_STEPS > 0
+	// zaklamp en maan uit: geen stappen (de meeste pixels hebben dan niets te doen)
+	if (uFlashOn > 0.5 || uMoonOn > 0.5) {
 	float dt = tm / float(VOL_STEPS);
 	float j = hhIgn(gl_FragCoord.xy);
 	for (int k = 0; k < VOL_STEPS; k++) {
@@ -139,6 +141,7 @@ vec3 hhVolume(vec3 col, vec3 wpos) {
 		}
 #endif
 	}
+	}
 #endif
 
 	float trans = exp(-uFogDensity * t);
@@ -149,7 +152,7 @@ vec3 hhVolume(vec3 col, vec3 wpos) {
 `;
 
 /** Grootte van de lamp-pool (aantal echte lichtbronnen); wordt gezet voor de shaders compileren. */
-export const renderConfig = { poolSize: 6 };
+export const renderConfig = { poolSize: 6, fogLamps: MAX_FOG_LAMPS };
 
 export const lightBoxUniforms = {
   uLightBoxMin: { value: [] as THREE.Vector3[] },

@@ -7,6 +7,7 @@ import { building } from "./data";
 import { Door } from "./game/doors";
 import { LampSystem } from "./render/lights";
 import { MaterialRegistry, makeNoiseTexture, makeSurfaceMaterial, withVolume } from "./render/materials";
+import { DEPTH_LAYER } from "./render/post";
 import { Quality } from "./render/quality";
 import { volumeUniforms } from "./render/volumetric";
 
@@ -40,6 +41,9 @@ export class World {
       new THREE.MeshStandardMaterial({ color: 0x8c9eae, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false, emissive: new THREE.Color("#1c2433"), emissiveIntensity: 0.25 }),
       "glas",
     );
+    // dubbelzijdig glas zonder dit in twee rondes tekenen laat three.js het programma van het
+    // materiaal elk beeld opnieuw opzoeken (voor alle ruiten: een derde van de rekentijd van de CPU)
+    this.glassMat.forceSinglePass = true;
 
     const root = new THREE.Group();
     root.name = "gebouw";
@@ -51,6 +55,7 @@ export class World {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
+      mesh.layers.enable(DEPTH_LAYER);
       root.add(mesh);
       this.stats.triangles += batch.idx.length / 3;
     }
@@ -69,6 +74,7 @@ export class World {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), withVolume(new THREE.MeshStandardMaterial({ color: 0x1b1d1c, roughness: 0.95 }), "grond"));
     ground.position.y = -0.02;
     ground.receiveShadow = true;
+    ground.layers.enable(DEPTH_LAYER);
     this.scene.add(ground);
 
     // deuren

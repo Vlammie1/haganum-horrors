@@ -353,7 +353,9 @@ const SURFACE_FRAGMENT = /* glsl */ `
 	vec3 hhEmission = col * emission_strength;
 	vec3 hhWorldN = normalize(ax_u * tex_n.x - ax_v * tex_n.y + normalize(vWNrm) * tex_n.z);
 	vec3 hhViewN = normalize((viewMatrix * vec4(hhWorldN, 0.0)).xyz);
+#if HH_BUMP
 	if (bump_strength > 0.0 && uPsxSnap == 0.0) hhViewN = hhBump(hhViewN, -vViewPosition, relief * bump_strength);
+#endif
 `;
 
 /** Het ene materiaal voor alle muren, vloeren, trappen en meubels. */

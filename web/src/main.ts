@@ -20,7 +20,7 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 
 // ------------------------------------------------------------------ renderer en kwaliteit
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -33,8 +33,10 @@ document.body.prepend(renderer.domElement);
 
 const { quality, gpu } = detectQuality(renderer.getContext(), false);
 renderConfig.poolSize = quality.pool;
+renderConfig.fogLamps = quality.fogLamps;
 volumeDefines.VOL_STEPS = quality.volSteps;
 volumeDefines.VOL_SHADOW = quality.volShadow;
+volumeDefines.HH_BUMP = quality.bump ? 1 : 0;
 
 const params = new URLSearchParams(location.search);
 const clock = new THREE.Clock();
@@ -43,13 +45,15 @@ let frames = 0;
 let fpsT = 0;
 let fps = 0;
 let frameMs = 16;
-let scale = quality.maxScale;
+// ?res=1.5 zet de 3D-resolutie vast (voor meten); anders stuurt de framerate hem bij
+const fixedRes = Number(new URLSearchParams(location.search).get("res")) || 0;
+let scale = fixedRes || quality.startScale;
 let slowT = 0;
 let fastT = 0;
 let frameNo = 0;
 
-let style = params.get("stijl") || str(settings.style, "eng");
-if (style !== "eng") style = "realistisch";
+// de website start in de realistische stijl; ?stijl=eng (of F4) geeft het pixelraster
+let style = params.get("stijl") === "eng" ? "eng" : "realistisch";
 
 // ------------------------------------------------------------------ wereld bouwen
 
@@ -88,6 +92,7 @@ let flashOn = false;
 const flashDir = new THREE.Vector3(0, 0, -1);
 
 const post = new PostChain(renderer);
+post.prepass = params.get("prepass") !== "0";
 const audio = new Audio();
 
 // ------------------------------------------------------------------ shaders vooraf compileren
@@ -139,7 +144,7 @@ function showTimes(): void {
   ];
   $("times").innerHTML = rows.join("<br>");
 }
-showTimes();
+if (params.has("stats")) showTimes();
 console.log("OPSTART", JSON.stringify({ ready: Math.round(tReady), timings, stats: world.stats, quality: quality.name, gpu }));
 setStatus("", 1);
 $("load").classList.add("ready");
@@ -372,7 +377,7 @@ function updateFlash(dt: number): void {
 }
 
 function dynamicResolution(dt: number): void {
-  if (style === "eng" || xr.presenting) return;
+  if (style === "eng" || xr.presenting || fixedRes) return;
   // zakt het beeld onder 55 fps, dan omlaag; ruim boven 58 fps een tijd lang, dan voorzichtig omhoog
   if (frameMs > 18.5) {
     slowT += dt;
@@ -381,9 +386,12 @@ function dynamicResolution(dt: number): void {
     fastT += dt;
     slowT = 0;
   }
-  if (slowT > 0.4 && scale > quality.minScale) {
-    scale = Math.max(quality.minScale, scale - 0.05);
+  // veel te traag: sneller en grover omlaag; daarna een tijd niet meer omhoog (geen heen-en-weer)
+  const crawling = frameMs > 30;
+  if (slowT > (crawling ? 0.15 : 0.35) && scale > quality.minScale) {
+    scale = Math.max(quality.minScale, scale - (crawling ? 0.1 : 0.05));
     slowT = 0;
+    fastT = -8;
   } else if (fastT > 2.5 && scale < quality.maxScale) {
     scale = Math.min(quality.maxScale, scale + 0.05);
     fastT = 0;

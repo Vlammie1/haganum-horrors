@@ -1,6 +1,6 @@
 # Webversie (three.js), om te vergelijken met het Godot-spel
 
-Een tweede versie van het spel die rechtstreeks in de browser draait, naast het Godot-project.
+Een tweede versie van het spel die rechtstreeks in de browser draait, naast het Godot-project. Dit is de versie voor op een website: je verkent het gebouw (geen docenten of monster).
 Het Godot-spel is niet aangeraakt: deze map leest dezelfde `data/building.json`,
 `data/materials.json` en `data/settings.json` en bouwt daar hetzelfde gebouw uit.
 
@@ -9,10 +9,26 @@ chromebook en VR, met de effecten erin? Druk in het spel op **F1** voor de cijfe
 
 ## Gemeten
 
-In de testomgeving (headless Chromium met een software-GPU, dus het langzaamste wat er is)
-is het spel **speelbaar na 1,2 tot 2,1 s**: scripts 0,06 s, gebouw 0,3 s, shaders 0,03 s,
-eerste beeld 0,8 tot 1,7 s (daar worden de schaduwshaders gemaakt). De framerate is daar niet
-zinvol te meten; op een echte chromebook, pc en Quest is dat nog niet getest. Druk op F1.
+Op een Intel Iris Xe (laptop-GPU) in Chrome, realistische stijl, stand "laag", 1280x720, met de
+CPU 4x vertraagd om een goedkope chromebook na te bootsen (de GPU van een chromebook is zwakker;
+de resolutie past zich daarom zelf aan): 13,1 ms per beeld voor deze ronde, 9,1 ms erna. Zonder
+vertraging 3 ms. Spelbaar na 3 tot 6 s (voor deze ronde 12 s). Druk op **F1** voor de cijfers,
+`?res=0.8` zet de 3D-resolutie vast en `?prepass=0` zet de dieptevoorpass uit (om te vergelijken).
+
+Wat het scheelde:
+
+- **Dubbelzijdig glas** werd door three.js in twee rondes getekend, en dan zoekt three.js het
+  shaderprogramma van het glas voor elke ruit elk beeld opnieuw op: een derde van de CPU-tijd.
+  Nu één ronde (`forceSinglePass`).
+- **Dieptevoorpass** (realistische stijl): eerst alleen de diepte van muren en vloeren, dan de
+  dure materiaalshader alleen op wat echt zichtbaar is.
+- **Stand "laag"** (chromebook, telefoon, tablet, Intel UHD, software-rendering, Quest, of een pc
+  met 4 kernen of minder): geen reliëf, geen fototextures (de patronen blijven), geen bloom,
+  4 lampen met gloed in de mist, 5 stappen voor de bundel van de zaklamp, start op 50% resolutie
+  en past zich aan tot 35%.
+- **Mist**: de stappen door de mist worden overgeslagen zolang zaklamp en maan uit staan.
+- **Canvas zonder MSAA**: het beeld wordt toch via een eindpass getekend.
+- **Dynamische resolutie** reageert sneller en grover als het beeld echt traag is.
 
 ## Starten
 
@@ -43,7 +59,7 @@ zinvol te meten; op een echte chromebook, pc en Quest is dat nog niet getest. Dr
 Kwaliteit: `laag`, `midden`, `hoog`, `ultra`. Het spel kiest zelf op grond van de GPU
 (chromebook en Quest: laag of midden) en houdt in de realistische stijl de framerate vast
 door de 3D-resolutie per frame bij te stellen. `?q=hoog` in de URL of **F7** kiest zelf;
-`?stijl=realistisch` start in de realistische stijl; `?stats` toont de cijfers meteen.
+De website start in de realistische stijl; `?stijl=eng` geeft het pixelraster; `?stats` toont de cijfers meteen.
 
 ## Besturing
 
