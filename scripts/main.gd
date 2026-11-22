@@ -32,6 +32,7 @@ extends Node3D
 ##   --boardtest            test het benoembord in 103 en 104 en het zitten (zonder beeld)
 ##   --bordproef            voorbeeldmarkeringen op de benoemborden  --bordscherm  bord groot in beeld
 ##   --zit                  op de dichtstbijzijnde stoel zitten (bij --shot)
+##   --film=achtervolging|verscheuren   gefilmde scène met het monster (opnemen met --write-movie, zie scripts/game/film.gd)
 ##
 ## Zonder testvlaggen start het spel met het titelscherm "Haganum's Horrors".
 
@@ -159,6 +160,9 @@ func _ready() -> void:
 	if _args.has("boardtest"):
 		BoardTest.run.call_deferred(self)
 		return
+	if _args.has("film"):
+		Film.run.call_deferred(self, String(_args["film"]))
+		return
 	if _args.has("lineup"):
 		# alle docenten op een rij voor de speler, voor screenshots
 		var i := 0
@@ -221,7 +225,7 @@ func _title_wanted() -> bool:
 
 
 func _is_test_run() -> bool:
-	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest", "boardtest"]:
+	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest", "boardtest", "film"]:
 		if _args.has(a):
 			return true
 	return false
@@ -585,7 +589,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _intro_planned() -> bool:
 	if _args.has("storytest") or (_args.has("shot") and _args.has("intro")):
 		return true
-	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "vrtest", "shot", "lineup"]:
+	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "vrtest", "shot", "lineup", "film"]:
 		if _args.has(a):
 			return false
 	return building_path == DEFAULT_BUILDING

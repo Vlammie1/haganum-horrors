@@ -794,6 +794,12 @@ func _ground_box(mat: String, body: StaticBody3D, x0: float, z0: float, x1: floa
 			for r in level.get("rooms", []):
 				if e + float(r.get("height", level.get("height", 3.2))) > -0.3:
 					holes.append(r.get("rect"))
+	# en onder het gebouw zelf: de vloer van de begane grond ligt maar 2 cm hoger, dat flikkerde
+	for level in b.data.get("levels", []):
+		if absf(float(level.get("elevation", 0.0))) < 0.5:
+			for r in level.get("rooms", []):
+				if String(r.get("type", "")) != "outdoor":
+					holes.append(r.get("rect"))
 	# en boven trappen die uit de kelder omhoog komen
 	for st in b.data.get("stairs", []):
 		var lo := b.level_by_id(String(st.get("level", "")))

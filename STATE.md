@@ -4,6 +4,7 @@ Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke 
 
 ## Stand (ronde 10): plattegrond, benoembord en zitten
 
+- **Filmpjes van het monster**: `--film=achtervolging` of `--film=verscheuren` met de Movie Maker van Godot (`--write-movie film.avi --fixed-fps 30`), zie `scripts/game/film.gd`. De bestrating ligt niet meer onder het gebouw door; die lag 2 cm onder de vloer en liet de gang flikkeren.
 - **Plattegrond** (`tools/ronde10_plattegrond_patch.py`, opnieuw draaien is veilig, ids met `r10_`), naar de foto's en schetsen in `docs/referentie/`.
 - **Aula**: 20,25 x 13,5 m, geen podium. Het balkon loopt over de hele breedte achterin, de kantine zit er helemaal onder (open naar de aula). De trap naar het balkon ligt rechts op het balkon tegen de achtermuur. De oude gevel is de noordmuur (`"facade": "north"`), met de deur in het midden en twee ramen van de docentenkamer erin. Ingangen: gevel, trappenhuis, balkon (gang en mediatheek). Waar de kantine naast het trappenhuis doorliep, ligt nu een gang.
 - **Gymzaal** op kelderniveau, 21 x 11,5 m en 7,5 m hoog. Achter de deur in de korte westmuur gaat de trap naar links omhoog; links hoog in die muur drie ramen op de hoogte van de begane grond. Lichtstraat in de lange noordmuur. De WC zit nu aan het eind van de gang bij de kleedkamers.
