@@ -1,0 +1,85 @@
+HAGANUM'S HORRORS VR
+====================
+
+Voor de Meta Quest 3 (en Quest 2, Quest Pro en andere VR-brillen) via je Windows-pc.
+Het spel draait op de pc; de bril laat het beeld zien. Zo blijft het spel er net zo
+realistisch uitzien als op een goede pc.
+
+Wat heb je nodig
+----------------
+- Windows 10 of 11 (64-bit) met een goede videokaart.
+  Richtlijn: NVIDIA RTX 3060 of AMD RX 6700 voor "Middel", RTX 3070 / RX 6800 of
+  sneller voor "Hoog". Een GTX 1070 kan op "Laag".
+- Een Meta Quest 3 (of andere pc-VR-bril)
+- Een van deze verbindingen:
+    A. Meta Horizon Link-app + kabel (Quest Link) of wifi (Air Link)   - gratis
+    B. Steam + SteamVR + de app Steam Link op de Quest                 - gratis
+    C. Virtual Desktop (in de Meta-winkel)                             - betaald, beste draadloos
+
+Eerste keer instellen (kies A of B)
+-----------------------------------
+A. Meta Horizon Link (kabel of Air Link)
+   1. Installeer op de pc de Meta Horizon Link-app (vroeger "Oculus" of "Meta Quest Link"):
+      zoek op meta.com naar "Meta Horizon Link" en download de pc-app.
+   2. Open de app, log in, kies Apparaten > Headset toevoegen > Quest 3.
+   3. In de app: Instellingen > Algemeen > OpenXR-runtime > "Instellen als actief".
+   4. Kabel: steek een USB-C-kabel (USB 3) in pc en bril en kies "Inschakelen" in de bril.
+      Draadloos: zet in de bril Instellingen > Systeem > Link aan, kies Air Link en je pc.
+      (Pc het liefst met een kabel aan de router, de bril op 5 GHz-wifi.)
+
+B. Steam Link (draadloos; nieuwere versies kunnen ook met een USB-C-kabel)
+   1. Installeer Steam op de pc en daarin SteamVR (gratis).
+   2. Installeer op de Quest de app "Steam Link" uit de Meta Horizon Store.
+   3. Start Steam Link in de bril en kies je pc. SteamVR start vanzelf.
+   4. Staat de Meta-app ook op je pc: open SteamVR > Instellingen > OpenXR >
+      "SteamVR instellen als OpenXR-runtime".
+   5. Handig: zet het spel in Steam (Games > Een niet-Steam-game aan je bibliotheek
+      toevoegen > Bladeren > HaganumsHorrorsVR.exe). Dan start je het in de bril
+      vanuit je Steam-bibliotheek.
+
+Spelen
+------
+1. Pak de zip uit (niet starten vanuit de zip).
+2. Zet de verbinding met de bril aan (A of B hierboven).
+3. Dubbelklik HaganumsHorrorsVR.exe (of start het via Steam).
+   Blauw scherm "Windows heeft uw pc beschermd"? Klik "Meer informatie" > "Toch uitvoeren".
+4. Zet de bril op. Het menu hangt voor je: wijs met je rechterhand en druk de trekker in.
+
+Ga staan of zitten zoals je wilt spelen voordat je op Spelen drukt: dan meet het spel
+je lengte. Klopt je hoogte niet, houd dan de Meta-knop op de rechtercontroller
+ingedrukt (opnieuw centreren) of kies Instellingen > Lengte meten.
+
+Besturing
+---------
+Linker stick             lopen (indrukken: rennen)
+Rechter stick            draaien
+Rechter trekker          deur, sleutel, kast, labjas (wijs ernaar, of kijk ernaar)
+Rechter grip             deur op slot (met sleutel of loper)
+Grip bij je ogen         examenbril op of af (pak hem echt van je neus)
+Linker trekker           zaklamp van je telefoon (je houdt hem in je linkerhand)
+Linker grip              bukken (of buk echt)
+X                        liggen of weer opstaan
+A                        springen
+Y                        radar aan of uit (op je linkerpols)
+B                        wekker gooien (waar je hand heen wijst)
+Rechter stick indrukken  energiedrank
+Menuknop (links)         pauze
+
+Linkshandig? Instellingen > Hoofdhand > Links: dan wisselen de handen.
+
+Comfort
+-------
+Word je misselijk? Kies in Instellingen: Draaien "Stap 30", Comfortrand "Sterk",
+en speel eventueel zittend (Houding "Zittend"). Neem pauzes.
+Zet je de bril af of open je het Meta-menu, dan pauzeert het spel.
+
+Haperend beeld?
+---------------
+- Instellingen > Beeld: probeer "Middel" of "Laag".
+- Instellingen > Verversing: 72 Hz is het lichtst, 90 Hz het fijnst.
+- Air Link of Steam Link: gebruik 5 GHz-wifi dicht bij de router, of de kabel.
+
+"Geen VR-bril gevonden"?
+------------------------
+De verbinding met de bril staat niet aan, of de verkeerde OpenXR-runtime is actief.
+Zie stap 3 van A of stap 4 van B, en start het spel opnieuw.

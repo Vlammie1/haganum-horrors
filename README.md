@@ -28,6 +28,14 @@ De website is licht gemaakt voor zwakke computers (ook chromebooks): geen fotote
 
 Daarvoor moeten de Godot-exportbestanden (export templates 4.7.2) geïnstalleerd zijn in `%APPDATA%\Godot\export_templates.7.2.stable`.
 
+## VR (Meta Quest 3)
+
+Het spel is ook in VR te spelen, via de pc: Meta Quest 3 (of een andere pc-VR-bril) met Quest Link, Air Link, Steam Link of Virtual Desktop. Het spel zelf is hetzelfde; je kijkt met de bril, loopt met de linker stick, houdt je telefoon (zaklamp) in je linkerhand, wijst met rechts naar deuren en sleutels en hebt de radar om je pols. Menu's hangen als scherm in de ruimte.
+
+- `Exporteren.bat` maakt ook `export/windows-vr/HaganumsHorrorsVR.exe` (met `LEESMIJ.txt` voor spelers).
+- `Start-VR.bat` start het spel in VR vanuit het project.
+- Installeren, verbinden, Steam en besturing: `docs/VR_INSTALLEREN.md`.
+
 ## Besturing
 
 Het spel start met het titelscherm "Haganum's Horrors": Spelen, Gebouw verkennen, Instellingen (muisgevoeligheid, stijl, volume), Besturing, Afsluiten. Instellingen worden bewaard in `user://instellingen.json`.

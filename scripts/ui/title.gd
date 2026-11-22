@@ -50,12 +50,15 @@ func setup(p_main: Node) -> void:
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	camera = Camera3D.new()
-	camera.fov = 68.0
-	camera.near = 0.05
-	main.add_child(camera)
-	camera.current = true
-	_place_camera(0.0)
+	# in VR geen glijdende camera (daar word je zeeziek van): je staat al in de school,
+	# het menu hangt voor je in de ruimte
+	if not VR.active:
+		camera = Camera3D.new()
+		camera.fov = 68.0
+		camera.near = 0.05
+		main.add_child(camera)
+		camera.current = true
+		_place_camera(0.0)
 	_build()
 	_music = AudioStreamPlayer.new()
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -193,7 +196,10 @@ func _show_page(page: String) -> void:
 			if OS.has_feature("web"):
 				_menu.set_items(_menu.items.filter(func(it): return String(it.id) not in ["explore", "quit"]))
 			_hint.text = "Pijltjes   kiezen          Enter   bevestigen"
-		"settings":
+			if VR.active:
+				_hint.text = "Wijzen en trekker   kiezen          Stick   bladeren"
+		"settings" when VR.active:
+			_show_vr_settings()
 			_menu.selected = 0
 			_menu.set_items([
 				{"id": "mouse", "text": "Muisgevoeligheid", "kind": "slider", "value": _sens_to_slider(float(prefs.get("mouse_sensitivity", main.settings.get("mouse_sensitivity", 0.0025))))},
@@ -206,9 +212,16 @@ func _show_page(page: String) -> void:
 			_menu.selected = 0
 			_menu.set_items([{"id": "back", "text": "Terug"}])
 			_menu.position = Vector2(0, 196)
-			_hint.text = "Esc   terug"
+			_hint.text = "B   terug" if VR.active else "Esc   terug"
 	if page != "controls":
 		_menu.position = Vector2.ZERO
+	# de lange VR-instellingen passen alleen zonder de grote titel erboven
+	var tall := VR.active and page == "settings"
+	for n in [_title_small, _title_big, _subline]:
+		(n as CanvasItem).visible = not tall
+	for g in _title_ghosts:
+		g.visible = not tall
+	_page_box.position.y = 70.0 if tall else 420.0
 
 
 func _on_chosen(id: String) -> void:
@@ -223,6 +236,10 @@ func _on_chosen(id: String) -> void:
 			_show_page("controls")
 		"quit":
 			get_tree().quit()
+		"vr_height":
+			if main.get("vr_rig") != null:
+				main.vr_rig.calibrate()
+				_hint.text = "Lengte gemeten."
 		"back":
 			var from := _page
 			UiKit.save_prefs(prefs)
@@ -243,8 +260,30 @@ func _on_changed(id: String, value: Variant) -> void:
 		"volume":
 			prefs["volume"] = float(value)
 			UiKit.apply_volume(float(value))
+		_ when String(id).begins_with("vr_"):
+			prefs[id] = int(value)
 	if main.has_method("apply_prefs"):
 		main.apply_prefs(prefs)
+
+
+## Instellingen in VR: comfort, handen, beeld. De muis en de pixelstijl doen in VR niet mee.
+func _show_vr_settings() -> void:
+	var it := func(id: String, text: String, options: Array) -> Dictionary:
+		return {"id": id, "text": text, "kind": "choice", "options": options, "index": VR.pref(prefs, id)}
+	_menu.selected = 0
+	_menu.set_items([
+		it.call("vr_turn", "Draaien", ["Stap 30°", "Stap 45°", "Vloeiend"]),
+		it.call("vr_vignette", "Comfortrand", ["Uit", "Licht", "Sterk"]),
+		it.call("vr_posture", "Houding", ["Staand", "Zittend"]),
+		it.call("vr_move", "Lopen naar", ["Kijkrichting", "Hand"]),
+		it.call("vr_hand", "Hoofdhand", ["Rechts", "Links"]),
+		it.call("vr_quality", "Beeld", ["Laag", "Middel", "Hoog", "Ultra"]),
+		it.call("vr_rate", "Verversing", ["72 Hz", "90 Hz", "120 Hz"]),
+		{"id": "volume", "text": "Volume", "kind": "slider", "value": float(prefs.get("volume", 0.8))},
+		{"id": "vr_height", "text": "Lengte meten (sta of zit zoals je speelt)"},
+		{"id": "back", "text": "Terug"},
+	])
+	_hint.text = "Stick links en rechts   aanpassen          B   terug"
 
 
 static func _sens_to_slider(s: float) -> float:
@@ -274,7 +313,8 @@ func _start(mode: String) -> void:
 	tw.tween_property(_black, "color:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(_music, "volume_db", -60.0, 0.9)
 	await tw.finished
-	camera.queue_free()
+	if camera != null:
+		camera.queue_free()
 	play_pressed.emit(mode)
 	queue_free()
 

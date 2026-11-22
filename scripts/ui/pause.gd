@@ -54,7 +54,7 @@ func _ready() -> void:
 	var grid := UiKit.controls_grid()
 	grid.position = Vector2(22, 0)
 	_controls.add_child(grid)
-	var hint := UiKit.label("Esc   verder", UiKit.type_font(), 15, UiKit.INK_FAINT)
+	var hint := UiKit.label("Menuknop   verder" if VR.active else "Esc   verder", UiKit.type_font(), 15, UiKit.INK_FAINT)
 	hint.position = Vector2(left + 8, 676)
 	_stage.add_child(hint)
 

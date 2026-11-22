@@ -41,6 +41,8 @@ static func label(text: String, font: Font, size: int, color: Color) -> Label:
 
 ## Toetsen en wat ze doen, voor het scherm Besturing.
 static func controls() -> Array:
+	if VR.active:
+		return VR.controls(load_prefs())
 	return [
 		["W A S D", "Lopen"],
 		["Muis", "Kijken"],

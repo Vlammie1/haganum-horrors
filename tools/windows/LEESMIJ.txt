@@ -1,0 +1,40 @@
+HAGANUM'S HORRORS
+=================
+
+Spelen
+------
+1. Pak de zip uit (rechtermuisknop > Alles uitpakken). Niet starten vanuit de zip.
+2. Dubbelklik HaganumsHorrors.exe.
+3. Krijg je een blauw scherm "Windows heeft uw pc beschermd"?
+   Klik op "Meer informatie" en dan op "Toch uitvoeren".
+   Dat komt doordat het spel niet bij Microsoft is aangemeld; er is niets mis mee.
+
+Er hoeft niets geinstalleerd te worden en je hebt geen internet nodig.
+
+Wat heb je nodig
+----------------
+- Windows 10 of 11, 64-bit
+- Een videokaart met Vulkan of DirectX 12 (vrijwel elke gamelaptop of pc van na 2016)
+- Op een zwakke laptop zonder losse videokaart kan het schokken.
+  Kies dan in Instellingen de stijl "Eng": die is veel lichter.
+
+Besturing
+---------
+W A S D + muis   lopen en kijken
+Shift            rennen
+Ctrl of C        bukken (vasthouden)
+Z of X           liggen of weer opstaan
+Spatie           springen
+E                deur openen of intrappen, sleutel pakken, in of uit een kast
+L                deur op slot (met sleutel of de loper)
+F                zaklamp van je telefoon
+1  2  3          radar, wekker gooien, energiedrank
+G                examenbril op of af
+Esc              pauze
+R                opnieuw beginnen
+
+Het doel
+--------
+Je wordt wakker op de examenzolder. Trap de deur in, zoek de vier sleutels
+(een per verdieping) en ontsnap door de poort voordat de tijd om is.
+Kom de docenten niet tegen. En het monster al helemaal niet.

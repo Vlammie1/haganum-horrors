@@ -27,6 +27,11 @@ var _glitch_flash: ColorRect
 var _glitch_bars: Array[ColorRect] = []
 var _radar: RadarView
 var _tools: VBoxContainer
+## Voor VR: de knop voor de actie (in plaats van E), toetsnamen bij de hulpmiddelen en een
+## filter dat toetsen in teksten omzet naar knoppen van de controllers (zie VR.hint).
+var interact_key := "E"
+var tool_keys := {}
+var text_filter := Callable()
 
 
 func _ready() -> void:
@@ -129,7 +134,10 @@ func _ready() -> void:
 
 func bind_player(p: Player) -> void:
 	player = p
-	player.prompt_changed.connect(func(t: String): _prompt.text = ("E   " + t) if t != "" else "")
+	player.prompt_changed.connect(func(t: String):
+		if text_filter.is_valid():
+			t = text_filter.call(t)
+		_prompt.text = (interact_key + "   " + t) if t != "" else "")
 	_radar.player = p
 	player.tools_changed.connect(_refresh_tools)
 	_refresh_tools()
@@ -156,11 +164,13 @@ func _refresh_tools() -> void:
 		if kind == "radar":
 			text += "  aan" if player.radar_on else "  uit"
 		row.add_child(UiKit.label(text, UiKit.type_font(), 17, Color(INK, 0.6)))
-		row.add_child(UiKit.label(String(info.key), UiKit.type_font(), 17, Color(UiKit.EXIT_GREEN, 0.85)))
+		row.add_child(UiKit.label(String(tool_keys.get(kind, info.key)), UiKit.type_font(), 17, Color(UiKit.EXIT_GREEN, 0.85)))
 		_tools.add_child(row)
 
 
 func show_message(text: String, duration := 3.5) -> void:
+	if text_filter.is_valid():
+		text = text_filter.call(text)
 	_message.text = text
 	_msg_time = duration
 	_message.modulate.a = 0.0

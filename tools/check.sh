@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang, een docent,
 # het verhaal, en kasten met radar en hulpmiddelen.
-# Gebruik: bash tools/check.sh
+# Ook de VR-besturing (zonder bril, met --vrsim).
+# Gebruik: bash tools/check.sh   (een andere Godot: GODOT=/pad/naar/godot bash tools/check.sh)
 cd "$(dirname "$0")/.."
-G=./tools/godot/Godot_v4.7.2-stable_win64_console.exe
+G=${GODOT:-./tools/godot/Godot_v4.7.2-stable_win64_console.exe}
 FAIL=0
 $G --headless --path . --import >/dev/null 2>&1
 OUT=$(timeout 120 $G --headless --path . -- --test --noteachers 2>&1)
@@ -28,5 +29,8 @@ echo "$POORT" | grep -q "POORT: GOED" || { echo "CHECK: poorttest niet goed"; FA
 VERK=$(timeout 200 $G --headless --path . -- --verkennen --exploretest 2>&1)
 echo "$VERK" | grep -E "VERKENNEN|SCRIPT ERROR"
 echo "$VERK" | grep -q "VERKENNEN: GOED" || { echo "CHECK: verkentest niet goed"; FAIL=1; }
+VRT=$(timeout 300 $G --headless --path . -- --vrsim --vrtest --noteachers 2>&1)
+echo "$VRT" | grep -E "^  (ok|FOUT)|^VR: |SCRIPT ERROR"
+echo "$VRT" | grep -q "VR: GOED" || { echo "CHECK: VR-test niet goed"; FAIL=1; }
 [ $FAIL -eq 0 ] && echo "CHECK: goed"
 exit $FAIL

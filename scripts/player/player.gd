@@ -78,6 +78,10 @@ var _focus: Object = null
 var _prompt := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _hide_return := Transform3D()
+## VR (scripts/vr/vr_rig.gd): de bril kijkt, niet de muis.
+var vr: Node = null
+## Waar de wekker uit gegooid wordt (in VR je hand); anders de camera.
+var aim_node: Node3D = null
 
 
 func _ready() -> void:
@@ -138,7 +142,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and vr == null:
 		rotate_y(-event.relative.x * mouse_sensitivity)
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, deg_to_rad(-85), deg_to_rad(85))
 		head.rotation.x = _pitch
@@ -273,8 +277,9 @@ func throw_alarm() -> void:
 	_use_tool("wekker")
 	var clock := AlarmClock.new()
 	get_tree().current_scene.add_child(clock)
-	var fwd := -camera.global_transform.basis.z
-	clock.global_position = camera.global_position + fwd * 0.45
+	var src: Node3D = aim_node if aim_node != null and is_instance_valid(aim_node) else camera
+	var fwd := -src.global_transform.basis.z.normalized()
+	clock.global_position = src.global_position + fwd * (0.15 if src != camera else 0.45)
 	clock.linear_velocity = fwd * 9.0 + Vector3.UP * 2.5 + velocity * 0.5
 	clock.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	Sfx.play_at(self, "cloth", camera.global_position, -10.0, 1.4)

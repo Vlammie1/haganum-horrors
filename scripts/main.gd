@@ -25,6 +25,10 @@ extends Node3D
 ##   --bakenav              berekent het navigatienet en bewaart het in data/navigatie.res (voor de export)
 ##   --probe=x0,y0,z0,x1,y1,z1   drukt elke bouwdoos af die dit gebied raakt (zoeken wat ergens staat)
 ##   --windowcheck          meldt elk raam waar buiten vlak voor iets staat
+##   --vr                   VR-bril (OpenXR; met Godot ook --xr-mode on, zie Start-VR.bat).
+##                          De export "Windows VR" doet dit vanzelf.
+##   --vrsim                VR zonder bril: dezelfde VR-code met een gewone camera (testen)
+##   --vrtest               test de VR-besturing (met --vrsim, zonder beeld)
 ##
 ## Zonder testvlaggen start het spel met het titelscherm "Haganum's Horrors".
 
@@ -45,8 +49,10 @@ var _args := {}
 var _drone: AudioStreamPlayer
 var _watch_timer := 0.5
 var _shadow_t := 0.0
-## Zoveel lampen tegelijk met schaduw (de dichtstbijzijnde).
-const SHADOW_LIGHTS := 6
+## Zoveel lampen tegelijk met schaduw (de dichtstbijzijnde); in VR hangt het af van de kwaliteit.
+var shadow_lights := 6
+## VR: hoofd, handen, schermen in de wereld (scripts/vr). null zonder VR.
+var vr_rig: VrRig
 var _building_mtime := 0
 var _title: TitleScreen
 var _pause: PauseMenu
@@ -59,6 +65,8 @@ static var explore_mode := false
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	_parse_args()
+	if VR.wanted(_args) and not VR.active:
+		VR.start(_args, get_viewport())
 	if _args.has("verkennen"):
 		explore_mode = true
 	_setup_input()
@@ -85,10 +93,17 @@ func _ready() -> void:
 		UiKit.apply_volume(float(prefs["volume"]))
 	var st := String(_args.get("style", prefs.get("style", settings.get("style", "eng"))))
 	look.style = {"psx": "eng", "clean": "realistisch"}.get(st, st)
+	if VR.active:
+		# in een bril is de grove pixelstijl misselijkmakend: VR is altijd realistisch
+		look.style = "realistisch"
 	look.time = String(_args.get("time", settings.get("time", "nacht")))
 	look.bril = _args.has("bril")
 	look.bril_owned = look.bril
 	look.apply()
+	if VR.active:
+		vr_rig = VrRig.new()
+		add_child(vr_rig)
+		vr_rig.setup(self)
 	director = Director.new()
 	add_child(director)
 	director.setup(self, player, builder, look, hud)
@@ -128,6 +143,9 @@ func _ready() -> void:
 		return
 	if _args.has("test"):
 		_run_test.call_deferred()
+		return
+	if _args.has("vrtest"):
+		_run_vr_test.call_deferred()
 		return
 	if _args.has("lineup"):
 		# alle docenten op een rij voor de speler, voor screenshots
@@ -191,7 +209,7 @@ func _title_wanted() -> bool:
 
 
 func _is_test_run() -> bool:
-	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "bakenav", "shot", "lineup", "monster", "jumpscare"]:
+	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare"]:
 		if _args.has(a):
 			return true
 	return false
@@ -206,10 +224,18 @@ func _show_title() -> void:
 	_title = TitleScreen.new()
 	_title.setup(self)
 	_title.instant = _args.has("shot")
-	add_child(_title)
+	_add_ui(_title)
 	_title.play_pressed.connect(_on_title_play)
 	if _args.has("titlepage"):
 		_title._show_page(String(_args["titlepage"]))
+
+
+## Titelscherm en pauzemenu: gewoon over het beeld, of in VR op een scherm in de ruimte.
+func _add_ui(n: Node) -> void:
+	if vr_rig != null:
+		vr_rig.adopt_menu(n)
+	else:
+		add_child(n)
 
 
 func _on_title_play(mode: String) -> void:
@@ -225,6 +251,11 @@ func _on_title_play(mode: String) -> void:
 ## Het spel begint: muis vast, achtergrondgeluid, verhaal (of meteen spelen).
 func _begin_play() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if vr_rig != null:
+		# je lengte meten zodra het spel begint (je staat of zit dan zoals je gaat spelen)
+		vr_rig.calibrate()
+	if VR.failure != "":
+		Events.say(VR.failure, 8.0)
 	_drone.play()
 	_place_master_key.call_deferred()
 	if building_path == DEFAULT_BUILDING:
@@ -261,11 +292,13 @@ func _begin_explore() -> void:
 func apply_prefs(prefs: Dictionary) -> void:
 	if prefs.has("mouse_sensitivity"):
 		player.mouse_sensitivity = float(prefs["mouse_sensitivity"])
-	if prefs.has("style") and String(prefs["style"]) != look.style:
+	if prefs.has("style") and String(prefs["style"]) != look.style and not VR.active:
 		look.style = String(prefs["style"])
 		look.apply()
 	if prefs.has("volume"):
 		UiKit.apply_volume(float(prefs["volume"]))
+	if vr_rig != null:
+		vr_rig.apply_prefs(prefs)
 
 
 func _open_pause() -> void:
@@ -274,7 +307,7 @@ func _open_pause() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_pause = PauseMenu.new()
-	add_child(_pause)
+	_add_ui(_pause)
 	_pause.resumed.connect(_close_pause)
 	_pause.to_title.connect(func():
 		# eerst zwart met een melding, dan pas herladen (dat duurt even)
@@ -462,7 +495,7 @@ func _process(delta: float) -> void:
 		near.sort_custom(func(p, q): return p[0] < q[0])
 		var keep := {}
 		# op de website geen lampschaduwen: die zijn te zwaar voor een chromebook
-		for i in mini(near.size(), 0 if OS.has_feature("web") else SHADOW_LIGHTS):
+		for i in mini(near.size(), 0 if OS.has_feature("web") else shadow_lights):
 			keep[near[i][1]] = true
 		for l in builder.lights:
 			if is_instance_valid(l):
@@ -496,7 +529,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		reload_building()
 	elif event.is_action_pressed("noclip"):
 		player.set_noclip(not player.noclip)
-	elif event.is_action_pressed("toggle_style"):
+	elif event.is_action_pressed("toggle_style") and not VR.active:
 		look.style = STYLES[(STYLES.find(look.style) + 1) % STYLES.size()]
 		look.apply()
 		Events.say("Stijl: %s" % look.style, 1.2)
@@ -525,7 +558,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _intro_planned() -> bool:
 	if _args.has("storytest") or (_args.has("shot") and _args.has("intro")):
 		return true
-	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "shot", "lineup"]:
+	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "vrtest", "shot", "lineup"]:
 		if _args.has(a):
 			return false
 	return building_path == DEFAULT_BUILDING
@@ -732,6 +765,174 @@ func _run_test() -> void:
 	ok.call(builder.doors.size() == before and is_instance_valid(building_root), "gebouw herladen (F2)")
 
 	print("RESULTAAT: %s" % ("GOED" if fails.is_empty() else "FOUT (%d)" % fails.size()))
+	get_tree().quit(0 if fails.is_empty() else 1)
+
+
+## VR-test (met --vrsim, zonder bril): hoofd en lichaam, echt rondlopen, muren, lopen met de
+## stick, draaien, bukken, de kast, menu's op een scherm in de ruimte, teksten met knoppen.
+func _run_vr_test() -> void:
+	var fails: PackedStringArray = []
+	var ok := func(cond: bool, what: String):
+		print(("  ok    " if cond else "  FOUT  ") + what)
+		if not cond:
+			fails.append(what)
+	var rig := vr_rig
+	print("VR-test")
+	ok.call(rig != null and VR.active and VR.sim, "VR-rig gemaakt (simulatie)")
+	if rig == null:
+		print("VR: FOUT")
+		get_tree().quit(1)
+		return
+	for i in 60:
+		await get_tree().physics_frame
+	var cam := rig.cam
+	var flat := func(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
+	ok.call(player.camera == cam and cam.current, "speler kijkt door het hoofd van de rig")
+	ok.call((flat.call(cam.global_position) - flat.call(player.global_position)).length() < 0.05, "hoofd boven het lichaam")
+	ok.call(absf(cam.global_position.y - player.global_position.y - Player.STAND_EYE) < 0.03, "ooghoogte staand %.2f m" % (cam.global_position.y - player.global_position.y))
+	ok.call(hud.get_parent() == rig.hud_panel.viewport, "HUD op een scherm in de wereld")
+
+	# hoofd draaien: het lichaam draait mee
+	var yaw0 := player.rotation.y
+	rig.sim_look(deg_to_rad(70.0), 0.0)
+	for i in 5:
+		await get_tree().physics_frame
+	ok.call(absf(angle_difference(player.rotation.y, yaw0 + deg_to_rad(70.0))) < 0.02, "lichaam draait mee met het hoofd")
+	rig.sim_look(0.0, 0.0)
+	for i in 5:
+		await get_tree().physics_frame
+
+	# lopen met de stick (zelfde acties als WASD): het beeld gaat mee
+	var p0 := player.global_position
+	Input.action_press("move_forward")
+	for i in 45:
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	if player.global_position.distance_to(p0) < 0.3:
+		Input.action_press("move_back")
+		for i in 45:
+			await get_tree().physics_frame
+		Input.action_release("move_back")
+	for i in 10:
+		await get_tree().physics_frame
+	var walked: float = player.global_position.distance_to(p0)
+	ok.call(walked > 0.3 and (flat.call(cam.global_position) - flat.call(player.global_position)).length() < 0.2, "lopen: %.2f m, hoofd blijft bij het lichaam" % walked)
+
+	# echt rondlopen in de kamer: een stap van 0,6 m opzij verplaatst het lichaam
+	var before := player.global_position
+	cam.position += Vector3(0.6, 0, 0)
+	for i in 5:
+		await get_tree().physics_frame
+	var moved: float = (flat.call(player.global_position) - flat.call(before)).length()
+	ok.call(moved > 0.3 or rig._wall > 0.0 or (flat.call(cam.global_position) - flat.call(player.global_position)).length() <= VrRig.HEAD_SLACK + 0.02, "echt opzij stappen: lichaam %.2f m mee, hoofd %.2f m van het midden" % [moved, (flat.call(cam.global_position) - flat.call(player.global_position)).length()])
+	cam.position.x = 0.0
+	cam.position.z = 0.0
+	for i in 5:
+		await get_tree().physics_frame
+
+	# tegen een muur aan lopen in je kamer: het hoofd gaat er niet doorheen
+	var space := get_world_3d().direct_space_state
+	var wall_dir := Vector3.ZERO
+	var wall_d := 99.0
+	for k in 16:
+		var dv := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 16.0)
+		var from := player.global_position + Vector3.UP * 1.5
+		var q := PhysicsRayQueryParameters3D.create(from, from + dv * 3.0, 1)
+		q.exclude = [player.get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and from.distance_to(hit.position) < wall_d:
+			wall_d = from.distance_to(hit.position)
+			wall_dir = dv
+	if wall_dir != Vector3.ZERO:
+		var local := rig.origin.global_basis.inverse() * (wall_dir * (wall_d + 0.8))
+		cam.position += Vector3(local.x, 0, local.z)
+		for i in 8:
+			await get_tree().physics_frame
+		var from2 := player.global_position + Vector3.UP * 1.5
+		var to_cam := cam.global_position - from2
+		to_cam.y = 0.0
+		var q2 := PhysicsRayQueryParameters3D.create(from2, from2 + to_cam, 1)
+		q2.exclude = [player.get_rid()]
+		ok.call(space.intersect_ray(q2).is_empty(), "echt tegen een muur lopen (%.1f m ver): je kijkt er niet doorheen" % wall_d)
+		cam.position.x = 0.0
+		cam.position.z = 0.0
+		for i in 5:
+			await get_tree().physics_frame
+
+	# draaien met de stick: het hoofd blijft op zijn plek
+	var c0 := cam.global_position
+	var y0 := player.rotation.y
+	rig._turn(-deg_to_rad(30.0))
+	await get_tree().physics_frame
+	ok.call(cam.global_position.distance_to(c0) < 0.01 and absf(angle_difference(player.rotation.y, y0 - deg_to_rad(30.0))) < 0.02, "stapdraai van 30 graden om je hoofd")
+
+	# bukken met de knop
+	Input.action_press("crouch")
+	for i in 60:
+		await get_tree().physics_frame
+	var crouch_eye := cam.global_position.y - player.global_position.y
+	Input.action_release("crouch")
+	ok.call(absf(crouch_eye - Player.CROUCH_EYE) < 0.05, "bukken met de grip: oog %.2f m" % crouch_eye)
+	for i in 60:
+		await get_tree().physics_frame
+	# echt bukken: hoofd 0,6 m lager, de speler bukt mee
+	cam.position.y -= 0.6
+	for i in 30:
+		await get_tree().physics_frame
+	var real_eye := cam.global_position.y - player.global_position.y
+	ok.call(player.is_crouching() and real_eye < 1.2 and real_eye > 0.8, "echt bukken: speler bukt, oog %.2f m" % real_eye)
+	cam.position.y += 0.6
+	for i in 60:
+		await get_tree().physics_frame
+	ok.call(not player.is_crouching(), "weer rechtop: speler staat")
+
+	# de kast: het hoofd gaat mee naar binnen en weer naar buiten
+	if not builder.hides.is_empty():
+		var spot: HideSpot = builder.hides[0]
+		player.global_position = spot.exit_position() + Vector3.UP * 0.05
+		for i in 5:
+			await get_tree().physics_frame
+		spot.interact(player)
+		for i in 5:
+			await get_tree().physics_frame
+		var eye := spot.eye_transform().origin
+		ok.call(player.hidden_in == spot and cam.global_position.distance_to(eye) < 0.25, "in de kast: hoofd op de kijkspleet (%.2f m)" % cam.global_position.distance_to(eye))
+		spot.interact(player)
+		for i in 5:
+			await get_tree().physics_frame
+		ok.call(player.hidden_in == null and (flat.call(cam.global_position) - flat.call(player.global_position)).length() < 0.2, "uit de kast: hoofd bij het lichaam")
+
+	# wekker uit je hand
+	player.add_tool("wekker")
+	var hand := rig.aim[rig.main_hand()] as Node3D
+	player.throw_alarm()
+	await get_tree().process_frame
+	var clocks := get_children().filter(func(n): return n is AlarmClock)
+	ok.call(not clocks.is_empty() and (clocks[0] as Node3D).global_position.distance_to(hand.global_position) < 0.5, "wekker uit je hand gegooid")
+
+	# teksten met knoppen in plaats van toetsen
+	Events.say("WASD om op te staan.", 1.0)
+	await get_tree().process_frame
+	ok.call(hud._message.text.contains("stick"), "tekst met knoppen: %s" % hud._message.text)
+
+	# pauze: menu op een scherm in de ruimte, met de menuknop (Esc) weer dicht
+	_open_pause()
+	await get_tree().process_frame
+	ok.call(_pause != null and _pause.get_viewport() == rig.menu_panel.viewport and rig.menu_open(), "pauzemenu op het menuscherm")
+	var ahead := rig.menu_panel.global_position - cam.global_position
+	ok.call(ahead.length() > 1.5 and ahead.normalized().dot(-cam.global_basis.z) > 0.8, "menuscherm hangt voor je (%.1f m)" % ahead.length())
+	# wijzen met de hand naar "Verder" en klikken
+	var target := rig.menu_panel.pixel_to_world(Vector2(96 + 60, 350 + 22))
+	var px := rig.menu_panel.hit(cam.global_position, (target - cam.global_position).normalized())
+	ok.call(absf(px.x - 156.0) < 2.0 and absf(px.y - 372.0) < 2.0, "laserstraal raakt het menu op de goede plek (%s)" % str(px.round()))
+	rig.menu_panel.point(px)
+	rig.menu_panel.click(true)
+	rig.menu_panel.click(false)
+	for i in 3:
+		await get_tree().process_frame
+	ok.call(_pause == null and not get_tree().paused and not rig.menu_open(), "met de laser op Verder: pauze dicht")
+
+	print("VR: %s" % ("GOED" if fails.is_empty() else "FOUT (%d)" % fails.size()))
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 
