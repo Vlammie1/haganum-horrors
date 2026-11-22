@@ -10,6 +10,8 @@ tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . -- --baken
 if not exist export\windows mkdir export\windows
 if not exist export\web mkdir export\web
 tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release "Windows" export\windows\HaganumsHorrors.exe
+rem uitleg voor spelers naast de .exe
+copy /y tools\windows\LEESMIJ.txt export\windows\LEESMIJ.txt
 tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release "Web" export\web\index.html
 rem instellingen voor Vercel (cache en het juiste type voor .wasm)
 copy /y tools\web\vercel.json export\web\vercel.json
