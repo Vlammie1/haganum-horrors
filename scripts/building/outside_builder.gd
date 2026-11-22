@@ -48,6 +48,8 @@ var _wheels: Array[Transform3D] = []
 var _bike_wheels: Array[Transform3D] = []
 var _crowns: Array[Transform3D] = []
 var _rng := RandomNumberGenerator.new()
+## Botsvorm voor alles buiten (gevels, bomen, lantaarns): anders loop je erdoorheen.
+var _body: StaticBody3D
 
 
 func _init(builder: BuildingBuilder) -> void:
@@ -72,6 +74,7 @@ func build(root: Node3D) -> void:
 	var body := StaticBody3D.new()
 	body.set_meta("surface", "tile")
 	node.add_child(body)
+	_body = body
 
 	b._parts = {}
 	_facades(body)
@@ -263,15 +266,15 @@ func _facades(body: StaticBody3D) -> void:
 			for piece in free:
 				var ps: float = piece[0] - (t if along_x and absf(piece[0] - s) < 0.01 else 0.0)
 				var pe: float = piece[1] + (t if along_x and absf(piece[1] - e) < 0.01 else 0.0)
-				_skin(along_x, line, outward, ps, pe, y_bot, y_top, elev, holes, "gevel_baksteen", null)
+				_skin(along_x, line, outward, ps, pe, y_bot, y_top, elev, holes, "gevel_baksteen", body)
 			for piece in _subtract([[s, e]], free):
 				var mat := _cover_mat(along_x, line, outward, piece[0], piece[1], mid_y, r)
-				_skin(along_x, line, outward, piece[0], piece[1], y_bot, y_top, elev, holes, mat, null)
+				_skin(along_x, line, outward, piece[0], piece[1], y_bot, y_top, elev, holes, mat, body)
 			# boven een trapgat ontbreekt de plafondplaat: daar loopt de muur door tot de vloer erboven
 			var next_e := _next_elevation(elev)
 			if next_e > elev + h + 0.05 and _has_ceiling_hole(r):
 				var inner := line - outward * (t * 0.5)
-				_piece(along_x, inner, t, s, e, elev + h - 0.02, next_e + 0.02, String(room.get("wall", "gevel_baksteen")), null)
+				_piece(along_x, inner, t, s, e, elev + h - 0.02, next_e + 0.02, String(room.get("wall", "gevel_baksteen")), body)
 			# versieringen alleen waar het echt buiten is
 			_window_stone(r, along_x, line, outward, s, e, elev, holes)
 			_band(r, along_x, line, outward, s, e, elev - 0.12, 0.24, 0.07, "zandsteen", holes, elev)
@@ -453,7 +456,7 @@ func _masses() -> void:
 						if float(c[0]) < piece[2] and float(c[0]) + float(c[2]) > piece[0] and float(c[1]) < piece[3] and float(c[1]) + float(c[3]) > piece[1]:
 							blocks = true
 					if not blocks:
-						b._box("gevel_baksteen", null, Vector3(piece[0] + w * 0.5, (y0 + y1) * 0.5, piece[1] + d * 0.5), Vector3(w, y1 - y0, d))
+						b._box("gevel_baksteen", _body, Vector3(piece[0] + w * 0.5, (y0 + y1) * 0.5, piece[1] + d * 0.5), Vector3(w, y1 - y0, d))
 				if region.is_empty():
 					break
 
@@ -734,7 +737,7 @@ func _flat(dir: Vector3, w: float, h: float, t := 0.06) -> Vector3:
 
 func _tree(p: Vector3, s: float) -> void:
 	var trunk_h := 3.2 * s
-	b._box("boom_stam", null, p + Vector3.UP * (trunk_h * 0.5), Vector3(0.28, trunk_h, 0.28) * Vector3(s, 1, s))
+	b._box("boom_stam", _body, p + Vector3.UP * (trunk_h * 0.5), Vector3(0.28, trunk_h, 0.28) * Vector3(s, 1, s))
 	for k in 3:
 		var off := Vector3(_rng.randf_range(-0.9, 0.9), trunk_h + _rng.randf_range(0.8, 2.2), _rng.randf_range(-0.9, 0.9)) * Vector3(s, 1, s)
 		var r := _rng.randf_range(1.5, 2.3) * s
@@ -742,8 +745,8 @@ func _tree(p: Vector3, s: float) -> void:
 
 
 func _lantern(p: Vector3, node: Node3D, shadow: bool) -> void:
-	b._box("lantaarnpaal", null, p + Vector3.UP * 0.25, Vector3(0.3, 0.5, 0.3))
-	b._box("lantaarnpaal", null, p + Vector3.UP * 2.3, Vector3(0.12, 4.2, 0.12))
+	b._box("lantaarnpaal", _body, p + Vector3.UP * 0.25, Vector3(0.3, 0.5, 0.3))
+	b._box("lantaarnpaal", _body, p + Vector3.UP * 2.3, Vector3(0.12, 4.2, 0.12))
 	b._box("lantaarnpaal", null, p + Vector3.UP * 4.45, Vector3(0.42, 0.08, 0.42))
 	b._box("lantaarnpaal", null, p + Vector3.UP * 5.12, Vector3(0.5, 0.12, 0.5))
 	b._box("lantaarnpaal", null, p + Vector3.UP * 5.28, Vector3(0.22, 0.2, 0.22))
@@ -981,7 +984,7 @@ func _garden(r: Dictionary, body: StaticBody3D) -> void:
 	# heesters langs de muren
 	for k in int(w / 2.2):
 		var hx := x0 + 1.0 + k * 2.2
-		b._box("heg", null, Vector3(hx, 0.55, z0 + 0.75), Vector3(1.8, 1.1, 1.0) * Vector3(1, _rng.randf_range(0.8, 1.3), 1))
+		b._box("heg", body, Vector3(hx, 0.55, z0 + 0.75), Vector3(1.8, 1.1, 1.0) * Vector3(1, _rng.randf_range(0.8, 1.3), 1))
 	_tree(Vector3(x0 + w * 0.3, 0, z0 + d * 0.5), 1.6)
 	_tree(Vector3(x0 + w * 0.72, 0, z0 + d * 0.45), 1.3)
 	# bank

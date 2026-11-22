@@ -129,6 +129,10 @@ var _probe := AABB()
 ## Testhulp: --windowcheck meldt elk raam waar buiten vlak voor iets staat.
 var _window_probes: Array = []
 var _window_blocked := {}
+## Testhulp: --collisioncheck bewaart elk blok zonder botsvorm (main.gd zoekt dan meubels waar je doorheen loopt).
+var audit_boxes: Array = []
+var _audit_on := false
+var _audit_pending: Array = []
 var hides: Array = []
 ## Gaten per verdieping-id voor trappen: [x, z, w, d].
 var floor_holes := {}
@@ -189,6 +193,8 @@ func build(p_data: Dictionary, parent: Node3D, p_shadows := true) -> Node3D:
 			_probe = AABB(Vector3(v[0], v[1], v[2]), Vector3(v[3] - v[0], v[4] - v[1], v[5] - v[2]))
 		if String(arg) == "--windowcheck":
 			_make_window_probes()
+		if String(arg) == "--collisioncheck":
+			_audit_on = true
 	_library = load_json("res://data/materials.json")
 	var root := Node3D.new()
 	root.name = "Building"
@@ -1214,6 +1220,13 @@ func _box(mat: String, body: StaticBody3D, pos: Vector3, size: Vector3, basis :=
 		print("PROBE box %s pos %s size %s
 %s" % [mat, str(pos), str(size), "
 ".join(get_stack().slice(1, 4).map(func(f): return "   %s:%d" % [f.function, f.line]))])
+	if _audit_on and body == null:
+		var corners := AABB()
+		for i in 8:
+			var c := Vector3(size.x * (0.5 if i & 1 else -0.5), size.y * (0.5 if i & 2 else -0.5), size.z * (0.5 if i & 4 else -0.5))
+			var w := pos + basis * c
+			corners = AABB(w, Vector3.ZERO) if i == 0 else corners.expand(w)
+		_audit_pending.append({"mat": mat, "box": corners, "from": get_stack()[1].function if get_stack().size() > 1 else ""})
 	if not _parts.has(mat):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1231,6 +1244,11 @@ func _box(mat: String, body: StaticBody3D, pos: Vector3, size: Vector3, basis :=
 ## Zet de verzamelde onderdelen om in meshes. Materialen met "cast_shadow": false (glas)
 ## komen in een eigen mesh zonder schaduw, zodat maanlicht erdoor valt.
 func _commit_parts(node: Node3D, elev: float) -> void:
+	for a in _audit_pending:
+		a["box"] = AABB(a["box"].position + Vector3(0, elev, 0), a["box"].size)
+		a["elev"] = elev
+		audit_boxes.append(a)
+	_audit_pending = []
 	var solid := ArrayMesh.new()
 	var clear := ArrayMesh.new()
 	for mat in _parts:

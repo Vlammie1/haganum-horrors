@@ -51,6 +51,21 @@ var boost_time := 0.0
 const RADAR_LOUD := 4.5
 const RADAR_LOUD_HIDDEN := 13.0
 var _radar_t := 0.0
+## In de kast: schuifelen of bukken maakt geluid dat het monster hoort (boven Teacher.CLOSET_MIN);
+## stilzitten, rondkijken en gluren door de kier niet.
+const CLOSET_SHUFFLE := 3.0
+const HIDE_SPEED := 0.5
+## Hoever je in de kast kunt schuifelen (kast-coördinaten: x opzij, z van deur naar achterwand).
+const HIDE_ROOM := Vector3(0.17, 0.0, 0.09)
+## Waar je ogen zijn als je door de kier gluurt (bij de vrije kant van de deur).
+const PEEK_POS := Vector3(0.2, 0.0, -0.17)
+## Gluurt de speler nu door de kier?
+var peeking := false
+var _hide_offset := Vector3.ZERO
+var _hide_eye := STAND_EYE
+var _hide_noise_t := 0.0
+var _hide_moving := false
+var _peek_w := 0.0
 var _radar_audio: AudioStreamPlayer
 var _radar_tip_said := false
 
@@ -171,8 +186,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func toggle_flashlight() -> void:
-	if hidden_in != null:
-		return
 	var torch := has_tool("zaklamp")
 	if not has_phone and not torch:
 		Events.say("Je telefoon is afgepakt.", 2.0)
@@ -271,8 +284,8 @@ func toggle_radar() -> void:
 func throw_alarm() -> void:
 	if not has_tool("wekker"):
 		return
-	if hidden_in != null:
-		Events.say("Niet vanuit de kast.", 1.5)
+	if hidden_in != null and _peek_w < 0.7:
+		Events.say("Duw de deur eerst op een kier (Q).", 1.5)
 		return
 	_use_tool("wekker")
 	var clock := AlarmClock.new()
@@ -280,6 +293,10 @@ func throw_alarm() -> void:
 	var src: Node3D = aim_node if aim_node != null and is_instance_valid(aim_node) else camera
 	var fwd := -src.global_transform.basis.z.normalized()
 	clock.global_position = src.global_position + fwd * (0.15 if src != camera else 0.45)
+	if hidden_in != null:
+		# door de kier naar buiten: begint net voor de kastdeur
+		clock.global_position = hidden_in.global_transform * Vector3(0.22, 1.35, -0.45)
+		fwd = (fwd - hidden_in.global_transform.basis.z * 0.5).normalized()
 	clock.linear_velocity = fwd * 9.0 + Vector3.UP * 2.5 + velocity * 0.5
 	clock.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	Sfx.play_at(self, "cloth", camera.global_position, -10.0, 1.4)
@@ -342,7 +359,12 @@ func enter_hide(spot: HideSpot) -> void:
 	rotation.y = eye.basis.get_euler().y
 	_pitch = 0.0
 	head.rotation.x = 0.0
-	flashlight.visible = false
+	_hide_offset = Vector3.ZERO
+	_hide_eye = head.position.y
+	_hide_noise_t = 0.0
+	_hide_moving = false
+	_peek_w = 0.0
+	peeking = false
 
 
 func leave_hide() -> void:
@@ -351,6 +373,8 @@ func leave_hide() -> void:
 	# terug naar waar je stond toen je erin kroop; staat daar nu iets (of was dat in een muur),
 	# dan de plek recht voor de kast, en anders een vrije plek eromheen
 	var spot := hidden_in
+	spot.set_crack(0.0)
+	peeking = false
 	var cands: Array = [_hide_return.origin, spot.exit_position()]
 	var front := spot.exit_position()
 	for k in 8:
@@ -374,8 +398,12 @@ func _physics_process(delta: float) -> void:
 	if noclip:
 		_noclip_move(delta)
 		return
-	if hidden_in != null or frozen:
+	if frozen:
 		velocity = Vector3.ZERO
+		return
+	if hidden_in != null:
+		velocity = Vector3.ZERO
+		_hide_tick(delta)
 		return
 	slow_time = maxf(0.0, slow_time - delta)
 	boost_time = maxf(0.0, boost_time - delta)
@@ -456,6 +484,42 @@ func _physics_process(delta: float) -> void:
 	head.position.x = cos(_bob_t * 0.5) * 0.02 * clampf(hspeed / walk_speed, 0.0, 1.6)
 	# liggend kantelt het hoofd een fractie, zoals op je onderarmen
 	head.rotation.z = lerpf(head.rotation.z, deg_to_rad(3.0) if _prone else 0.0, clampf(4.0 * delta, 0.0, 1.0))
+
+
+## In de kast: een klein beetje schuifelen en bukken (dat hoort het monster), gluren door een
+## kier met Q of de rechtermuisknop (stil). Rondkijken kan altijd en is ook stil.
+func _hide_tick(delta: float) -> void:
+	var spot := hidden_in
+	var sb := spot.global_transform.basis
+	peeking = Input.is_action_pressed("peek") and not spot.ripped
+	spot.set_crack(1.0 if peeking else 0.0)
+	_peek_w = move_toward(_peek_w, 1.0 if peeking else 0.0, delta * 3.0)
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var before := _hide_offset
+	if not peeking:
+		var dir := transform.basis * Vector3(input.x, 0, input.y)
+		var local := sb.inverse() * dir
+		_hide_offset += Vector3(local.x, 0, local.z) * HIDE_SPEED * delta
+		_hide_offset.x = clampf(_hide_offset.x, -HIDE_ROOM.x, HIDE_ROOM.x)
+		_hide_offset.z = clampf(_hide_offset.z, -0.07, HIDE_ROOM.z)
+	var want_eye := CROUCH_EYE + 0.1 if Input.is_action_pressed("crouch") else STAND_EYE
+	var eye_before := _hide_eye
+	_hide_eye = move_toward(_hide_eye, want_eye, delta * 2.2)
+	var moving := before.distance_to(_hide_offset) > 0.0004 or absf(eye_before - _hide_eye) > 0.0004
+	if moving:
+		if not _hide_moving:
+			_hide_noise_t = 0.12
+		_hide_noise_t -= delta
+		if _hide_noise_t <= 0.0:
+			_hide_noise_t = 0.45
+			# schuifelen tegen de metalen wanden: het monster hoort het
+			Events.make_noise(spot.global_position + Vector3.UP, CLOSET_SHUFFLE)
+			Sfx.play_at(self, "cloth", camera.global_position, -14.0, randf_range(0.8, 1.0), 12.0)
+	_hide_moving = moving
+	var off := _hide_offset.lerp(PEEK_POS, _peek_w)
+	global_position = spot.global_transform * Vector3(off.x, 0.0, 0.02 + off.z)
+	head.position.y = _hide_eye
+	head.position.x = 0.0
 
 
 ## Op een trede stappen: als de beweging vooruit botst, kijk of het een treetje hoger wel past.

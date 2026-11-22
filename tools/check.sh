@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang, een docent,
-# het verhaal, en kasten met radar en hulpmiddelen.
+# het verhaal, kasten (stilzitten, gluren, radar, schuifelen), botsing van alle meubels en gevels,
+# en hoe hard het monster rent.
 # Ook de VR-besturing (zonder bril, met --vrsim).
 # Gebruik: bash tools/check.sh   (een andere Godot: GODOT=/pad/naar/godot bash tools/check.sh)
 cd "$(dirname "$0")/.."
@@ -29,6 +30,12 @@ echo "$POORT" | grep -q "POORT: GOED" || { echo "CHECK: poorttest niet goed"; FA
 VERK=$(timeout 200 $G --headless --path . -- --verkennen --exploretest 2>&1)
 echo "$VERK" | grep -E "VERKENNEN|SCRIPT ERROR"
 echo "$VERK" | grep -q "VERKENNEN: GOED" || { echo "CHECK: verkentest niet goed"; FAIL=1; }
+BOTS=$(timeout 200 $G --headless --path . -- --collisioncheck --noteachers 2>&1)
+echo "$BOTS" | grep -E "DOORLOOPBAAR|BOTSING|SCRIPT ERROR"
+echo "$BOTS" | grep -q "BOTSING: [0-9]* nagelopen, 0 zonder" || { echo "CHECK: botsingstest niet goed"; FAIL=1; }
+JACHT=$(timeout 200 $G --headless --path . -- --chasetest 2>&1)
+echo "$JACHT" | grep -E "JACHT|SCRIPT ERROR"
+echo "$JACHT" | grep -q "JACHT: GOED" || { echo "CHECK: jachttest niet goed"; FAIL=1; }
 VRT=$(timeout 300 $G --headless --path . -- --vrsim --vrtest --noteachers 2>&1)
 echo "$VRT" | grep -E "^  (ok|FOUT)|^VR: |SCRIPT ERROR"
 echo "$VRT" | grep -q "VR: GOED" || { echo "CHECK: VR-test niet goed"; FAIL=1; }

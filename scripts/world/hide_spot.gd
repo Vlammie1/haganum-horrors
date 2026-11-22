@@ -1,14 +1,19 @@
 class_name HideSpot
 extends Node3D
-## Metalen kast waar je in kunt kruipen. Binnen zie je alleen door de spleten van de deur.
-## Docenten maken een kast nooit open. Het monster wel, maar alleen als het weet dat je erin
-## zit: als het je hoort (het klikken van de deur als je erin kruipt, een blikje, het piepen
-## van de radar). Het allerkleinste geluid hoort het niet. Zie Teacher._closet_target.
+## Metalen kast waar je in kunt kruipen. Binnen zie je door de spleten van de deur, en met Q
+## (of de rechtermuisknop) duw je de deur op een kier om te gluren.
+## Docenten maken een kast nooit open. Het monster wel, maar alleen als het hoort dat je erin
+## zit: als je in de kast schuifelt of bukt, een blikje opent of de radar laat piepen. Stil
+## zitten is veilig, ook als het monster je net achterna zat; het zachte klikken van de deur
+## als je erin kruipt hoort het niet. Zie Teacher._closet_heard en Player._hide_tick.
 
 var yaw := 0.0
 var occupied := false
 ## Is de deur er net door het monster af gerukt?
 var ripped := false
+## Hoe ver de deur op een kier staat (0 dicht, 1 kier om te gluren).
+var crack := 0.0
+var _crack_target := 0.0
 var _door_hinge: Node3D
 
 
@@ -74,9 +79,13 @@ func _ready() -> void:
 		_door_hinge.add_child(s)
 
 
+## Kleiner dan dit hoort het monster niet uit de kast (zie Teacher.CLOSET_MIN).
+const DOOR_CLICK := 1.6
+
+
 func get_prompt(player: Node) -> String:
 	if player.get("hidden_in") == self:
-		return "Uit de kast"
+		return "Uit de kast  (Q: gluren)"
 	return "" if occupied else "In de kast kruipen"
 
 
@@ -88,8 +97,22 @@ func interact(player: Node) -> void:
 		occupied = true
 		player.enter_hide(self)
 	Sfx.play_at(self, "latch", global_position + Vector3.UP, -8.0)
-	# het klikken van de deur: het monster hoort het als het vlakbij is
-	Events.make_noise(global_position + Vector3.UP, 3.5)
+	# het zachte klikken van de deur: een docent vlakbij hoort het, het monster niet (onder
+	# CLOSET_MIN), zodat je je ook tijdens een jacht nog kunt verstoppen
+	Events.make_noise(global_position + Vector3.UP, DOOR_CLICK)
+	set_crack(0.0)
+
+
+## Deur op een kier (gluren) of weer dicht. Zacht, zonder geluid dat het monster hoort.
+func set_crack(amount: float) -> void:
+	_crack_target = clampf(amount, 0.0, 1.0)
+
+
+func _process(delta: float) -> void:
+	if ripped or is_equal_approx(crack, _crack_target):
+		return
+	crack = move_toward(crack, _crack_target, delta * 2.5)
+	_door_hinge.rotation_degrees.y = 13.0 * crack
 
 
 ## Het monster rukt de deur open.
@@ -117,7 +140,9 @@ func rip_open() -> void:
 	# na een tijdje valt hij weer half dicht
 	tw.tween_interval(6.0)
 	tw.tween_property(_door_hinge, "rotation_degrees:y", 25.0, 1.5)
-	tw.tween_callback(func(): ripped = false)
+	tw.tween_callback(func():
+		ripped = false
+		crack = 25.0 / 13.0)
 
 
 ## Plek van de ogen in de kast, kijkend door de deur.

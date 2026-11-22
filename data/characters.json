@@ -1,5 +1,5 @@
 {
-  "notes": "Alle personages zijn verzonnen. look: uiterlijk (lengte, kleding suit/dress/coat, haar short/bun/bald, bril, kleuren). start: achterdeur = komt pas na de stroomstoring uit de achterdeur van de zolder; na_stroomuitval = verschijnt pas een tijd na de stroomstoring (monster_after in settings.json), ver weg. bril: zet je bij de eerste keer pakken de examenbril op; daarna doodt deze docent je als je de bril niet op hebt. monster: geen mens maar het monster (eigen lichaam en stem, kijkt niet in kasten, geeft een jacht na een tijd op); houd chase_speed onder de sprintsnelheid van de speler (4.8). giant: zware stappen en trillend beeld. home_level/home_room: verdieping waar de docent meestal patrouilleert (hij loopt soms via de trap naar een andere). face_texture en voice zijn leeg; vul ze alleen met materiaal van iemand die daar toestemming voor gaf. seat: kamer-id waar de docent achter zijn bureau zit (zoals de schaakdocent in 006); hij merkt je alleen van dichtbij op en staat dan op.",
+  "notes": "Alle personages zijn verzonnen. look: uiterlijk (lengte, kleding suit/dress/coat, haar short/bun/bald, bril, kleuren). start: achterdeur = komt pas na de stroomstoring uit de achterdeur van de zolder; na_stroomuitval = verschijnt pas een tijd na de stroomstoring (monster_after in settings.json), ver weg. bril: zet je bij de eerste keer pakken de examenbril op; daarna doodt deze docent je als je de bril niet op hebt. monster: geen mens maar het monster (eigen lichaam en stem, kijkt niet in kasten, geeft een jacht na een tijd op); houd chase_speed onder de sprintsnelheid van de speler (4.8); het monster valt van dichtbij nog uit (Teacher.LUNGE_FACTOR). giant: zware stappen en trillend beeld. home_level/home_room: verdieping waar de docent meestal patrouilleert (hij loopt soms via de trap naar een andere). face_texture en voice zijn leeg; vul ze alleen met materiaal van iemand die daar toestemming voor gaf. seat: kamer-id waar de docent achter zijn bureau zit (zoals de schaakdocent in 006); hij merkt je alleen van dichtbij op en staat dan op.",
   "characters": [
     {
       "id": "vos",
@@ -80,7 +80,7 @@
       "face_texture": "",
       "voice": [],
       "walk_speed": 1.4,
-      "chase_speed": 3.7,
+      "chase_speed": 4.1,
       "hearing": 1.5,
       "sight_range": 16,
       "punishment": "catch",
