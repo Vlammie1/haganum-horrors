@@ -1,0 +1,626 @@
+class_name Teacher
+extends CharacterBody3D
+## Docent of monster: patrouilleert door het hele gebouw, hoort geluid, ziet de speler (veel
+## verder als de zaklamp aan is, slechter met een labjas aan), jaagt, zoekt op de laatst
+## geziene plek en straft bij aanraking. Na een straf loopt een docent weg en laat je een tijd
+## met rust. Het monster ("monster": true) is trager dan sprinten, geeft een jacht na een tijd
+## op en laat met geluid horen hoe dichtbij het is.
+## Kasten: docenten maken ze nooit open. Het monster ziet niet in een kast, maar hoort het als
+## er geluid uit komt (de deur die klikt, een blikje, de radar). Dan loopt het erheen en rukt
+## de kast open. Het allerkleinste geluid (onder CLOSET_MIN) hoort het niet.
+## Gegevens uit data/characters.json. Geen echte personen.
+
+enum State { PATROL, INVESTIGATE, CHASE, SCRIPTED, COOLDOWN }
+
+## Zachter dan dit uit een kast hoort het monster niet.
+const CLOSET_MIN := 2.0
+
+var id := "vos"
+var display_name := "Meneer Vos"
+var walk_speed := 1.5
+var chase_speed := 3.6
+var hearing := 1.0
+var sight_range := 14.0
+var punishment := "homework"
+var giant := false
+var bril := false
+var face_texture := ""
+var look_def := {}
+## Mevrouw Kraai: zet bij de eerste keer pakken de examenbril op in plaats van te straffen.
+var gives_bril := false
+## Echt monster in plaats van een mens (eigen lichaam, stem en gedrag).
+var monster := false
+## Zit achter zijn bureau ("seat" in characters.json): gaat op in zijn bezigheid en merkt je
+## alleen van dichtbij op. Dan staat hij op en wordt hij een gewone docent.
+var seated := false
+## Zolang dit loopt, negeert de docent de speler (na een straf of een opgegeven jacht).
+var ignore_player := 0.0
+var chase_time := 0.0
+## Snelheid tijdens een gescripte gebeurtenis (0 = standaard).
+var scripted_speed := 0.0
+## Alleen voor screenshots: vaste jachtigheid van het monster (-1 = vanzelf).
+var force_agitated := -1.0
+
+var state := State.PATROL
+var home := Vector3.ZERO
+var player: Player
+var awareness := 0.0
+var last_seen := Vector3.ZERO
+
+var _agent: NavigationAgent3D
+var _target := Vector3.ZERO
+var _has_target := false
+var _wait := 0.0
+var _step_dist := 0.0
+var _step_audio: AudioStreamPlayer3D
+var _sub_audio: AudioStreamPlayer3D
+var _visual: Node3D
+var _body: Node3D
+var _walk_t := 0.0
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _door_cd := 0.0
+var _catch_cd := 0.0
+var _stuck_t := 0.0
+var _last_pos := Vector3.ZERO
+var _scripted_done := Callable()
+var _voice: MonsterVoice
+## Deuren die docenten net zelf openduwden: het open- en dichtgaan daarvan is geen spoor.
+static var _passed_doors := {}
+var _agitated := 0.0
+var _passing_player := false
+## De kast waar het monster geluid uit hoorde; het gaat hem openmaken.
+var _closet_target: HideSpot = null
+
+
+func setup(def: Dictionary, p_player: Player, p_home: Vector3) -> void:
+	id = String(def.get("id", id))
+	display_name = String(def.get("display_name", display_name))
+	walk_speed = float(def.get("walk_speed", walk_speed))
+	chase_speed = float(def.get("chase_speed", chase_speed))
+	hearing = float(def.get("hearing", hearing))
+	sight_range = float(def.get("sight_range", sight_range))
+	punishment = String(def.get("punishment", punishment))
+	giant = bool(def.get("giant", false))
+	bril = bool(def.get("bril", false))
+	face_texture = String(def.get("face_texture", ""))
+	look_def = def.get("look", {})
+	gives_bril = bril
+	monster = bool(def.get("monster", false))
+	seated = String(def.get("seat", "")) != ""
+	player = p_player
+	home = p_home
+
+
+func _ready() -> void:
+	collision_layer = 8
+	collision_mask = 1
+	floor_snap_length = 0.4
+	floor_max_angle = deg_to_rad(50.0)
+	var scale_f := 1.18 if giant else 1.0
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32
+	cap.height = 1.9
+	cs.shape = cap
+	cs.position.y = 0.95
+	add_child(cs)
+	_build_visual(scale_f)
+	if seated:
+		_body.set("seated", true)
+
+	_agent = NavigationAgent3D.new()
+	_agent.path_desired_distance = 0.6
+	_agent.target_desired_distance = 0.8
+	_agent.radius = 0.35
+	_agent.height = 1.9
+	_agent.path_max_distance = 3.0
+	add_child(_agent)
+
+	_step_audio = AudioStreamPlayer3D.new()
+	_step_audio.bus = "World"
+	_step_audio.unit_size = 9.0 if giant else 3.5
+	_step_audio.max_distance = 70.0 if giant else 28.0
+	_step_audio.attenuation_filter_cutoff_hz = 2500.0 if giant else 5000.0
+	add_child(_step_audio)
+	if monster:
+		_voice = MonsterVoice.new()
+		_voice.player = player
+		add_child(_voice)
+	if giant:
+		_sub_audio = AudioStreamPlayer3D.new()
+		_sub_audio.bus = "World"
+		_sub_audio.unit_size = 14.0
+		_sub_audio.max_distance = 90.0
+		_sub_audio.stream = Sfx.get_stream("sub")
+		add_child(_sub_audio)
+	Events.noise.connect(_on_noise)
+	if monster:
+		# de radar piept op de frequentie waar het monster op reageert
+		Events.radar_ping.connect(_on_noise)
+	_last_pos = global_position
+
+
+## Mensfiguur met eigen kleding en haar (zie "look" in data/characters.json), of het monster.
+func _build_visual(_s: float) -> void:
+	if monster:
+		var mb := MonsterBody.new()
+		mb.configure(look_def)
+		_body = mb
+		add_child(_body)
+		_visual = _body
+		return
+	var hb := Humanoid.new()
+	hb.configure(look_def)
+	if giant:
+		hb.height = maxf(hb.height, 2.1)
+		hb.hunch = maxf(hb.hunch, 0.28)
+	_body = hb
+	add_child(_body)
+	_visual = _body
+
+
+# ---------------------------------------------------------------- gedrag
+
+func go_to(p: Vector3) -> void:
+	_target = p
+	_has_target = true
+	_agent.target_position = p
+
+
+func scripted_walk(p: Vector3, done: Callable = Callable()) -> void:
+	state = State.SCRIPTED
+	_scripted_done = done
+	go_to(p)
+
+
+func release(to_state := State.PATROL) -> void:
+	state = to_state
+	_has_target = false
+
+
+func _on_noise(pos: Vector3, loudness: float) -> void:
+	if _closet_heard(pos, loudness):
+		return
+	if seated:
+		# hij zit verdiept in zijn partij: alleen een hard geluid vlakbij haalt hem eruit
+		if state != State.SCRIPTED and global_position.distance_to(pos) < loudness * hearing * 0.35:
+			stand_up()
+			state = State.INVESTIGATE
+			go_to(pos)
+		return
+	if state == State.SCRIPTED or state == State.CHASE or state == State.COOLDOWN or ignore_player > 0.0:
+		return
+	var d := global_position.distance_to(pos)
+	# geluid vlak naast je (een deur die je zelf openduwde) is geen reden om te gaan kijken;
+	# anders blijft een docent eindeloos bij een deur staan die steeds open en dicht gaat
+	if d < 3.0 or _own_door_noise(pos):
+		return
+	var dir := _director()
+	if dir != null and dir.route_protected(self, pos):
+		return
+	var floors_apart := absf(global_position.y - pos.y) > 3.0
+	var reach := loudness * hearing * (0.45 if floors_apart else 1.0)
+	if d <= reach:
+		state = State.INVESTIGATE
+		go_to(pos)
+		_wait = 0.0
+
+
+## Het monster hoort geluid uit de kast waar de speler in zit: erheen en openmaken.
+func _closet_heard(pos: Vector3, loudness: float) -> bool:
+	if not monster or player == null or player.hidden_in == null or state == State.SCRIPTED or ignore_player > 0.0:
+		return false
+	var spot: HideSpot = player.hidden_in
+	var flat := Vector2(pos.x - spot.global_position.x, pos.z - spot.global_position.z).length()
+	if flat > 1.5 or absf(pos.y - spot.global_position.y) > 2.5 or loudness < CLOSET_MIN:
+		return false
+	var floors_apart := absf(global_position.y - pos.y) > 3.0
+	if global_position.distance_to(pos) > loudness * hearing * (0.45 if floors_apart else 1.0):
+		return false
+	_closet_target = spot
+	state = State.INVESTIGATE
+	awareness = 0.0
+	_wait = 0.0
+	go_to(spot.exit_position())
+	return true
+
+
+## Zittend: niet lopen, alleen opkijken als je heel dichtbij komt of met licht in zijn gezicht.
+func _seated_tick(delta: float) -> void:
+	velocity = Vector3.ZERO
+	_body.call("animate", delta, 0.0, false)
+	if player == null or ignore_player > 0.0 or state == State.SCRIPTED or player.hidden_in != null:
+		return
+	var d := global_position.distance_to(player.global_position)
+	var reach := 2.5 * (2.0 if player.light_visible() else 1.0) * maxf(0.3, float(player.stealth_factor()))
+	if d > reach:
+		awareness = maxf(0.0, awareness - delta)
+		return
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.2, player.camera.global_position, 1)
+	q.exclude = [get_rid(), player.get_rid()]
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return
+	awareness += delta * 1.5
+	if awareness >= 1.0:
+		stand_up()
+		state = State.CHASE
+		chase_time = 0.0
+		last_seen = player.global_position
+
+
+## Opstaan van de stoel: een stap opzij, dan loopt hij als een gewone docent.
+func stand_up() -> void:
+	if not seated:
+		return
+	seated = false
+	_body.set("seated", false)
+	var side := global_transform.basis.x
+	var map := get_world_3d().navigation_map
+	var p := NavigationServer3D.map_get_closest_point(map, global_position + side * 0.8)
+	if p != Vector3.ZERO and p.distance_to(global_position) < 2.0:
+		global_position = p + Vector3.UP * 0.05
+	home = global_position
+
+
+## Speltijd in seconden (loopt mee met Engine.time_scale).
+static func _now() -> float:
+	return Time.get_ticks_msec() * 0.001 * Engine.time_scale
+
+
+func _own_door_noise(pos: Vector3) -> bool:
+	var now := _now()
+	for k in _passed_doors.keys():
+		var e: Dictionary = _passed_doors[k]
+		if now - float(e.t) > 6.0:
+			_passed_doors.erase(k)
+		elif (e.pos as Vector3).distance_to(pos) < 1.5:
+			return true
+	return false
+
+
+func _physics_process(delta: float) -> void:
+	_door_cd = maxf(0.0, _door_cd - delta)
+	_catch_cd = maxf(0.0, _catch_cd - delta)
+	ignore_player = maxf(0.0, ignore_player - delta)
+	if _passing_player and ignore_player <= 0.0 and player != null:
+		remove_collision_exception_with(player)
+		_passing_player = false
+	if seated:
+		_seated_tick(delta)
+		return
+	if state != State.SCRIPTED and player != null:
+		_perceive(delta)
+		_think(delta)
+
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	var speed := walk_speed
+	match state:
+		State.CHASE:
+			speed = chase_speed
+		State.SCRIPTED:
+			speed = scripted_speed if scripted_speed > 0.0 else walk_speed * 1.35
+		State.INVESTIGATE:
+			speed = walk_speed * (1.3 if monster else 1.15)
+		State.COOLDOWN:
+			speed = walk_speed * 1.2
+	if monster:
+		# schokkerig: rukken en stiltes, gemiddeld even snel
+		speed *= float(_body.get("speed_factor"))
+	var hv := Vector3.ZERO
+	if _has_target:
+		var next := _agent.get_next_path_position()
+		if _agent.is_navigation_finished() or global_position.distance_to(_target) < 0.9:
+			_arrived()
+		else:
+			var to := next - global_position
+			to.y = 0.0
+			if to.length() < 0.05:
+				to = _target - global_position
+				to.y = 0.0
+			hv = to.normalized() * speed
+	velocity.x = lerpf(velocity.x, hv.x, clampf(8.0 * delta, 0.0, 1.0))
+	velocity.z = lerpf(velocity.z, hv.z, clampf(8.0 * delta, 0.0, 1.0))
+	_step_up(delta)
+	move_and_slide()
+
+	var flat := Vector2(velocity.x, velocity.z)
+	if flat.length() > 0.2:
+		var yaw := atan2(-velocity.x, -velocity.z)
+		rotation.y = lerp_angle(rotation.y, yaw, clampf(6.0 * delta, 0.0, 1.0))
+	_animate(delta, flat.length())
+	if monster:
+		var ag := 1.0 if state == State.CHASE else (0.45 if state == State.INVESTIGATE else 0.0)
+		if force_agitated >= 0.0:
+			ag = force_agitated
+		_agitated = move_toward(_agitated, ag, delta * 1.5)
+		_body.set("agitated", _agitated)
+		if _voice != null:
+			_voice.update_voice(delta, _agitated, flat.length() > 0.2)
+	_doors()
+	_unstick(delta)
+
+
+func _arrived() -> void:
+	_has_target = false
+	if state == State.SCRIPTED:
+		state = State.COOLDOWN
+		if _scripted_done.is_valid():
+			var cb := _scripted_done
+			_scripted_done = Callable()
+			cb.call()
+	elif state == State.INVESTIGATE:
+		if _closet_target != null:
+			var spot := _closet_target
+			_closet_target = null
+			var dir := _director()
+			if is_instance_valid(spot) and dir != null and dir.has_method("monster_open_closet"):
+				dir.monster_open_closet(self, spot)
+				return
+		_wait = randf_range(2.5, 4.5)
+	elif state == State.PATROL:
+		# even blijven staan en luisteren, dan verder
+		_wait = randf_range(1.5, 6.0)
+	elif state == State.COOLDOWN:
+		_wait = randf_range(1.0, 3.0)
+
+
+func _think(delta: float) -> void:
+	match state:
+		State.PATROL:
+			if not _has_target:
+				_wait -= delta
+				if _wait <= 0.0:
+					_pick_patrol_point()
+		State.INVESTIGATE:
+			if not _has_target:
+				_wait -= delta
+				rotation.y += delta * 0.8
+				if _wait <= 0.0:
+					state = State.PATROL
+					_closet_target = null
+		State.CHASE:
+			chase_time += delta
+			go_to(last_seen)
+			# in een kast pakt niemand je zomaar; het monster trekt hem alleen open als het je hoorde
+			var can_reach := player.hidden_in == null
+			if can_reach and global_position.distance_to(player.global_position) < (1.5 if giant else 1.25) and _catch_cd <= 0.0 and awareness > 0.5:
+				_catch()
+			elif monster and chase_time > 22.0:
+				# het monster geeft de jacht op en zwerft een tijd ergens anders heen
+				give_up(14.0)
+		State.COOLDOWN:
+			if not _has_target:
+				_wait -= delta
+				if _wait <= 0.0:
+					if ignore_player > 0.0:
+						# nog uit de buurt blijven: verder weg lopen
+						_walk_far()
+					else:
+						state = State.PATROL
+
+
+func _pick_patrol_point() -> void:
+	var dir := _director()
+	if dir != null:
+		var p: Vector3 = dir.patrol_target(self)
+		if p != Vector3.INF:
+			go_to(p)
+			return
+	var map := get_world_3d().navigation_map
+	for i in 12:
+		var p := NavigationServer3D.map_get_random_point(map, 1, false)
+		var builder: BuildingBuilder = get_tree().current_scene.get("builder")
+		var inside := builder == null or builder.is_indoor(p)
+		if p != Vector3.ZERO and inside and absf(p.y - home.y) < 1.5 and p.distance_to(home) < 40.0:
+			go_to(p)
+			return
+	go_to(home)
+	_wait = 2.0
+
+
+func _director() -> Node:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	return scene.get("director") as Node
+
+
+## Wegwandelen naar een punt ver van de speler, en een tijd geen interesse tonen.
+func walk_away(seconds: float) -> void:
+	# niet vast komen te zitten tegen de speler die in de weg staat
+	if player != null:
+		add_collision_exception_with(player)
+		_passing_player = true
+	state = State.COOLDOWN
+	awareness = 0.0
+	chase_time = 0.0
+	ignore_player = maxf(ignore_player, seconds)
+	_walk_far()
+
+
+func _walk_far() -> void:
+	var dir := _director()
+	var p := Vector3.INF
+	if dir != null:
+		p = dir.far_point(self, 22.0)
+	if p == Vector3.INF:
+		p = home
+	go_to(p)
+
+
+## Jacht opgeven en een tijd ergens anders gaan zoeken.
+func give_up(seconds: float) -> void:
+	walk_away(seconds)
+
+
+## Zien: binnen het zichtveld, vrije zichtlijn, en afhankelijk van licht, bukken en verstoppen.
+func _perceive(delta: float) -> void:
+	var eye := global_position + Vector3.UP * 1.9
+	var target := player.camera.global_position
+	var to := target - eye
+	var dist := to.length()
+	var seen := false
+	if ignore_player > 0.0:
+		awareness = 0.0
+		return
+	var reach := sight_range * (1.0 if player.light_visible() else 0.45)
+	# staand 1, gebukt 0,7, liggend 0,4, onder een tafel 0,2 (zie Player.stealth_factor)
+	if player.has_method("stealth_factor"):
+		reach *= maxf(0.15, float(player.stealth_factor()))
+	elif player.is_crouching():
+		reach *= 0.7
+	var disguised := bool(player.get("lab_coat")) and not monster
+	if disguised:
+		reach *= 0.6
+	# niemand kijkt in een kast (het monster hoort je hooguit, zie _closet_heard)
+	if player.hidden_in != null:
+		reach = 0.0
+	if dist < reach or dist < 1.6:
+		var fwd := -global_transform.basis.z
+		var facing := fwd.dot(to.normalized())
+		if facing > 0.35 or dist < 2.0:
+			var q := PhysicsRayQueryParameters3D.create(eye, target, 1 | 2)
+			q.exclude = [get_rid(), player.get_rid()]
+			if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				seen = true
+	if seen:
+		awareness = minf(1.5, awareness + delta / (0.25 + dist * 0.06) * (0.5 if disguised else 1.0))
+		if awareness >= 1.0:
+			if state != State.CHASE:
+				chase_time = 0.0
+				if _voice != null:
+					_voice.scream()
+			state = State.CHASE
+			last_seen = player.global_position
+	else:
+		awareness = maxf(0.0, awareness - delta * (0.6 if monster else 0.35))
+		if state == State.CHASE and awareness < 0.4:
+			# kwijt: zoek op de laatst geziene plek
+			state = State.INVESTIGATE
+			go_to(last_seen)
+
+
+func _catch() -> void:
+	_catch_cd = 6.0
+	var p := punishment
+	if gives_bril and not player_owns_bril():
+		p = "bril"
+	elif bril and not player_has_bril():
+		p = "kill"
+	Events.caught.emit(display_name, p)
+	if p != "kill" and p != "catch":
+		# straf gegeven: weglopen en de speler minstens 20 seconden met rust laten
+		walk_away(randf_range(22.0, 30.0))
+
+
+func player_owns_bril() -> bool:
+	var look: Variant = get_tree().current_scene.get("look")
+	return look != null and bool(look.bril_owned)
+
+
+func player_has_bril() -> bool:
+	var look: Variant = get_tree().current_scene.get("look")
+	return look != null and bool(look.bril)
+
+
+# ---------------------------------------------------------------- lichaam
+
+func _animate(delta: float, speed: float) -> void:
+	if speed > 0.15:
+		_step_dist += speed * delta
+		var stride := 1.3 if giant else 0.75
+		if _step_dist >= stride:
+			_step_dist = 0.0
+			_footstep()
+	_body.call("animate", delta, speed, giant)
+
+
+func _footstep() -> void:
+	if giant and player != null:
+		# elke dreunende stap laat het beeld schudden: hoe dichterbij, hoe harder
+		var d := global_position.distance_to(player.global_position)
+		var near := clampf(1.0 - d / 30.0, 0.0, 1.0)
+		var amount := pow(near, 1.5) * (1.1 if state == State.CHASE else 0.8)
+		if absf(global_position.y - player.global_position.y) > 3.0:
+			amount *= 0.5
+		if amount > 0.03:
+			player.shake(amount)
+	if monster:
+		var st := MonsterVoice.load_wav("monster_stap_%d" % (randi() % 3 + 1))
+		_step_audio.stream = st if st != null else Sfx.get_stream("giant")
+		_step_audio.pitch_scale = randf_range(0.85, 1.05)
+		_step_audio.volume_db = 4.0 if state == State.CHASE else 0.0
+		_step_audio.play()
+		if _sub_audio != null:
+			_sub_audio.pitch_scale = randf_range(0.9, 1.1)
+			_sub_audio.volume_db = 2.0
+			_sub_audio.play()
+	elif giant:
+		_step_audio.stream = Sfx.get_stream("giant")
+		_step_audio.pitch_scale = randf_range(0.42, 0.5)
+		_step_audio.volume_db = 6.0
+		_step_audio.play()
+		_sub_audio.pitch_scale = randf_range(0.9, 1.1)
+		_sub_audio.volume_db = 8.0
+		_sub_audio.play()
+	else:
+		_step_audio.stream = Sfx.get_stream("step_teacher")
+		_step_audio.pitch_scale = randf_range(0.85, 1.0)
+		_step_audio.volume_db = -4.0 if state == State.CHASE else -9.0
+		_step_audio.play()
+
+
+func _doors() -> void:
+	if _door_cd > 0.0:
+		return
+	# alleen deuren openen als je ergens heen wilt, niet als je stilstaat
+	if not _has_target:
+		return
+	_door_cd = 0.25
+	var parent := get_tree().current_scene
+	var builder: BuildingBuilder = parent.get("builder")
+	if builder == null:
+		return
+	for d in builder.doors:
+		if is_instance_valid(d) and not d.is_open and d.global_position.distance_to(global_position) < 1.4:
+			d.teacher_pass(self)
+			_passed_doors[d.get_instance_id()] = {"pos": d.global_position, "t": _now()}
+
+
+func _step_up(delta: float) -> void:
+	if not is_on_floor():
+		return
+	var motion := Vector3(velocity.x, 0, velocity.z) * delta
+	if motion.length() < 0.0005:
+		return
+	var probe := motion.normalized() * maxf(motion.length(), 0.12)
+	if not test_move(global_transform, probe):
+		return
+	var up := Vector3.UP * 0.32
+	if test_move(global_transform, up):
+		return
+	var raised := global_transform.translated(up)
+	if test_move(raised, probe):
+		return
+	var col := KinematicCollision3D.new()
+	if test_move(raised.translated(probe), -up, col):
+		var climb := 0.32 - col.get_travel().length()
+		if climb > 0.02:
+			global_position += Vector3.UP * (climb + 0.01)
+
+
+## Vastgelopen: na een paar seconden zonder voortgang een nieuw doel kiezen.
+func _unstick(delta: float) -> void:
+	if not _has_target:
+		_stuck_t = 0.0
+		_last_pos = global_position
+		return
+	_stuck_t += delta
+	if _stuck_t > 3.0:
+		if global_position.distance_to(_last_pos) < 0.5 and state != State.SCRIPTED:
+			_has_target = false
+			if state == State.CHASE:
+				state = State.INVESTIGATE
+		_stuck_t = 0.0
+		_last_pos = global_position

@@ -1,0 +1,515 @@
+{
+  "version": 1,
+  "meta": {
+    "name": "Stijltest: gang, lokaal en examenzolder",
+    "notes": "Los van building.json, om de realistische en de enge stijl naast de referentiefoto's te leggen (docs/referentie 05, 06, 07)."
+  },
+  "defaults": {
+    "wall_thickness": 0.25,
+    "door_width": 1.0,
+    "door_height": 2.3,
+    "door_material": "deur",
+    "classroom": {
+      "rows": 4,
+      "desks_per_row": 4,
+      "seats_per_desk": 2
+    }
+  },
+  "materials": {
+    "gang_muur": {
+      "pattern": "wainscot",
+      "base": "#eeeae0",
+      "accent": "#e6dcc3",
+      "motif": "#b9784a",
+      "motif_strength": 0.7,
+      "grout": "#d5cdbb",
+      "rail": "#f2efe8",
+      "tile_size": 0.15,
+      "wainscot_height": 1.2,
+      "grime": 0.2,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 3.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "gang_vloer": {
+      "pattern": "cross",
+      "base": "#e3d8c0",
+      "accent": "#94653a",
+      "grout": "#c3b8a2",
+      "tile_size": 0.17,
+      "grime": 0.25,
+      "roughness": 0.5,
+      "pbr": "Concrete034",
+      "pbr_scale": 1.2,
+      "pbr_strength": 0.5
+    },
+    "plafond": {
+      "pattern": "plaster",
+      "base": "#efece5",
+      "grime": 0.15,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 3.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "lokaal_muur": {
+      "pattern": "paint",
+      "base": "#efe8d6",
+      "grime": 0.18,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 3.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "lokaal_vloer": {
+      "pattern": "paint",
+      "base": "#5a5b5e",
+      "roughness": 0.3,
+      "grime": 0.15,
+      "pbr": "Concrete034",
+      "pbr_scale": 2.0,
+      "pbr_strength": 0.6
+    },
+    "zolder_muur": {
+      "pattern": "paint",
+      "base": "#ece9e2",
+      "grime": 0.2,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 3.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "zolder_vloer": {
+      "pattern": "planks",
+      "base": "#e6cfae",
+      "grime": 0.1,
+      "bump": 0.0,
+      "pbr": "WoodFloor051",
+      "pbr_scale": 2.5,
+      "pbr_mode": "full"
+    },
+    "dak": {
+      "pattern": "plaster",
+      "base": "#eceae4",
+      "grime": 0.15,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 3.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "balk": {
+      "pattern": "paint",
+      "base": "#efede7",
+      "grime": 0.12,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 1.0,
+      "pbr_strength": 0.15,
+      "normal_strength": 0.15
+    },
+    "deur": {
+      "pattern": "paint",
+      "base": "#e9e6dd",
+      "roughness": 0.45,
+      "grime": 0.15,
+      "pbr": "PaintedPlaster017",
+      "pbr_scale": 1.5,
+      "pbr_strength": 0.4
+    },
+    "tafelblad": {
+      "pattern": "planks",
+      "base": "#d6b48a",
+      "grime": 0.05,
+      "bump": 0.0,
+      "pbr": "WoodFloor007",
+      "pbr_scale": 3.0,
+      "pbr_mode": "full"
+    },
+    "tafel_frame": {
+      "pattern": "paint",
+      "base": "#eceae5",
+      "roughness": 0.4,
+      "grime": 0.08
+    },
+    "hal_vloer": {
+      "pattern": "marble",
+      "base": "#ece8e0",
+      "accent": "#1c1c1c",
+      "grout": "#a39d93",
+      "tile_size": 0.3,
+      "grime": 0.05,
+      "pbr": "Marble021",
+      "pbr2": "Marble016",
+      "pbr_scale": 1.2,
+      "pbr_mode": "full"
+    }
+  },
+  "levels": [
+    {
+      "id": "test",
+      "index": 1,
+      "name": "Testgang",
+      "elevation": 0.0,
+      "height": 4.2,
+      "rooms": [
+        {
+          "id": "gang",
+          "type": "corridor",
+          "rect": [
+            0,
+            0,
+            3.2,
+            32
+          ],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "lokaal_101",
+          "type": "classroom",
+          "number": "101",
+          "rect": [
+            3.2,
+            0,
+            8.5,
+            8
+          ],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "props": [
+            {
+              "type": "classroom",
+              "front": "south",
+              "rows": 4,
+              "desks_per_row": 4
+            }
+          ],
+          "subject": "klassieke_talen"
+        },
+        {
+          "id": "lokaal_102",
+          "type": "classroom",
+          "number": "102",
+          "rect": [
+            3.2,
+            8,
+            8.5,
+            8
+          ],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "subject": "nederlands"
+        },
+        {
+          "id": "lokaal_103",
+          "type": "classroom",
+          "number": "103",
+          "rect": [
+            3.2,
+            16,
+            8.5,
+            8
+          ],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "subject": "scheikunde"
+        },
+        {
+          "id": "lokaal_104",
+          "type": "classroom",
+          "number": "104",
+          "rect": [
+            3.2,
+            24,
+            8.5,
+            8
+          ],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "subject": "aardrijkskunde"
+        }
+      ],
+      "doors": [
+        {
+          "id": "deur_101",
+          "label": "101",
+          "at": [
+            3.2,
+            6.6
+          ],
+          "axis": "z"
+        },
+        {
+          "id": "deur_102",
+          "label": "102",
+          "at": [
+            3.2,
+            14.6
+          ],
+          "axis": "z"
+        },
+        {
+          "id": "deur_103",
+          "label": "103",
+          "at": [
+            3.2,
+            22.6
+          ],
+          "axis": "z"
+        },
+        {
+          "id": "deur_104",
+          "label": "104",
+          "at": [
+            3.2,
+            30.6
+          ],
+          "axis": "z"
+        }
+      ],
+      "windows": [
+        {
+          "at": [
+            0,
+            1.6
+          ],
+          "axis": "z",
+          "count": 11,
+          "step": 2.9,
+          "width": 1.5,
+          "sill": 1.2,
+          "top": 3.8
+        },
+        {
+          "at": [
+            11.7,
+            1.6
+          ],
+          "axis": "z",
+          "count": 3,
+          "step": 2.4,
+          "width": 1.9,
+          "sill": 0.95,
+          "top": 3.8
+        }
+      ],
+      "lights": [
+        {
+          "at": [
+            1.6,
+            3.0,
+            3.0
+          ],
+          "fixture": "dome",
+          "state": "on",
+          "hang": 1.1,
+          "energy": 1.1,
+          "range": 9
+        },
+        {
+          "at": [
+            1.6,
+            10.0,
+            3.0
+          ],
+          "fixture": "dome",
+          "state": "on",
+          "hang": 1.1,
+          "energy": 1.1,
+          "range": 9
+        },
+        {
+          "at": [
+            1.6,
+            17.0,
+            3.0
+          ],
+          "fixture": "dome",
+          "state": "flicker",
+          "hang": 1.1,
+          "energy": 1.1,
+          "range": 9
+        },
+        {
+          "at": [
+            1.6,
+            24.0,
+            3.0
+          ],
+          "fixture": "dome",
+          "state": "on",
+          "hang": 1.1,
+          "energy": 1.1,
+          "range": 9
+        },
+        {
+          "at": [
+            7.4,
+            3.0,
+            4.1
+          ],
+          "fixture": "tube",
+          "state": "on",
+          "energy": 1.0,
+          "range": 8,
+          "rot": 0,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [
+            7.4,
+            5.5,
+            4.1
+          ],
+          "fixture": "tube",
+          "state": "on",
+          "energy": 1.0,
+          "range": 8,
+          "rot": 0,
+          "color": "#eef2ff"
+        }
+      ]
+    },
+    {
+      "id": "zolder",
+      "index": 3,
+      "name": "Examenzolder",
+      "elevation": 8.0,
+      "height": 3.8,
+      "rooms": [
+        {
+          "id": "examenzolder",
+          "type": "exam_attic",
+          "rect": [
+            0,
+            0,
+            22,
+            11
+          ],
+          "wall": "zolder_muur",
+          "floor": "zolder_vloer",
+          "ceiling": {
+            "type": "pitched",
+            "ridge_axis": "x",
+            "knee_height": 1.0,
+            "ridge_height": 5.0,
+            "material": "dak",
+            "beam_material": "balk",
+            "beams": true,
+            "beam_spacing": 2.5,
+            "tie_height": 0.4,
+            "skylights": {
+              "sides": [
+                "north",
+                "south"
+              ],
+              "every": 2,
+              "size": [
+                0.9,
+                1.4
+              ],
+              "at": 0.4
+            }
+          },
+          "props": [
+            {
+              "type": "exam_desks",
+              "area": [
+                2.0,
+                2.4,
+                15.5,
+                6.0
+              ],
+              "spacing": [
+                1.55,
+                2.0
+              ],
+              "jitter": 0.04,
+              "fallen": 0.0,
+              "seed": 1907
+            }
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "zolderdeur",
+          "label": "Zolderdeur",
+          "at": [
+            22,
+            5.5
+          ],
+          "axis": "z",
+          "locked": true,
+          "kickable": true
+        }
+      ],
+      "lights": [
+        {
+          "at": [
+            3.5,
+            5.5,
+            2.44
+          ],
+          "rot": 90,
+          "fixture": "tube",
+          "state": "on",
+          "energy": 2.2,
+          "range": 10,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [
+            8.5,
+            5.5,
+            2.44
+          ],
+          "rot": 90,
+          "fixture": "tube",
+          "state": "on",
+          "energy": 2.2,
+          "range": 10,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [
+            13.5,
+            5.5,
+            2.44
+          ],
+          "rot": 90,
+          "fixture": "tube",
+          "state": "on",
+          "energy": 2.2,
+          "range": 10,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [
+            18.5,
+            5.5,
+            2.44
+          ],
+          "rot": 90,
+          "fixture": "tube",
+          "state": "on",
+          "energy": 2.2,
+          "range": 10,
+          "color": "#eef2ff"
+        }
+      ]
+    }
+  ],
+  "spawn": {
+    "level": "test",
+    "at": [
+      1.6,
+      0.8
+    ],
+    "yaw": 180
+  }
+}

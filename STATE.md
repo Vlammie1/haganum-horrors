@@ -1,0 +1,167 @@
+# STATE: Nablijven (intern prototype)
+
+Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
+
+## Stand (ronde 7)
+
+- **Poort**: als de tijd om is, springt het monster je in je gezicht (`Director._gate_shut`).
+- **Gebouw** (`tools/ronde7_patch.py`, opnieuw draaien is veilig): de wenteltrap begint in de kelder aan de oostkant (daar zit de deur; de opening wees naar een dichte muur); de trap naar de kelder is één rechte, steile trap langs de westmuur van het trappenhuis (eerst over de vloer, dan bij de hoek omlaag, geen bocht), met een bordes van 1,2 m bovenaan (`top_landing`); de doorgang uit de kluisjesgang schuift naar de voet van die trap; fietsenstalling met achtergelaten fietsen op het plein (`outside.bike_sheds`, draaibaar met `axis`) waar een auto stond.
+- **Bouwer**: een bordestrap boven een gat in de vloer krijgt altijd een opstapbordes; muurmassa's die voor een raam zouden staan vervallen helemaal (geen inkepingen meer).
+- **Inrichting**: rijen kluisjes rug aan rug in brede kluisjesgangen; rectorkamer, administratie, bestuurskamer (`office`) en lerarenkamer (`teachers_room`).
+- **Navigatienet**: de bewaarde versie hangt ook af van de bouwscripts, zodat nieuwe inrichting een nieuw net geeft.
+- **Export**: `export_presets.cfg` (Windows en Web), `Exporteren.bat`. Geluiden, textures en JSON worden via `res://` geladen in plaats van via een pad op schijf, zodat ze ook in de .exe en de webversie werken (de rooktest controleert dat ze laden).
+- **Export**: het navigatienet wordt vooraf berekend (`--bakenav`, `data/navigatie.res`) en in de .exe en de website gebruikt; de bestandswachter (automatisch herladen) staat in exports uit. De .exe is getest (rooktest, docenttest). De website is gemaakt maar niet in een echte browser getest: de testbrowser hier heeft geen grafische kaart. `Webtest.bat` opent hem lokaal.
+- **Open**: de muur in de meisjestuin (onduidelijk wat er niet klopt).
+
+## Stand (ronde 6)
+
+- **Verkennen**: titelmenu "Gebouw verkennen", `Verkennen.bat` of `--verkennen`. Geen docenten of monster, geen verhaal (licht blijft aan), alle sleutels en de loper, naar buiten lopen beëindigt het spel niet. Blijft gelden bij R.
+- **Hulpmiddelen** (`scripts/world/tool_pickup.gd`, verspreid door `Director.spread_tools`, elke ronde andere kamers): radar (1, scherm linksonder, `scripts/ui/radar_view.gd`), wekker (2, `scripts/world/alarm_clock.gd`: tikt 3 s, rinkelt 7 s met geluid 24), energiedrank (3: stamina vol, 25 s rennen zonder stamina), zaklamp (F gebruikt hem in plaats van de telefoon, wordt niet afgepakt). Lijstje rechtsonder in de HUD.
+- **Kasten**: docenten maken een kast nooit open en pakken je er niet uit. Het monster hoort geluid uit de kast vanaf `Teacher.CLOSET_MIN` (2): het klikken van de kastdeur (3,5), een blikje (3,5), de radar (13 in de kast, 4,5 erbuiten; alleen het monster hoort de radar via `Events.radar_ping`). Dan loopt het erheen en rukt de kast open (`Director.monster_open_closet`, `HideSpot.rip_open`). Kruipen (0,8) hoort het niet. Test: `--closettest` (zit in `tools/check.sh`).
+- **Muziek** opnieuw gecomponeerd (`tools/make_music.py`, numpy): 44,1 kHz stereo met galm. Rust 72 s (koor en strijkers in d-klein, ontstemd speeldoosje), spanning 48 s (tremolo, puls, klok, glijdende hoge strijkers), jacht 27 s (taiko, strijkers in zestienden, koper, Shepard-toon). Lussen zijn cyclisch berekend, dus naadloos. `Director.loop_whole` zet de lus goed voor stereo.
+- **Geluid**: radar, wekker en blikje in `tools/make_sounds.py`.
+- **Echte opnames** (CC0 of publiek domein, bronnen in `assets/sounds/opnames/BRONNEN.md`): `tools/make_recorded.py` maakt daaruit de docentgil (man en vrouw, afgebroken), grommen, gil en schrikmoment van het monster, het scheuren bij het opeten en de kastdeur. `make_sounds.py` schrijft die namen niet meer.
+- **Gebouwreparaties** (`tools/ronde6_patch.py`, opnieuw draaien is veilig): gat naast 101 dicht, losse ramen weg, zij-uitgangen alleen met alle sleutels, grote trap gespiegeld (begint rechts) en breder, balkontrap als rechte trap langs de aulamuur (eerst het balkon af, dan bij de hoek naar beneden), overlappende gangvloeren (flikkeren) recht, gymzaal met sportvloer, 006 is het schaaklokaal.
+- **Bouwer**: ramen hebben botsing (niet meer naar buiten springen); muurmassa onder uitstekende verdiepingen laat ramen vrij (baksteen voor 207); geen dak boven open keldertrappen; trapgevel van de zolder niet meer door de zolderdeur; hanglampen in een trapgat hangen aan het eerste echte plafond; muurleuning van de wenteltrap stopt bij de bovenkant van de muur; inrichting laat trappen vrij; lokaal zonder bord (betalab) had de achtermuur midden in de klas.
+- **Inrichting**: gymzaal (lijnen, basketbalborden, wandrekken, banken, matten, touwen), kleedkamers (banken, kapstokken, douchewand), bankjesruimte (banken langs de ramen, tafeltjes), schaaklokaal 006 (schaakborden op tafels, laptop, digibord met een echte partij: `scripts/world/chess_display.gd`) met Meneer Toren die achter zijn laptop zit ("seat" in `characters.json`; ziet je alleen van dichtbij, staat dan op).
+- **Sleutels** liggen elke ronde ergens anders, één per verdieping (`Director.spread_keys`); plekken komen uit `_surface_in_room`, die niet meer onder of in kasten kijkt en vrije vloer op het navigatienet eist.
+- **Overig**: uit de kast kom je op de plek waar je erin kroop (of een vrije plek ernaast); verkennen blijft zonder docenten en monster, ook na F2 of automatisch herladen; het navigatienet wordt bewaard in `user://navigatie_*.res` en hergebruikt zolang het gebouw niet verandert; "Naar titelscherm" toont eerst zwart met "Laden..."; alleen de 6 dichtstbijzijnde lampen werpen schaduw (te veel schaduwlampen liet schaduwen springen en flikkeren), en knipperende lampen knipperen minder vaak; zachte schaduwen en meer omgevingsschaduw in de realistische stijl.
+- **Test**: de rooktest controleert ook dat posters tegen een muur hangen.
+- **Poort met tijdslimiet**: `Director.start_gate_clock` start bij de stroomstoring (`gate_closes_after`, standaard 1200 s). De klok slaat bij het begin en bij 10, 5 en 2 minuten; in de laatste minuut draaien de hekken hoorbaar dicht (`scripts/world/courtyard_gate.gd`, met botsing). Dicht en niet buiten: het monster springt je in je gezicht (`jumpscare`; is er nog geen monster, dan verschijnt het), daarna opnieuw. Niet in verkennen. Test: `--gatetest` (zit in `tools/check.sh`); screenshot met `--gateopen=0..1`.
+
+## Stand (ronde 5)
+
+- **Titelscherm** "Haganum's Horrors" (`scripts/ui/title.gd`), pauzemenu met Esc. Liggen (Z/X), springen (spatie), deuren op slot (L, met sleutel of de loper), dubbele deuren, scharnierkant en draairichting uit de editor.
+- **Gebouw**: kelder (-1) met aula (twee verdiepingen hoog, witte muren, kluisjes), kantine onder het balkon, kluisjesgang naar de wenteltrap, en twee rechte keldertrappen naar de binnenplaats. De gang links van de mediatheek is een balkon met balustrade boven de aula, met aan het eind een trap naar beneden. De grote trap en de wenteltrap gaan door tot de kelder. De wenteltrap is één toren van kelder tot 2e met een uitgang op elke verdieping.
+- **1e en 2e verdieping** zijn met de hand getekend in de editor (westvleugel met 107-110 en 207-210, betalab 111 op de 1e). `tools/verdieping_patch.py` en `tools/kelder_patch.py` draaien daarom niet meer zonder `--force`: ze zouden die tekening overschrijven. `tools/school_patch.py` idem.
+- **Lokalen**: inrichting per vak (`scripts/building/furnish.gd`), met `board` (ook `none`), `desk`, `cabinet`, `middle`, `sides`; vak `practicum` voor het betalab. Kantine (`canteen`) en kluisjesgang (`lockers`) hebben eigen inrichting.
+- **Einde**: vier sleutels, één per verdieping (`tools/eindspel_patch.py`); uitgangen met `keys` gaan pas open met alle sleutels. Ontsnapt ben je op straat of door de open poort (`director._off_grounds`). De looptest loopt nu door de poort naar buiten.
+- **Docenten**: patrouilleren over alle verdiepingen, lopen weg na een straf, leggen een afgepakte telefoon ergens neer. Geriggde CC0-modellen (Quaternius, `assets/models/`). Labjas en liggen maken je minder zichtbaar (`Player.stealth_factor`).
+- **Monster** "De Nablijver" (`scripts/enemies/monster_body.gd`, `monster_voice.gd`): geluid per afstand, schrikmoment als hij je pakt, eet soms een docent op. Geluiden uit `tools/make_sounds.py`; beluisteren met `Geluiden.bat`.
+- **Beeld**: de enge stijl rendert op precies het pixelraster van de nabewerking en heeft geen constante lijnverspringing meer; dat gaf rafelende randen en strepen bij lampen.
+
+## Stand (ronde 4)
+
+- **Begin:** je zit op een stoel en wordt wakker (oogleden, hoofd komt omhoog), in kleur, alleen. WASD om op te staan. Achter je zit een afgesloten achterdeur met een bergruimte erachter.
+- **Na het intrappen:** 3 s later gaan alle lampen flikkeren, 4,5 s later valt de stroom uit. `back_door_after` seconden later (standaard 35, in `data/settings.json`) komt Mevrouw Kraai (`start: "achterdeur"`) uit de achterdeur en gaat zoeken.
+- **Bril:** de eerste keer dat Mevrouw Kraai je pakt, zet ze de bril op (`look.bril_owned`). Pas daarna kan G hem afzetten en is zonder bril gepakt worden dodelijk.
+- **Intrappen:** 4 trappen, voortgang als bolletjes in de actietekst, splinters, barsten, de deur geeft steeds verder mee en het geluid wordt zwaarder.
+- **Docenten:** gelede mensfiguren (`scripts/enemies/humanoid.gd`) met kleding, haar, bril en een verzonnen gezicht; uiterlijk per docent onder `look` in `data/characters.json`.
+- **Hal** (`scripts/building/hall_builder.gd`): zuilengang op stenen sokkels met bogen langs de beelden, balkenplafond met consoles, wit tochtportaal rond de groene hoofdingang. Beelden zijn gedrapeerde figuren. Grote trap heeft balusters.
+- **Muziek:** `tools/make_music.py` componeert drie lussen (rust, spanning, jacht) in `assets/sounds`; ze mengen mee met de dreiging.
+- **Tests:** `tools/check.sh` draait nu ook `--storytest` (stoel, licht blijft aan tot het intrappen, uitval, achterdeur, bril, dood zonder bril).
+
+## Stand (ronde 3)
+
+**Het spel is van begin tot eind te spelen.** Intro in kleur, surveillant zet de bril op en sluit je op, stroomstoring, zolderdeur intrappen, wenteltrap, grote deur, grote trap via de 1e naar de begane grond, boog naar de hal, sleutel bij de rector, hoofdingang, buiten. `bash tools/check.sh` laat de speler die route echt lopen (looptest) en test of een docent jaagt en pakt.
+
+- **Stijl:** standaard "eng" (realistisch gebouw met de enge laag). F4 wisselt.
+- **Docenten** (`scripts/enemies/teacher.gd`, regie in `scripts/game/director.gd`): navigatienet, patrouille binnen het gebouw, horen (`Events.noise`), zien (veel verder met zaklamp aan, minder bij bukken, niet in een kast), jagen, zoeken op de laatst geziene plek, deuren gaan voor ze open. Straffen: telefoon afpakken, strafwerk (trager), pakken (game over met schrikmoment). Telefoonverbod: wie je met zaklamp aan pakt, neemt de telefoon in beslag.
+- **Examenbril:** Mevrouw Kraai (`bril: true`) zet hem in de intro op; G zet hem af. Pakt zij je zonder bril, dan ben je dood. Sleutels glanzen goud, wat zonder bril beter opvalt.
+- **Oud-rector** (`giant: true`): reuzenstappen die door verdiepingen heen klinken, beeld trilt en hartslag versnelt als hij dichtbij is.
+- **Geluid:** opnames van Kenney (CC0) in `assets/sounds/kenney`: voetstappen per vloersoort (tegel, hout, gras), deuren, kraken, intrappen. Hartslag en drone berekend.
+- **Gebouw:** trappen (grote trap en wenteltrap) met gaten in vloer en plafond en balustrades, buitenwereld met straatlantaarns, doorzichtig glas, automatische lampen per ruimte, automatisch ingerichte lokalen, beelden, kasten, sleutels.
+- **Route:** `python tools/route_patch.py` zet de route in `building.json`. Alles wat het toevoegt heeft een id met `route_`, plus de zolderverdieping. Opnieuw draaien is veilig.
+- **Editor:** nieuwe items Docent en Buiten, sleutel-id, opstap- en uitstapkant van trappen, Uitgang en Alleen opening bij deuren. Laadt vanzelf opnieuw als het bestand buiten de editor verandert; het servertje weigert verouderde opslag en bewaart die als `data/.backup/conflict-*.json`.
+
+## Stand (eerder)
+
+**Mijlpaal 1 is speelbaar.** Je wordt wakker op de examenzolder, de lampen vallen na ongeveer 13 seconden uit, je pakt de zaklamp van je telefoon (F), trapt de zolderdeur in (3 keer E) en loopt de gang in. De deur naar het trappenhuis zit nog op slot: daar eindigt mijlpaal 1.
+
+## Besluiten tweede ronde (nog niet gebouwd)
+
+- **Locatie:** het project staat in `C:\Users\danva\horrorschool`.
+- **Stijl:** de huidige look is "niet realistisch en ook niet lowpoly/ruis". Er moet een duidelijke keuze komen. Plan: één testgang in twee uitgewerkte stijlen bouwen en dan kiezen.
+- **Examenbril:** je begint in kleur. Een docent komt langs en verplicht je een bril op te zetten; daarna zie je zwart-wit. Zet je de bril later af en pakt die docent je, dan ga je dood.
+- **Telefoon:** in het donker haal je je telefoon uit je zak voor de zaklamp. De school heeft een telefoonverbod: een docent die je met je telefoon ziet, pakt hem af.
+- **Indeling gangen:** op elke verdieping liggen links de 6 lokalen, rechts de ramen, en aan het eind is een deur naar een trappenhuis.
+- **Route zolder:** waar je op de 2e verdieping van de grote trap komt, zit rechts een grote deur. Daarachter is een wenteltrap omhoog naar de deur van de examenzolder. De huidige gang op zolderniveau vervalt dus.
+
+## Stijlvergelijking (klaar, keuze ligt bij de opdrachtgever)
+
+- Twee stijlen in `scripts/world/look.gd`, te wisselen met F4: **realistisch** (CC0-fototextures van ambientCG in `assets/textures/`, SDFGI, SSIL, SSR, TAA, AgX, automatische belichting, plinten, lambriseringslijst, vensterbanken, radiatoren) en **eng** (3D op 30% met harde pixels, wiebelende hoekpunten, dithering, VHS-storing, dichte mist, smalle zaklamp; `shaders/post.gdshader`).
+- F6 wisselt dag en nacht, G zet de examenbril op (zwart-wit).
+- Testgebouw `data/stijltest.json` (gang, lokaal 101 ingericht, examenzolder), los van `building.json`. Starten: `Stijltest.bat`.
+- `python tools/vergelijk.py` maakt `docs/vergelijking/{gang,lokaal,zolder}.png`: foto, realistisch dag, realistisch nacht, eng nacht.
+- Nieuw in de bouwer: textures per materiaal (`pbr`, `pbr_scale`, `pbr_mode`, `pbr_strength`, `normal_strength`, `pbr2`), ingebouwde materialen (kozijn, plint, lijst, radiator, digibord, duotafel), prop `classroom` (digibord, 4 x 4 duotafels, docententafel).
+- Textures ophalen: `python tools/fetch_textures.py` (CC0, bronnen in `assets/textures/CREDITS.md`).
+- Bekende verschillen met de foto's: ramen in de gang en het lokaal zijn kleiner en hebben geen roedeverdeling of lamellen; geen buizen aan het plafond, prikborden, klok of kaarten; de zoldervloer is roder dan op de foto; personages ontbreken.
+
+## Plattegrond-editor (klaar)
+
+- `Plattegrond.bat` start `tools/plattegrond/server.py` (Python, alleen 127.0.0.1:8765) en opent `tools/plattegrond/index.html`.
+- De editor leest en schrijft `data/building.json` direct, met een reservekopie per minuut in `data/.backup/`. Getallenlijsten blijven op één regel.
+- Het spel kijkt elke halve seconde of `building.json` veranderd is en bouwt dan opnieuw op (`auto_reload` in `data/settings.json`). Bij een kapot bestand blijft het oude gebouw staan.
+- Onderleggers (foto's van schetsen) staan in `docs/plattegrond/` en in `building.json` onder `editor.underlays`.
+- Nieuwe velden die het spel nog niet gebruikt: `markers` per verdieping (beeld, sleutel, verstopplek, notitie), `stairs` met `level`, `to` en `rect`, `note`, `name` en `number` per ruimte.
+- Getest: neerzetten, slepen, vergroten, deur en raam op de muur, keuzelijst, opslaan, en dat het spel de getekende ruimte bouwt.
+
+## Hoe starten en testen
+
+- `Start.bat`: spel direct starten. `Editor.bat`: Godot-editor openen (F5 start het spel).
+- Godot 4.7.2 staat in `tools/godot/` (officiële build, niet geïnstalleerd, alleen uitgepakt).
+- `bash tools/check.sh` (of `Check.bat`): rooktest zonder beeld. Controleert scripts, gebouwdata, vallen op de vloer, lopen, deur intrappen en de stroomstoring.
+- Screenshot zonder te spelen:
+  `tools/godot/Godot_v4.7.2-stable_win64_console.exe --path . -- --shot=shots/x.png --pos=23.6,13.05,1 --look=180,0 [--blackout] [--flash] [--worklight] [--style=clean]`
+- In het spel: **F1** debug (fps, positie), **F2** gebouw herladen uit JSON, **F3** vliegen, **F4** pixel/scherp, **F5** werklicht, **R** opnieuw beginnen, **Esc** muis los.
+
+## Aannames (allemaal aan te passen in `data/building.json`)
+
+| onderwerp | aanname | reden |
+|---|---|---|
+| Verdiepingshoogtes | bg 0 m (4,4 hoog), 1e 4,6 m, 2e 8,8 m, zolder 13,0 m | oud schoolgebouw met hoge plafonds; geen maten gevonden |
+| Examenzolder | 22 x 11 m, nok langs de lengte, knie 1,0 m, nok 5,0 m, spanten om de 2,5 m, dakramen in elk tweede vak | naar foto 07; maat geschat |
+| Gang op zolderniveau | 3,2 m breed, 20 m lang, ramen aan de oostkant, deuren aan de westkant, 3,8 m hoog | stijl van de gang linkervleugel (foto 05); of er echt een gang op zolderniveau is, weten we niet |
+| Biologielokaal B3 | naast de gang op zolderniveau, op slot met sleutel | bronnen noemen biologie op de zolder; plek verzonnen |
+| Tegels gang | crème met oranjebruin motief, witte lijst op 1,25 m | foto 05 |
+| Vloer gang | crème cementtegels met bruin kruismotief | foto 05 |
+| Standaardlokaal | 4 rijen x 4 duotafels (32 plekken), wit blad met bordeauxrood frame | opdracht + foto 06; instelbaar in `defaults.classroom` |
+| Trappen | hoofdtrap is een **bordestrap rond een open trapgat** (foto 03), de **toren** heeft een stenen wenteltrap | monumentbeschrijving en foto's; nog te bevestigen |
+| Hoofddeur | groene deur in wit tochtportaal in de hal, van binnen op slot | foto 10 en opdracht |
+| Poort | doorgang met ribgewelf en smeedijzeren hekken die langzaam sluiten | foto 15, voor mijlpaal 5 |
+| Beeldstijl | standaard "pixel": 3D op 40% resolutie met harde pixels, scherpe HUD; F4 schakelt naar scherp | zie Stijlkeuze |
+| Docenten | verzonnen namen in `data/characters.json`, geen gezichten of stemmen | harde regel |
+
+## Stijlkeuze (voorstel)
+
+Herkenbaar, niet exact. Indeling, verhoudingen, materialen en lichtval kloppen met het echte gebouw, zodat je het herkent en weet waar je bent. Dat herkennen is juist eng. Het detail is grof (pixels, procedurele oppervlakken, donker), zodat het vervreemd voelt in plaats van een fotokopie. Met F4 vergelijk je beide.
+
+## Klaar
+
+- Data-gedreven bouwer: ruimtes, muren met deur- en raamopeningen, vlakke plafonds, zadeldak met spanten en dakramen, deuren, ramen, lampen, examentafels (MultiMesh).
+- Procedurele materialen in één shader: pleister, verf, baksteen, planken, tegellambrisering met motief, cementtegels met kruismotief, zwart-wit marmer (voor de hal), nachtglas.
+- Speler: WASD, muis, sprint met stamina, bukken (Ctrl/C), zaklamp met vertraging, voetstappen, hoofdbeweging, camerabeving.
+- Flikkerende lampen met brom, stroomstoring met knal, maanlicht door ramen en dakramen, volumetrische mist.
+- Deur intrappen (3 trappen, stamina, lawaai), gewone deuren openen, deuren op slot met eigen melding, sleutel-id klaar voor mijlpaal 3.
+- Geluid: alles berekend bij het opstarten (voetstap, trap, krak, brom, drone, kraak). Galm op een eigen bus. Een bestand in `assets/sounds/<naam>.ogg` vervangt een berekend geluid automatisch.
+- `Events.noise` wordt al uitgezonden bij voetstappen, deuren en trappen, zodat docenten in mijlpaal 4 kunnen luisteren.
+- Onderzoek in `docs/ONDERZOEK.md`, referentiefoto's in `docs/referentie/`, formaat in `docs/GEBOUW_FORMAAT.md`.
+
+## Volgende (mijlpaal 2)
+
+1. Trappen: `switchback` (bordestrap rond trapgat) en `spiral` (toren) in de bouwer, met gaten in de vloeren erboven.
+2. Begane grond, 1e en 2e verdieping invullen: linkervleugel met 001-006, 101-106, 201-206, hal met zuilengang en beelden, aankomst 1e (schilderijvlak) en 2e (beeld, tongewelf).
+3. Lokaal-prop `classroom` met digibord en 4 x 4 duotafels.
+4. Hal: zwart-witte vloer (`marble`), zuilen op sokkels, beelden (eigen lowpoly), groene deur in tochtportaal.
+5. Daarna mijlpaal 3 (sleutels, verstopplekken), 4 (docenten met NavMesh), 5 (oud-rector en de poort), 6 (geluid).
+
+## Volgende
+
+1. De 1e en 2e verdieping verder tekenen (nu alleen trapportalen en de torenkamer van de route).
+2. De oud-rector als eindbaas in de hal.
+3. Meer sleutels en afgesloten lokalen langs de route.
+4. Muziek die oploopt bij gevaar (nu hartslag en drone).
+
+## Open vragen aan de opdrachtgever
+
+- Bedoel je met "wendeltrappen" de grote stenen trap rond het trapgat (foto 03), de torentrap, of allebei?
+- Waar ligt de examenzolder: boven welke vleugel, en via welke trap kom je er?
+- Een ruwe schets per verdieping (foto van papier is genoeg) maakt de indeling veel beter.
+
+## Bekende problemen en niet getest
+
+- Geluid is gegenereerd en niet beluisterd: het kan te hard, te zacht of te kaal zijn.
+- Muisgevoel, sprintduur en de duur van de stroomstoring zijn niet door een mens getest.
+- Prestaties alleen getest op deze ontwikkelmachine. Op een zwakke laptop: `volumetric_fog`, `ssao` of `shadows` uitzetten in `data/settings.json`.
+- Achter de deur naar het trappenhuis zit nog niets (hij zit op slot).
+- Buiten de ramen is het zwart met een blauwe gloed in het glas; er is nog geen buitenkant.

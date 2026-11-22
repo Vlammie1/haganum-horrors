@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang, een docent,
+# het verhaal, en kasten met radar en hulpmiddelen.
+# Gebruik: bash tools/check.sh
+cd "$(dirname "$0")/.."
+G=./tools/godot/Godot_v4.7.2-stable_win64_console.exe
+FAIL=0
+$G --headless --path . --import >/dev/null 2>&1
+OUT=$(timeout 120 $G --headless --path . -- --test --noteachers 2>&1)
+echo "$OUT" | grep -E "^  (ok|FOUT)|RESULTAAT|SCRIPT ERROR|Parse Error|at: .*res://" | head -60
+if echo "$OUT" | grep -q "SCRIPT ERROR\|Parse Error"; then echo "CHECK: scriptfouten"; FAIL=1; fi
+echo "$OUT" | grep -q "RESULTAAT: GOED" || { echo "CHECK: rooktest niet goed"; FAIL=1; }
+ROUTE=$(timeout 400 $G --headless --path . -- --routetest --noteachers 2>&1)
+echo "$ROUTE" | grep -E "ROUTE: (pad|AANGEKOMEN|VASTGELOPEN|geen|sleutel)"
+echo "$ROUTE" | grep -q "ontsnapt ja" || { echo "CHECK: route niet gehaald"; FAIL=1; }
+DOC=$(timeout 200 $G --headless --path . -- --teachertest 2>&1)
+echo "$DOC" | grep -E "DOCENT"
+echo "$DOC" | grep -q "jaagt=true gepakt=[A-Z]" || { echo "CHECK: docenttest niet goed"; FAIL=1; }
+STORY=$(timeout 300 $G --headless --path . -- --storytest 2>&1)
+echo "$STORY" | grep -E "^  (ok|FOUT)|VERHAAL|SCRIPT ERROR"
+echo "$STORY" | grep -q "VERHAAL: GOED" || { echo "CHECK: verhaaltest niet goed"; FAIL=1; }
+KAST=$(timeout 300 $G --headless --path . -- --closettest 2>&1)
+echo "$KAST" | grep -E "^  (ok|FOUT)|KAST|SCRIPT ERROR"
+echo "$KAST" | grep -q "KAST: GOED" || { echo "CHECK: kastentest niet goed"; FAIL=1; }
+POORT=$(timeout 200 $G --headless --path . -- --gatetest 2>&1)
+echo "$POORT" | grep -E "^  (ok|FOUT)|POORT|SCRIPT ERROR"
+echo "$POORT" | grep -q "POORT: GOED" || { echo "CHECK: poorttest niet goed"; FAIL=1; }
+VERK=$(timeout 200 $G --headless --path . -- --verkennen --exploretest 2>&1)
+echo "$VERK" | grep -E "VERKENNEN|SCRIPT ERROR"
+echo "$VERK" | grep -q "VERKENNEN: GOED" || { echo "CHECK: verkentest niet goed"; FAIL=1; }
+[ $FAIL -eq 0 ] && echo "CHECK: goed"
+exit $FAIL

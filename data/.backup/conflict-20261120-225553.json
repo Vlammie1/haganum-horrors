@@ -1,0 +1,3981 @@
+{
+  "version": 1,
+  "meta": {
+    "name": "Schoolgebouw (prototype, losjes naar Gymnasium Haganum)",
+    "units": "meter; x = oost, z = zuid, rect = [x, z, breedte, diepte], at = [x, z] of [x, z, hoogte]",
+    "notes": "Mijlpaal 1: examenzolder en een gang. Stijl volgt docs/referentie (07 zolder, 05 gang). Maten zijn aannames, zie STATE.md."
+  },
+  "defaults": {
+    "wall_thickness": 0.25,
+    "door_width": 1,
+    "door_height": 2.15,
+    "door_material": "deur",
+    "classroom": {
+      "rows": 4,
+      "desks_per_row": 4,
+      "seats_per_desk": 2
+    }
+  },
+  "materials": {
+    "gang_muur": {
+      "pattern": "wainscot",
+      "base": "#e8e3d6",
+      "accent": "#e3d6b8",
+      "motif": "#b26b35",
+      "motif_strength": 0.85,
+      "grout": "#cfc5b0",
+      "rail": "#efece4",
+      "tile_size": 0.15,
+      "wainscot_height": 1.25,
+      "grime": 0.35
+    },
+    "gang_vloer": {
+      "pattern": "cross",
+      "base": "#ddd1b6",
+      "accent": "#8f6238",
+      "grout": "#bdb29a",
+      "tile_size": 0.17,
+      "grime": 0.4
+    },
+    "plafond": {
+      "pattern": "plaster",
+      "base": "#e6e2d8",
+      "grime": 0.3
+    },
+    "zolder_muur": {
+      "pattern": "paint",
+      "base": "#e4e0d6",
+      "grime": 0.35
+    },
+    "zolder_vloer": {
+      "pattern": "planks",
+      "base": "#c28a50",
+      "grime": 0.3
+    },
+    "dak": {
+      "pattern": "plaster",
+      "base": "#e2ddd2",
+      "grime": 0.25
+    },
+    "balk": {
+      "pattern": "paint",
+      "base": "#e9e6de",
+      "grime": 0.2
+    },
+    "kozijn": {
+      "pattern": "paint",
+      "base": "#efede6",
+      "roughness": 0.5,
+      "grime": 0.15
+    },
+    "nachtglas": {
+      "pattern": "paint",
+      "base": "#1c2433",
+      "roughness": 0.05,
+      "emission": 0.25,
+      "grime": 0,
+      "cast_shadow": false
+    },
+    "lokaal_muur": {
+      "pattern": "plaster",
+      "base": "#e9e2cc",
+      "grime": 0.3
+    },
+    "lokaal_vloer": {
+      "pattern": "paint",
+      "base": "#4a4a4c",
+      "roughness": 0.4
+    },
+    "deur": {
+      "pattern": "paint",
+      "base": "#4f6f5c",
+      "roughness": 0.6,
+      "grime": 0.25
+    },
+    "tafelblad": {
+      "pattern": "planks",
+      "base": "#c49a6a",
+      "grime": 0.1
+    },
+    "tafel_frame": {
+      "pattern": "paint",
+      "base": "#e8e6e0",
+      "roughness": 0.45,
+      "grime": 0.15
+    },
+    "hal_muur": {
+      "pattern": "paint",
+      "base": "#eeeae2",
+      "grime": 0.25
+    },
+    "hal_vloer": {
+      "pattern": "marble",
+      "base": "#e8e4dc",
+      "accent": "#1f1f1f",
+      "grout": "#9a958c",
+      "tile_size": 0.3,
+      "grime": 0.2
+    },
+    "trap_muur": {
+      "pattern": "wainscot",
+      "base": "#eeeae2",
+      "accent": "#dfe5ec",
+      "motif": "#2e4f8f",
+      "motif_strength": 1,
+      "grout": "#c9cdd2",
+      "rail": "#f0eee8",
+      "tile_size": 0.14,
+      "wainscot_height": 1.4,
+      "grime": 0.25
+    },
+    "trap_vloer": {
+      "pattern": "paint",
+      "base": "#3a3d42",
+      "roughness": 0.35,
+      "grime": 0.2
+    },
+    "aula_muur": {
+      "pattern": "paint",
+      "base": "#8a8a8a",
+      "grime": 0.25,
+      "pbr": "Bricks059",
+      "pbr_scale": 1,
+      "pbr_mode": "full",
+      "plinth": false
+    },
+    "aula_vloer": {
+      "pattern": "paint",
+      "base": "#9a9ea2",
+      "roughness": 0.35,
+      "grime": 0.1,
+      "pbr": "Concrete034",
+      "pbr_scale": 2,
+      "pbr_strength": 0.5
+    },
+    "tuin_grind": {
+      "pattern": "paint",
+      "base": "#8a8a8a",
+      "roughness": 0.95,
+      "grime": 0.2,
+      "pbr": "Gravel022",
+      "pbr_scale": 1.2,
+      "pbr_mode": "full"
+    },
+    "tuin_muur": {
+      "pattern": "paint",
+      "base": "#8a8a8a",
+      "grime": 0.45,
+      "pbr": "Bricks059",
+      "pbr_scale": 1,
+      "pbr_mode": "full",
+      "plinth": false
+    }
+  },
+  "levels": [
+    {
+      "id": "kelder",
+      "index": -1,
+      "name": "Kelder",
+      "elevation": -4,
+      "height": 3.5,
+      "rooms": [
+        {
+          "id": "kelder_trappenhuis",
+          "type": "stairwell",
+          "rect": [7.25, 18.75, 11.5, 7.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Grote trap"
+        },
+        {
+          "id": "kelder_aula",
+          "type": "aula",
+          "rect": [7.25, 26.25, 11.5, 9.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Aula",
+          "height": 8.3,
+          "open_sides": [
+            "east"
+          ]
+        },
+        {
+          "id": "kelder_kantine",
+          "type": "canteen",
+          "rect": [18.75, 18.75, 5, 12],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Kantine",
+          "open_sides": [
+            "west",
+            "south"
+          ]
+        },
+        {
+          "id": "kelder_trap_balkon",
+          "type": "stairwell",
+          "rect": [18.75, 30.75, 5, 5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "open_sides": [
+            "west",
+            "north"
+          ],
+          "furnish": false
+        },
+        {
+          "id": "kelder_wenteltrap",
+          "type": "stairwell",
+          "rect": [3.5, 1.75, 3.75, 4],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Wenteltrap"
+        },
+        {
+          "id": "kelder_kluisjesgang",
+          "type": "lockers",
+          "rect": [7.25, 1.75, 16.5, 17],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Kluisjesgang"
+        },
+        {
+          "id": "kelder_kluisjesgang_2",
+          "type": "lockers",
+          "rect": [3.5, 5.75, 3.75, 20.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Kluisjesgang"
+        }
+      ],
+      "doors": [
+        {
+          "id": "kelder_open_trap_kantine",
+          "label": "",
+          "at": [18.75, 22.5],
+          "axis": "z",
+          "width": 3,
+          "height": 3,
+          "opening": true
+        },
+        {
+          "id": "kelder_open_trap_gang",
+          "label": "",
+          "at": [7.25, 22.5],
+          "axis": "z",
+          "width": 2.4,
+          "height": 2.8,
+          "opening": true
+        },
+        {
+          "id": "deur_kelder",
+          "label": "Deur",
+          "at": [19.95, 18.75],
+          "axis": "x",
+          "width": 2.5,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "deur_kelder_2",
+          "label": "Deur",
+          "at": [7.25, 3.75],
+          "axis": "z",
+          "width": 2.2,
+          "locked": false,
+          "opening": true
+        }
+      ],
+      "windows": [
+        {
+          "id": "kelder_raam_aula_w0",
+          "at": [7.25, 28.6],
+          "axis": "z",
+          "width": 1.5,
+          "sill": 4.9,
+          "top": 7.6
+        },
+        {
+          "id": "kelder_raam_aula_w1",
+          "at": [7.25, 31],
+          "axis": "z",
+          "width": 1.5,
+          "sill": 4.9,
+          "top": 7.6
+        },
+        {
+          "id": "kelder_raam_aula_w2",
+          "at": [7.25, 33.4],
+          "axis": "z",
+          "width": 1.5,
+          "sill": 4.9,
+          "top": 7.6
+        },
+        {
+          "id": "kelder_raam_aula_z0",
+          "at": [9.6, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 4.9,
+          "top": 7.6
+        },
+        {
+          "id": "kelder_raam_aula_z1",
+          "at": [13, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 4.9,
+          "top": 7.6
+        },
+        {
+          "id": "kelder_raam_aula_z2",
+          "at": [16.4, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 4.9,
+          "top": 7.6
+        }
+      ],
+      "lights": [],
+      "markers": [
+        {
+          "id": "kelder_kast_gang",
+          "type": "verstopplek",
+          "at": [6.7, 14],
+          "yaw": -90
+        },
+        {
+          "id": "kelder_kast_kantine",
+          "type": "verstopplek",
+          "at": [23.2, 21.5],
+          "yaw": 90
+        }
+      ]
+    },
+    {
+      "id": "begane_grond",
+      "index": 0,
+      "name": "Begane grond",
+      "elevation": 0,
+      "height": 4.3,
+      "rooms": [
+        {
+          "id": "hal_begane_grond",
+          "type": "hall",
+          "rect": [7.25, 1.75, 11.5, 14],
+          "wall": "hal_muur",
+          "floor": "hal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "gang_begane_grond",
+          "type": "corridor",
+          "rect": [7.25, 15.75, 16.5, 3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "trappenhuis_begane_grond",
+          "type": "stairwell",
+          "rect": [3.5, 1.75, 3.75, 4],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Wenteltrap"
+        },
+        {
+          "id": "gang_begane_grond_2",
+          "type": "corridor",
+          "rect": [18.75, 18.75, 5, 7.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "gang_begane_grond_3",
+          "type": "corridor",
+          "rect": [23.75, 20.75, 56.75, 3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "ruimte_begane_grond",
+          "type": "outdoor",
+          "rect": [-14.25, 6.5, 21.5, 6.25],
+          "wall": "tuin_muur",
+          "floor": "tuin_grind",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Meisjestuin",
+          "height": 2.6,
+          "garden": true
+        },
+        {
+          "id": "gang_begane_grond_4",
+          "type": "corridor",
+          "rect": [-10, -1.25, 28.75, 3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "ruimte_begane_grond_2",
+          "type": "teachers_room",
+          "rect": [-21.25, -8.25, 11.25, 13],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Lerarenkamer"
+        },
+        {
+          "id": "ruimte_begane_grond_3",
+          "type": "office",
+          "rect": [-10, -8.25, 8.75, 7],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Rector"
+        },
+        {
+          "id": "ruimte_begane_grond_3_2",
+          "type": "office",
+          "rect": [-1.25, -8.25, 8, 7],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Andere bestuurders"
+        },
+        {
+          "id": "ruimte_begane_grond_3_2_2",
+          "type": "office",
+          "rect": [6.75, -8.25, 12, 7],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Administratie"
+        },
+        {
+          "id": "lokaal_001",
+          "type": "classroom",
+          "rect": [35.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "001",
+          "name": "Lokaal 001",
+          "board": "east",
+          "subject": "nederlands"
+        },
+        {
+          "id": "lokaal_002",
+          "type": "classroom",
+          "rect": [43, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "002",
+          "name": "Lokaal 002",
+          "board": "east",
+          "subject": "frans"
+        },
+        {
+          "id": "lokaal_003",
+          "type": "classroom",
+          "rect": [50.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "003",
+          "name": "Lokaal 003",
+          "board": "east",
+          "subject": "engels"
+        },
+        {
+          "id": "lokaal_004",
+          "type": "classroom",
+          "rect": [58, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "004",
+          "name": "Lokaal 004",
+          "board": "east",
+          "subject": "engels"
+        },
+        {
+          "id": "lokaal_005",
+          "type": "classroom",
+          "rect": [65.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "005",
+          "name": "Lokaal 005",
+          "board": "east",
+          "subject": "duits"
+        },
+        {
+          "id": "lokaal_006",
+          "type": "classroom",
+          "rect": [73, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "006",
+          "name": "Lokaal 006",
+          "board": "east",
+          "subject": "duits"
+        },
+        {
+          "id": "trappenhuis_begane_grond_2",
+          "type": "stairwell",
+          "rect": [80.5, 13.25, 6.5, 10.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "ruimte_begane_grond_4",
+          "type": "library",
+          "rect": [23.75, 23.75, 31, 12],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Mediatheek"
+        },
+        {
+          "id": "ruimte_begane_grond_5",
+          "type": "gym",
+          "rect": [82.5, 27, 15.75, 10],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Gymzaal",
+          "height": 6.5
+        },
+        {
+          "id": "gang_begane_grond_5",
+          "type": "corridor",
+          "rect": [80.5, 27, 2, 8.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "lokaal_007",
+          "type": "classroom",
+          "rect": [54.75, 30.25, 8.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "009",
+          "name": "Lokaal 009",
+          "board": "east",
+          "subject": "nederlands"
+        },
+        {
+          "id": "lokaal_010",
+          "type": "classroom",
+          "rect": [63.25, 30.25, 8.75, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "008",
+          "name": "Lokaal 008",
+          "board": "west",
+          "subject": "frans"
+        },
+        {
+          "id": "ruimte_begane_grond_6",
+          "type": "commons",
+          "rect": [54.75, 23.75, 17.75, 6.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Bankjes"
+        },
+        {
+          "id": "ruimte_begane_grond_7",
+          "type": "room",
+          "rect": [72.5, 23.75, 10, 3.25],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Garderobe"
+        },
+        {
+          "id": "ruimte_begane_grond_8",
+          "type": "changing_room",
+          "rect": [73.5, 28.5, 7, 3.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Kleedkamer jongens"
+        },
+        {
+          "id": "ruimte_begane_grond_8_2",
+          "type": "changing_room",
+          "rect": [73.5, 32, 7, 3.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Kleedkamer meisjes"
+        },
+        {
+          "id": "ruimte_begane_grond_9",
+          "type": "storage",
+          "rect": [73.5, 27, 7, 1.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Materiaalhok"
+        },
+        {
+          "id": "ruimte_begane_grond_10",
+          "type": "toilet",
+          "rect": [80.5, 35.5, 2, 1.75],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "WC"
+        },
+        {
+          "id": "route_trappenhuis_0",
+          "type": "stairwell",
+          "rect": [7.25, 18.75, 11.5, 7.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "kelder_balkon",
+          "type": "corridor",
+          "rect": [18.75, 26.25, 5, 9.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Balkon",
+          "open_sides": [
+            "west"
+          ],
+          "balustrade": [
+            "west"
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "deur_begane_grond",
+          "label": "Hoofdingang",
+          "at": [18.75, 8.85],
+          "axis": "z",
+          "width": 1.4,
+          "locked": true,
+          "exit": true,
+          "key": "sleutel_hoofdingang",
+          "locked_message": "De hoofdingang zit van binnen op slot. Ergens ligt een sleutel.",
+          "material": "deur_groen"
+        },
+        {
+          "id": "deur_begane_grond_2",
+          "label": "Deur naar meisjestuin",
+          "at": [7.25, 11.75],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_3",
+          "label": "Deur",
+          "at": [-10, 0.25],
+          "axis": "z",
+          "width": 1.45,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_4",
+          "label": "Deur",
+          "at": [-4.26, 1.75],
+          "axis": "x",
+          "width": 2.18,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_5",
+          "label": "Deur",
+          "at": [-3.17, -1.25],
+          "axis": "x",
+          "width": 1.35,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_6",
+          "label": "Deur",
+          "at": [4.8, -1.25],
+          "axis": "x",
+          "width": 1.4,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_7",
+          "label": "Deur",
+          "at": [11.73, -1.25],
+          "axis": "x",
+          "width": 1.65,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_8",
+          "label": "Deur",
+          "at": [41.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_8_2",
+          "label": "Deur",
+          "at": [49.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_9",
+          "label": "Deur",
+          "at": [56.65, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_10",
+          "label": "Deur",
+          "at": [64.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_11",
+          "label": "Deur",
+          "at": [71.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_12",
+          "label": "Deur",
+          "at": [79, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_13",
+          "label": "Deur",
+          "at": [77.25, 23.75],
+          "axis": "x",
+          "width": 2.05,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_14",
+          "label": "Deur",
+          "at": [80.5, 22.2],
+          "axis": "z",
+          "width": 1.3,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_15",
+          "label": "Deur",
+          "at": [28.4, 23.75],
+          "axis": "x",
+          "width": 2.28,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_16",
+          "label": "Emergency deur",
+          "at": [82.5, 25.3],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_17",
+          "label": "Deur",
+          "at": [54.75, 25.6],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_18",
+          "label": "Deur",
+          "at": [61.15, 30.25],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_19",
+          "label": "Deur",
+          "at": [64.8, 30.25],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_20",
+          "label": "Deur",
+          "at": [72.5, 25.75],
+          "axis": "z",
+          "width": 1.7,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_21",
+          "label": "Deur",
+          "at": [80.5, 33.8],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_begane_grond_22",
+          "label": "Deur",
+          "at": [80.5, 30.25],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "route_opening_trap_0",
+          "label": "",
+          "at": [13, 18.75],
+          "axis": "x",
+          "width": 11,
+          "height": 3.4,
+          "opening": true
+        },
+        {
+          "id": "route_boog_hal",
+          "label": "",
+          "at": [13, 15.75],
+          "axis": "x",
+          "width": 3,
+          "height": 3.2,
+          "opening": true
+        },
+        {
+          "id": "deur_begane_grond_23",
+          "label": "Deur",
+          "at": [7.25, 3.58],
+          "axis": "z",
+          "width": 1.65,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "route_boog_hal_2",
+          "label": "",
+          "at": [17.05, 15.75],
+          "axis": "x",
+          "width": 3.39,
+          "height": 3.2,
+          "opening": true
+        },
+        {
+          "id": "route_boog_hal_3",
+          "label": "",
+          "at": [9, 15.75],
+          "axis": "x",
+          "width": 3.4,
+          "height": 3.2,
+          "opening": true
+        },
+        {
+          "id": "deur_begane_grond_24",
+          "label": "Deur",
+          "at": [23.75, 29.38],
+          "axis": "z",
+          "width": 2.15,
+          "locked": true,
+          "swing": -1
+        },
+        {
+          "id": "school_0_deur_hal_bestuur",
+          "label": "Deur naar de bestuursgang",
+          "at": [15.73, 1.75],
+          "axis": "x",
+          "width": 2.15,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "school_0_opening_gang_trap",
+          "label": "",
+          "at": [21.25, 18.75],
+          "axis": "x",
+          "width": 4.5,
+          "height": 3.4,
+          "opening": true
+        },
+        {
+          "id": "school_0_opening_gang_lang",
+          "label": "",
+          "at": [23.75, 22.25],
+          "axis": "z",
+          "width": 2.8,
+          "height": 3.4,
+          "opening": true
+        },
+        {
+          "id": "school_0_opening_gang_gym",
+          "label": "",
+          "at": [81.5, 27],
+          "axis": "x",
+          "width": 1.6,
+          "height": 2.6,
+          "opening": true
+        },
+        {
+          "id": "school_0_deur_gymzaal",
+          "label": "Gymzaal",
+          "at": [82.5, 31.5],
+          "axis": "z",
+          "width": 1.8,
+          "locked": false,
+          "swing": -1
+        },
+        {
+          "id": "school_0_deur_materiaalhok",
+          "label": "Materiaalhok",
+          "at": [80.5, 27.75],
+          "axis": "z",
+          "width": 0.9,
+          "locked": false
+        },
+        {
+          "id": "school_0_deur_wc",
+          "label": "WC",
+          "at": [81.5, 35.5],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_0_deur_hal_bestuur_2",
+          "label": "Deur naar de bestuursgang",
+          "at": [10.25, 1.75],
+          "axis": "x",
+          "width": 2.1,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "kelder_open_gang_balkon",
+          "label": "",
+          "at": [21.25, 26.25],
+          "axis": "x",
+          "width": 4.5,
+          "height": 3.4,
+          "opening": true
+        }
+      ],
+      "windows": [
+        {
+          "at": [20.35, 15.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [22.5, 15.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 14.6],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 3.2],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 5.2],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 7.3],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 10.55],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [18.75, 12.65],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [7.25, 7.45],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [7.25, 10],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [82.5, 33.8],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "at": [82.5, 34.85],
+          "axis": "z",
+          "width": 0.8,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_0_0",
+          "at": [37, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_0_1",
+          "at": [39.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_0_2",
+          "at": [41.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_1_0",
+          "at": [44.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_1_1",
+          "at": [46.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_1_2",
+          "at": [49, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_2_0",
+          "at": [52, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_2_1",
+          "at": [54.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_2_2",
+          "at": [56.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_3_0",
+          "at": [59.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_3_1",
+          "at": [61.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_3_2",
+          "at": [64, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_4_0",
+          "at": [67, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_4_1",
+          "at": [69.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_4_2",
+          "at": [71.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_5_0",
+          "at": [74.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_5_1",
+          "at": [76.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_5_2",
+          "at": [79, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_0",
+          "at": [56.6, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_1",
+          "at": [59, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_2",
+          "at": [61.4, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_3",
+          "at": [65.3, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_4",
+          "at": [67.65, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_zuid_5",
+          "at": [70, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_0",
+          "at": [26, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_1",
+          "at": [28.7, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_2",
+          "at": [31.4, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_3",
+          "at": [34.1, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_4",
+          "at": [36.8, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_5",
+          "at": [39.5, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_6",
+          "at": [42.2, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_7",
+          "at": [44.9, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_8",
+          "at": [47.6, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_9",
+          "at": [50.3, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_mediatheek_10",
+          "at": [53, 35.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 0.95,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_gang_n_0",
+          "at": [26.5, 20.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_gang_n_1",
+          "at": [29.5, 20.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_gang_n_2",
+          "at": [32.5, 20.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.9
+        },
+        {
+          "id": "school_0_raam_trap_oost_0",
+          "at": [87, 15.6],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.6
+        },
+        {
+          "id": "school_0_raam_trap_oost_1",
+          "at": [87, 18.8],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.6
+        },
+        {
+          "at": [18.75, 0.2],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.8
+        }
+      ],
+      "lights": [
+        {
+          "id": "school_0_lamp_mediatheek_0",
+          "at": [28.5, 27, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": true,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_1",
+          "at": [28.5, 32.5, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": false,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_2",
+          "at": [36, 27, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": false,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_3",
+          "at": [36, 32.5, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": true,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_4",
+          "at": [43.5, 27, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": false,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_5",
+          "at": [43.5, 32.5, 4.28],
+          "rot": 0,
+          "state": "flicker",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": false,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_6",
+          "at": [51, 27, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": true,
+          "color": "#f3efe6"
+        },
+        {
+          "id": "school_0_lamp_mediatheek_7",
+          "at": [51, 32.5, 4.28],
+          "rot": 0,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.2,
+          "range": 8,
+          "shadow": false,
+          "color": "#f3efe6"
+        }
+      ],
+      "markers": [
+        {
+          "id": "beeld_begane_grond",
+          "type": "beeld",
+          "at": [9.25, 4.25]
+        },
+        {
+          "id": "beeld_begane_grond_2",
+          "type": "beeld",
+          "at": [9.25, 6.25]
+        },
+        {
+          "id": "beeld_begane_grond_2_2",
+          "type": "beeld",
+          "at": [9.25, 8.5]
+        },
+        {
+          "id": "beeld_begane_grond_2_2_2",
+          "type": "beeld",
+          "at": [9.25, 10.75]
+        },
+        {
+          "id": "beeld_begane_grond_2_2_2_2",
+          "type": "beeld",
+          "at": [9.25, 13]
+        },
+        {
+          "id": "beeld_begane_grond_2_2_2_2_2",
+          "type": "beeld",
+          "at": [17.75, 2.75]
+        },
+        {
+          "id": "route_sleutel_hoofdingang",
+          "type": "sleutel",
+          "at": [-3.88, -5.8],
+          "key": "sleutel_hoofdingang",
+          "label": "Sleutel van de hoofdingang"
+        },
+        {
+          "id": "route_kast_0_0",
+          "type": "verstopplek",
+          "at": [40.77, 23.2],
+          "yaw": 0
+        },
+        {
+          "id": "route_kast_0_1",
+          "type": "verstopplek",
+          "at": [63.47, 23.2],
+          "yaw": 0
+        },
+        {
+          "id": "school_0_kast_mediatheek_0",
+          "type": "verstopplek",
+          "at": [24.4, 30],
+          "yaw": -90
+        },
+        {
+          "id": "school_0_kast_mediatheek_1",
+          "type": "verstopplek",
+          "at": [54.1, 27],
+          "yaw": 90
+        },
+        {
+          "id": "school_0_kast_bankjes",
+          "type": "verstopplek",
+          "at": [71.9, 28.5],
+          "yaw": 90
+        },
+        {
+          "id": "school_0_kast_gym",
+          "type": "verstopplek",
+          "at": [81.95, 29],
+          "yaw": 90
+        },
+        {
+          "id": "school_0_kast_lerarenkamer",
+          "type": "verstopplek",
+          "at": [-20.6, -2],
+          "yaw": -90
+        }
+      ]
+    },
+    {
+      "id": "eerste",
+      "index": 1,
+      "name": "1e verdieping",
+      "elevation": 4.6,
+      "height": 3.9,
+      "rooms": [
+        {
+          "id": "school_1_gang",
+          "type": "corridor",
+          "rect": [18.75, 20.75, 61.75, 3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_1_trappenhuis_oost",
+          "type": "stairwell",
+          "rect": [80.5, 13.25, 6.5, 10.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_1_lokaal_101",
+          "type": "classroom",
+          "rect": [35.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "101",
+          "name": "Lokaal 101",
+          "board": "east",
+          "subject": "natuurkunde"
+        },
+        {
+          "id": "school_1_lokaal_102",
+          "type": "classroom",
+          "rect": [43, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "102",
+          "name": "Lokaal 102",
+          "board": "east",
+          "subject": "klassieke_talen"
+        },
+        {
+          "id": "school_1_lokaal_103",
+          "type": "classroom",
+          "rect": [50.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "103",
+          "name": "Lokaal 103",
+          "board": "east",
+          "subject": "klassieke_talen"
+        },
+        {
+          "id": "school_1_lokaal_104",
+          "type": "classroom",
+          "rect": [58, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "104",
+          "name": "Lokaal 104",
+          "board": "east",
+          "subject": "klassieke_talen"
+        },
+        {
+          "id": "school_1_lokaal_105",
+          "type": "classroom",
+          "rect": [65.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "105",
+          "name": "Lokaal 105",
+          "board": "east",
+          "subject": "nederlands"
+        },
+        {
+          "id": "school_1_lokaal_106",
+          "type": "classroom",
+          "rect": [73, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "106",
+          "name": "Lokaal 106",
+          "board": "east",
+          "subject": "nederlands"
+        },
+        {
+          "id": "school_1_gang_practicum",
+          "type": "corridor",
+          "rect": [61.25, 23.75, 4, 6.5],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_1_107",
+          "type": "storage",
+          "rect": [54.75, 23.75, 6.5, 6.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Practicumvoorbereiding"
+        },
+        {
+          "id": "school_1_lokaal_108",
+          "type": "classroom",
+          "rect": [65.25, 23.75, 7.25, 6.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "112",
+          "name": "Lokaal 112",
+          "board": "north"
+        },
+        {
+          "id": "school_1_lokaal_109",
+          "type": "classroom",
+          "rect": [54.75, 30.25, 8.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "113",
+          "name": "Lokaal 113",
+          "board": "east"
+        },
+        {
+          "id": "school_1_lokaal_111",
+          "type": "classroom",
+          "rect": [63.25, 30.25, 8.75, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "111",
+          "name": "Lokaal 111",
+          "board": "west",
+          "subject": "natuurkunde"
+        },
+        {
+          "id": "school_1_trappenhuis_west",
+          "type": "stairwell",
+          "rect": [3.5, 1.75, 3.75, 4],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Wenteltrap"
+        },
+        {
+          "id": "route_trapportaal_1",
+          "type": "stairwell",
+          "rect": [7.25, 16.5, 11.5, 9.75],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "v1_school_2_gang_noord",
+          "type": "corridor",
+          "rect": [7.25, 12.75, 11.75, 3.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "v1_school_2_gang_verbinding",
+          "type": "corridor",
+          "rect": [18.75, 12.75, 3.25, 8],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "v1_gang_tweede",
+          "type": "corridor",
+          "rect": [7.25, -1, 3, 13.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "v1_gang_tweede_2",
+          "type": "corridor",
+          "rect": [10.25, -1, 10.5, 1.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "v1_lokaal_207",
+          "type": "classroom",
+          "rect": [3.5, -6.5, 11.75, 5.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "109",
+          "note": "Links bord, bij de ramen bureau docent en dan weer tafeltjes en stoelen\n",
+          "board": "west",
+          "desk": "north",
+          "subject": "scheikunde"
+        },
+        {
+          "id": "v1_lokaal_207_2",
+          "type": "classroom",
+          "rect": [10.25, 0.75, 8, 6],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "108",
+          "board": "south"
+        },
+        {
+          "id": "v1_lokaal_208_2",
+          "type": "classroom",
+          "rect": [10.25, 6.75, 8, 6],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "107",
+          "board": "north"
+        },
+        {
+          "id": "school_1_toiletten",
+          "type": "toilet",
+          "rect": [22, 12.75, 6, 4.5],
+          "wall": "lokaal_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Toiletten"
+        },
+        {
+          "id": "gang_eerste",
+          "type": "corridor",
+          "rect": [3.5, -1, 3.75, 1.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "lokaal_110",
+          "type": "classroom",
+          "rect": [17, -6.5, 9.75, 5.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "110",
+          "note": "Links bord bij raam docent kasten rechts"
+        },
+        {
+          "id": "lokaal_114",
+          "type": "classroom",
+          "rect": [-10, -6.5, 13.5, 7.25],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "",
+          "name": "Betalab",
+          "note": "geen normale stoelen en banken en geen bord"
+        }
+      ],
+      "doors": [
+        {
+          "id": "school_1_opening_gang",
+          "label": "",
+          "at": [26.25, 20.75],
+          "axis": "x",
+          "width": 2.4,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "school_1_deur_trappenhuis_oost",
+          "label": "Deur",
+          "at": [80.5, 22.2],
+          "axis": "z",
+          "width": 1.3,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_101",
+          "label": "Deur",
+          "at": [41.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_102",
+          "label": "Deur",
+          "at": [49.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_103",
+          "label": "Deur",
+          "at": [56.65, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_104",
+          "label": "Deur",
+          "at": [64.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_105",
+          "label": "Deur",
+          "at": [71.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_106",
+          "label": "Deur",
+          "at": [79, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_opening_practicum",
+          "label": "",
+          "at": [63.25, 23.75],
+          "axis": "x",
+          "width": 3,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "school_1_deur_107",
+          "label": "Practicumvoorbereiding",
+          "at": [61.25, 27],
+          "axis": "z",
+          "width": 0.9,
+          "locked": true,
+          "locked_message": "Op slot. Op de deur hangt een bordje met een gevarendriehoek."
+        },
+        {
+          "id": "school_1_deur_108",
+          "label": "Deur",
+          "at": [65.25, 27],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_109",
+          "label": "Deur",
+          "at": [62.2, 30.25],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_1_deur_111",
+          "label": "Deur",
+          "at": [64.3, 30.25],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "v1_school_2_opening_portaal",
+          "label": "",
+          "at": [12.9, 16.5],
+          "axis": "x",
+          "width": 11.4,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "v1_school_2_opening_noord",
+          "label": "",
+          "at": [18.75, 14.63],
+          "axis": "z",
+          "width": 3.75,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "v1_school_2_opening_gang",
+          "label": "",
+          "at": [20.35, 20.75],
+          "axis": "x",
+          "width": 3.2,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "v1_deur_tweede",
+          "label": "Deur",
+          "at": [7.98, 12.75],
+          "axis": "x",
+          "width": 1.45,
+          "locked": false
+        },
+        {
+          "id": "v1_deur_tweede_2",
+          "label": "Deur",
+          "at": [9.55, 12.75],
+          "axis": "x",
+          "width": 1.48,
+          "locked": false,
+          "hinge": "end"
+        },
+        {
+          "id": "v1_deur_tweede_3",
+          "label": "Deur",
+          "at": [10.25, -0.15],
+          "axis": "z",
+          "width": 1.7,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "v1_deur_tweede_4",
+          "label": "Deur",
+          "at": [13.8, -1],
+          "axis": "x",
+          "width": 1.15,
+          "locked": false,
+          "swing": -1
+        },
+        {
+          "id": "v1_deur_tweede_6",
+          "label": "Deur",
+          "at": [10.25, 2.25],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "v1_deur_tweede_7",
+          "label": "Deur",
+          "at": [10.25, 11.05],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "v1_deur_tweede_8",
+          "label": "Deur",
+          "at": [7.25, 3.75],
+          "axis": "z",
+          "width": 1.8,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "school_1_deur_toiletten",
+          "label": "Toiletten",
+          "at": [22, 15.25],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_eerste",
+          "label": "Deur",
+          "at": [7.25, -0.15],
+          "axis": "z",
+          "width": 1.7,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "deur_eerste_2",
+          "label": "Deur",
+          "at": [3.5, -0.15],
+          "axis": "z",
+          "width": 1.7,
+          "locked": false
+        },
+        {
+          "id": "v1_deur_tweede_4_2",
+          "label": "Deur",
+          "at": [19.45, -1],
+          "axis": "x",
+          "width": 1.23,
+          "locked": false,
+          "swing": -1
+        }
+      ],
+      "windows": [
+        {
+          "id": "school_1_raam_gang_n_0",
+          "at": [29.6, 20.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_1_raam_gang_n_1",
+          "at": [32.6, 20.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_1_raam_trap_oost_0",
+          "at": [87, 15.6],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.4
+        },
+        {
+          "id": "school_1_raam_trap_oost_1",
+          "at": [87, 18.8],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.4
+        },
+        {
+          "id": "school_1_raam_0_0",
+          "at": [37, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_0_1",
+          "at": [39.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_0_2",
+          "at": [41.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_1_0",
+          "at": [44.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_1_1",
+          "at": [46.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_1_2",
+          "at": [49, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_2_0",
+          "at": [52, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_2_1",
+          "at": [54.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_2_2",
+          "at": [56.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_3_0",
+          "at": [59.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_3_1",
+          "at": [61.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_3_2",
+          "at": [64, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_4_0",
+          "at": [67, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_4_1",
+          "at": [69.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_4_2",
+          "at": [71.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_5_0",
+          "at": [74.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_5_1",
+          "at": [76.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_5_2",
+          "at": [79, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_aula_binnen_0",
+          "at": [26, 23.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.2
+        },
+        {
+          "id": "school_1_raam_aula_binnen_1",
+          "at": [34, 23.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.2
+        },
+        {
+          "id": "school_1_raam_aula_binnen_2",
+          "at": [38, 23.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.2
+        },
+        {
+          "id": "school_1_raam_aula_binnen_3",
+          "at": [42, 23.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.2
+        },
+        {
+          "id": "school_1_raam_aula_binnen_4",
+          "at": [51, 23.75],
+          "axis": "x",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.2
+        },
+        {
+          "id": "school_1_raam_aula_zuid_0",
+          "at": [27, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_zuid_1",
+          "at": [32, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_zuid_2",
+          "at": [37, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_zuid_3",
+          "at": [42, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_zuid_4",
+          "at": [47, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_zuid_5",
+          "at": [52, 35.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_west_0",
+          "at": [23.75, 27],
+          "axis": "z",
+          "width": 1.6,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_west_1",
+          "at": [23.75, 31],
+          "axis": "z",
+          "width": 1.6,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_aula_west_2",
+          "at": [23.75, 34],
+          "axis": "z",
+          "width": 1.6,
+          "sill": 1.4,
+          "top": 6.8
+        },
+        {
+          "id": "school_1_raam_zuid_0",
+          "at": [56.6, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_zuid_1",
+          "at": [59, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_zuid_2",
+          "at": [61.4, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_zuid_3",
+          "at": [65.3, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_zuid_4",
+          "at": [67.65, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_zuid_5",
+          "at": [70, 37.75],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_108_0",
+          "at": [72.5, 25.6],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_1_raam_108_1",
+          "at": [72.5, 28.4],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "at": [20.45, 12.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [7.25, 10.45],
+          "axis": "z",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [7.25, 7.35],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [4.9, -6.5],
+          "axis": "x",
+          "width": 1.3,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [6.95, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [11.05, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [13.3, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 1.9],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 3.8],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 5.7],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 7.9],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 9.95],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 11.75],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [19.5, 0.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.3, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [20.2, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [22.1, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [-6.2, 0.75],
+          "axis": "x",
+          "width": 1.9,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [-0.45, 0.75],
+          "axis": "x",
+          "width": 1.9,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [-0.25, -6.5],
+          "axis": "x",
+          "width": 1.9,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [-6.3, -6.5],
+          "axis": "x",
+          "width": 1.9,
+          "sill": 1,
+          "top": 3.4
+        }
+      ],
+      "lights": [],
+      "markers": [
+        {
+          "id": "school_1_kast_gang_0",
+          "type": "verstopplek",
+          "at": [38, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_1_kast_gang_1",
+          "type": "verstopplek",
+          "at": [60.5, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_1_kast_gang_2",
+          "type": "verstopplek",
+          "at": [75.5, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_1_kast_109",
+          "type": "verstopplek",
+          "at": [55.4, 36.8],
+          "yaw": -90
+        },
+        {
+          "id": "v1_school_2_kast_noord",
+          "type": "verstopplek",
+          "at": [11, 13.25],
+          "yaw": 180
+        },
+        {
+          "id": "v1_school_2_kast_verbinding",
+          "type": "verstopplek",
+          "at": [22.75, 13.5],
+          "yaw": 90
+        },
+        {
+          "id": "v1_beeld_tweede",
+          "type": "beeld",
+          "at": [7.75, 16]
+        },
+        {
+          "id": "v1_verstopplek_tweede",
+          "type": "verstopplek",
+          "at": [24.25, -5.75],
+          "yaw": 0
+        },
+        {
+          "id": "sleutel_eerste",
+          "type": "sleutel",
+          "at": [-8.75, -5.25],
+          "key": "sleutel",
+          "label": "Sleutel"
+        }
+      ]
+    },
+    {
+      "id": "tweede",
+      "index": 2,
+      "name": "2e verdieping",
+      "elevation": 8.8,
+      "height": 3.9,
+      "rooms": [
+        {
+          "id": "school_2_gang",
+          "type": "corridor",
+          "rect": [18.75, 20.75, 61.75, 3],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "route_trapportaal_2",
+          "type": "stairwell",
+          "rect": [7.25, 16.5, 11.5, 9.75],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "route_toren_2",
+          "type": "stairwell",
+          "rect": [22, 12.75, 6, 4.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "note": "Torenkamer met de wenteltrap naar de examenzolder"
+        },
+        {
+          "id": "school_2_gang_noord",
+          "type": "corridor",
+          "rect": [7.25, 12.75, 11.75, 3.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_2_gang_verbinding",
+          "type": "corridor",
+          "rect": [18.75, 12.75, 3.25, 8],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_2_trappenhuis_oost",
+          "type": "stairwell",
+          "rect": [80.5, 13.25, 6.5, 10.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "school_2_lokaal_201",
+          "type": "classroom",
+          "rect": [35.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "201",
+          "name": "Lokaal 201",
+          "board": "east",
+          "subject": "economie"
+        },
+        {
+          "id": "school_2_lokaal_202",
+          "type": "classroom",
+          "rect": [43, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "202",
+          "name": "Lokaal 202",
+          "board": "east",
+          "subject": "aardrijkskunde"
+        },
+        {
+          "id": "school_2_lokaal_203",
+          "type": "classroom",
+          "rect": [50.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "203",
+          "name": "Lokaal 203",
+          "board": "east",
+          "subject": "aardrijkskunde"
+        },
+        {
+          "id": "school_2_lokaal_204",
+          "type": "classroom",
+          "rect": [58, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "204",
+          "name": "Lokaal 204",
+          "board": "east",
+          "subject": "geschiedenis"
+        },
+        {
+          "id": "school_2_lokaal_205",
+          "type": "classroom",
+          "rect": [65.5, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "205",
+          "name": "Lokaal 205",
+          "board": "east",
+          "subject": "geschiedenis"
+        },
+        {
+          "id": "school_2_lokaal_206",
+          "type": "classroom",
+          "rect": [73, 13.25, 7.5, 7.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "206",
+          "name": "Lokaal 206",
+          "board": "east",
+          "subject": "filosofie"
+        },
+        {
+          "id": "gang_tweede",
+          "type": "corridor",
+          "rect": [7.25, -1, 3, 13.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "gang_tweede_2",
+          "type": "corridor",
+          "rect": [10.25, -1, 3, 1.75],
+          "wall": "gang_muur",
+          "floor": "gang_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          }
+        },
+        {
+          "id": "lokaal_207",
+          "type": "classroom",
+          "rect": [10.25, -6.5, 8, 5.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "209",
+          "note": "Links bord, bij de ramen bureau docent en dan weer tafeltjes en stoelen\n",
+          "board": "west",
+          "desk": "north"
+        },
+        {
+          "id": "lokaal_208",
+          "type": "classroom",
+          "rect": [3.5, -6.5, 6.75, 5.5],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "210",
+          "note": "Bord rechts, bureau bij ramen, nu maar in het midden 3 tafeltjes ipv 4",
+          "board": "east",
+          "desk": "north",
+          "middle": 3
+        },
+        {
+          "id": "lokaal_207_2",
+          "type": "classroom",
+          "rect": [10.25, 0.75, 8, 6],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "208",
+          "board": "south"
+        },
+        {
+          "id": "lokaal_208_2",
+          "type": "classroom",
+          "rect": [10.25, 6.75, 8, 6],
+          "wall": "lokaal_muur",
+          "floor": "lokaal_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "number": "207",
+          "board": "north"
+        },
+        {
+          "id": "school_2_trappenhuis_west",
+          "type": "stairwell",
+          "rect": [3.5, 1.75, 3.75, 4],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "name": "Wenteltrap"
+        }
+      ],
+      "doors": [
+        {
+          "id": "route_grote_deur",
+          "label": "Grote deur",
+          "at": [22, 15.25],
+          "axis": "z",
+          "width": 1.95,
+          "height": 2.7
+        },
+        {
+          "id": "school_2_opening_portaal",
+          "label": "",
+          "at": [12.9, 16.5],
+          "axis": "x",
+          "width": 11.4,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "school_2_opening_noord",
+          "label": "",
+          "at": [18.75, 14.63],
+          "axis": "z",
+          "width": 3.75,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "school_2_opening_gang",
+          "label": "",
+          "at": [20.35, 20.75],
+          "axis": "x",
+          "width": 3.2,
+          "height": 2.9,
+          "opening": true
+        },
+        {
+          "id": "school_2_deur_trappenhuis_oost",
+          "label": "Deur",
+          "at": [80.5, 22.2],
+          "axis": "z",
+          "width": 1.3,
+          "locked": false,
+          "swing": -1
+        },
+        {
+          "id": "school_2_deur_201",
+          "label": "Deur",
+          "at": [41.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_2_deur_202",
+          "label": "Deur",
+          "at": [49.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_2_deur_203",
+          "label": "Deur",
+          "at": [56.65, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_2_deur_204",
+          "label": "Deur",
+          "at": [64.15, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_2_deur_205",
+          "label": "Deur",
+          "at": [71.6, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "school_2_deur_206",
+          "label": "Deur",
+          "at": [79, 20.75],
+          "axis": "x",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_tweede",
+          "label": "Deur",
+          "at": [7.98, 12.75],
+          "axis": "x",
+          "width": 1.45,
+          "locked": false
+        },
+        {
+          "id": "deur_tweede_2",
+          "label": "Deur",
+          "at": [9.55, 12.75],
+          "axis": "x",
+          "width": 1.48,
+          "locked": false,
+          "hinge": "end"
+        },
+        {
+          "id": "deur_tweede_3",
+          "label": "Deur",
+          "at": [10.25, 0],
+          "axis": "z",
+          "width": 2,
+          "locked": false,
+          "opening": true
+        },
+        {
+          "id": "deur_tweede_4",
+          "label": "Deur",
+          "at": [11.78, -1],
+          "axis": "x",
+          "width": 1.15,
+          "locked": false,
+          "swing": -1
+        },
+        {
+          "id": "deur_tweede_5",
+          "label": "Deur",
+          "at": [8.65, -1],
+          "axis": "x",
+          "width": 1,
+          "locked": false,
+          "swing": -1
+        },
+        {
+          "id": "deur_tweede_6",
+          "label": "Deur",
+          "at": [10.25, 2.25],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_tweede_7",
+          "label": "Deur",
+          "at": [10.25, 11.05],
+          "axis": "z",
+          "width": 1,
+          "locked": false
+        },
+        {
+          "id": "deur_tweede_8",
+          "label": "Deur",
+          "at": [7.25, 3.75],
+          "axis": "z",
+          "width": 1.8,
+          "locked": false,
+          "opening": true
+        }
+      ],
+      "windows": [
+        {
+          "id": "school_2_raam_trap_oost_0",
+          "at": [87, 15.6],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.4
+        },
+        {
+          "id": "school_2_raam_trap_oost_1",
+          "at": [87, 18.8],
+          "axis": "z",
+          "width": 1.3,
+          "sill": 1.2,
+          "top": 3.4
+        },
+        {
+          "id": "school_2_raam_0_0",
+          "at": [37, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_0_1",
+          "at": [39.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_0_2",
+          "at": [41.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_1_0",
+          "at": [44.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_1_1",
+          "at": [46.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_1_2",
+          "at": [49, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_2_0",
+          "at": [52, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_2_1",
+          "at": [54.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_2_2",
+          "at": [56.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_3_0",
+          "at": [59.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_3_1",
+          "at": [61.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_3_2",
+          "at": [64, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_4_0",
+          "at": [67, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_4_1",
+          "at": [69.25, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_4_2",
+          "at": [71.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_5_0",
+          "at": [74.5, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_5_1",
+          "at": [76.75, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_5_2",
+          "at": [79, 13.25],
+          "axis": "x",
+          "width": 1.5,
+          "sill": 0.95,
+          "top": 3.5
+        },
+        {
+          "id": "school_2_raam_gang_z_0",
+          "at": [25.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_1",
+          "at": [28.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_2",
+          "at": [31.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_3",
+          "at": [34.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_4",
+          "at": [37.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_5",
+          "at": [40.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_6",
+          "at": [43.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_7",
+          "at": [46.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_8",
+          "at": [49.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_9",
+          "at": [52.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_10",
+          "at": [55.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_11",
+          "at": [58.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_12",
+          "at": [61.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_13",
+          "at": [64.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_14",
+          "at": [67.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_15",
+          "at": [70.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_16",
+          "at": [73.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_17",
+          "at": [76.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "id": "school_2_raam_gang_z_18",
+          "at": [79.5, 23.75],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.3
+        },
+        {
+          "at": [20.45, 12.75],
+          "axis": "x",
+          "width": 2,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [7.25, 10.45],
+          "axis": "z",
+          "width": 1.6,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [7.25, 7.35],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [4.55, -6.5],
+          "axis": "x",
+          "width": 1.3,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [6.65, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [9, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [11.55, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [13.45, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [15.35, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [17.25, -6.5],
+          "axis": "x",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 1.9],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 3.8],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 5.7],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 7.9],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 9.95],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        },
+        {
+          "at": [18.25, 11.75],
+          "axis": "z",
+          "width": 1.4,
+          "sill": 1,
+          "top": 3.4
+        }
+      ],
+      "lights": [],
+      "markers": [
+        {
+          "id": "school_2_kast_gang_0",
+          "type": "verstopplek",
+          "at": [38, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_2_kast_gang_1",
+          "type": "verstopplek",
+          "at": [60.5, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_2_kast_gang_2",
+          "type": "verstopplek",
+          "at": [75.5, 21.3],
+          "yaw": 180
+        },
+        {
+          "id": "school_2_kast_noord",
+          "type": "verstopplek",
+          "at": [11, 13.25],
+          "yaw": 180
+        },
+        {
+          "id": "school_2_kast_verbinding",
+          "type": "verstopplek",
+          "at": [22.75, 13.5],
+          "yaw": 90
+        },
+        {
+          "id": "beeld_tweede",
+          "type": "beeld",
+          "at": [7.75, 16]
+        },
+        {
+          "id": "sleutel_tweede",
+          "type": "sleutel",
+          "at": [17.25, 7.5],
+          "key": "sleutel",
+          "label": "Sleutel"
+        },
+        {
+          "id": "verstopplek_tweede",
+          "type": "verstopplek",
+          "at": [17.5, -1.75],
+          "yaw": 0
+        }
+      ]
+    },
+    {
+      "id": "zolder",
+      "index": 3,
+      "name": "Examenzolder",
+      "elevation": 13,
+      "height": 3.8,
+      "rooms": [
+        {
+          "id": "examenzolder",
+          "type": "exam_attic",
+          "rect": [0, 9.75, 22, 11],
+          "wall": "zolder_muur",
+          "floor": "zolder_vloer",
+          "ceiling": {
+            "type": "pitched",
+            "ridge_axis": "x",
+            "knee_height": 1,
+            "ridge_height": 5,
+            "material": "dak",
+            "beam_material": "balk",
+            "beams": true,
+            "beam_spacing": 2.5,
+            "tie_height": 0.4,
+            "skylights": {
+              "sides": [
+                "north",
+                "south"
+              ],
+              "every": 2,
+              "size": [0.9, 1.4],
+              "at": 0.4
+            }
+          },
+          "props": [
+            {
+              "type": "exam_desks",
+              "area": [-1.0499999999999998, 15.15, 15, 6],
+              "spacing": [1.6, 2],
+              "jitter": 0.05,
+              "fallen": 0.03,
+              "seed": 1907,
+              "facing": "east"
+            }
+          ]
+        },
+        {
+          "id": "route_toren_zolder",
+          "type": "stairwell",
+          "rect": [22, 12.75, 6, 4.5],
+          "wall": "trap_muur",
+          "floor": "trap_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "height": 3.2
+        },
+        {
+          "id": "route_berging_zolder",
+          "type": "room",
+          "rect": [-4, 12.15, 4, 4],
+          "wall": "lokaal_muur",
+          "floor": "zolder_vloer",
+          "ceiling": {
+            "type": "flat",
+            "material": "plafond"
+          },
+          "height": 2.6,
+          "note": "Bergruimte achter de achterdeur"
+        }
+      ],
+      "doors": [
+        {
+          "id": "zolderdeur",
+          "label": "Zolderdeur",
+          "at": [22, 14.25],
+          "axis": "z",
+          "locked": true,
+          "kickable": true,
+          "kicks": 4
+        },
+        {
+          "id": "achterdeur",
+          "label": "Achterdeur",
+          "at": [0, 14.15],
+          "axis": "z",
+          "locked": true,
+          "locked_message": "De achterdeur zit op slot. Het is stil erachter. Te stil."
+        }
+      ],
+      "windows": [],
+      "lights": [
+        {
+          "at": [3.5, 15.25, 2.44],
+          "rot": 90,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.6,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [8.5, 15.25, 2.44],
+          "rot": 90,
+          "state": "flicker",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.6,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [13.5, 15.25, 2.44],
+          "rot": 90,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.6,
+          "color": "#eef2ff"
+        },
+        {
+          "at": [18.5, 15.25, 2.44],
+          "rot": 90,
+          "state": "on",
+          "group": "blackout",
+          "fixture": "tube",
+          "energy": 1.6,
+          "color": "#eef2ff"
+        }
+      ],
+      "markers": [
+        {
+          "id": "route_kast_zolder",
+          "type": "verstopplek",
+          "at": [0.7, 17.75],
+          "yaw": -90
+        }
+      ]
+    }
+  ],
+  "stairs": [
+    {
+      "id": "grote_trap",
+      "type": "switchback",
+      "level": "begane_grond",
+      "to": "eerste",
+      "rect": [7.25, 18.75, 11.5, 7.5],
+      "start": "north"
+    },
+    {
+      "id": "route_grote_trap_1",
+      "type": "switchback",
+      "level": "eerste",
+      "to": "tweede",
+      "rect": [7.25, 18.75, 11.5, 7.5],
+      "start": "north"
+    },
+    {
+      "id": "route_wenteltrap",
+      "type": "spiral",
+      "level": "tweede",
+      "to": "zolder",
+      "rect": [23.75, 13.25, 3.5, 3.5],
+      "start": "west",
+      "end": "west"
+    },
+    {
+      "id": "school_wenteltrap_west",
+      "type": "spiral",
+      "level": "kelder",
+      "to": "tweede",
+      "rect": [3.625, 2, 3.5, 3.5],
+      "start": "south",
+      "end": "east",
+      "label": "Wenteltrap",
+      "mid_exit": "east"
+    },
+    {
+      "id": "school_trap_oost_0",
+      "type": "switchback",
+      "level": "begane_grond",
+      "to": "eerste",
+      "rect": [80.5, 13.25, 6.5, 7.75],
+      "start": "south",
+      "label": "Trap oost"
+    },
+    {
+      "id": "school_trap_oost_1",
+      "type": "switchback",
+      "level": "eerste",
+      "to": "tweede",
+      "rect": [80.5, 13.25, 6.5, 7.75],
+      "start": "south",
+      "label": "Trap oost"
+    },
+    {
+      "id": "kelder_grote_trap",
+      "type": "switchback",
+      "level": "kelder",
+      "to": "begane_grond",
+      "rect": [7.25, 18.75, 11.5, 7.5],
+      "start": "north",
+      "label": "Grote trap naar de kelder"
+    },
+    {
+      "id": "kelder_trap_balkon",
+      "type": "switchback",
+      "level": "kelder",
+      "to": "begane_grond",
+      "rect": [18.75, 30.75, 5, 5],
+      "start": "north",
+      "flight_width": 2.3,
+      "label": "Trap van het balkon"
+    }
+  ],
+  "spawn": {
+    "level": "zolder",
+    "at": [1.6, 14.15],
+    "yaw": -90
+  },
+  "editor": {
+    "underlays": {}
+  },
+  "outside": {
+    "street_side": "all",
+    "margin": 22,
+    "lamp_spacing": 18,
+    "walls": [
+      [17, -8.25, 98.25, -8.25],
+      [98.25, -8.25, 98.25, 27]
+    ],
+    "gate": {
+      "at": [34, -8.25],
+      "axis": "x",
+      "width": 4.5,
+      "depth": 7
+    },
+    "bike_shed": [40, -7.9, 36, 3.4],
+    "cars": [
+      [47, 10.4, 0],
+      [52, 10.6, 0],
+      [57.5, 10.4, 180],
+      [66, 10.5, 0],
+      [72, 10.4, 180],
+      [88, 2, 90]
+    ]
+  }
+}

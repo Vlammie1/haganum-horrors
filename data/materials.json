@@ -1,0 +1,206 @@
+{
+  "_uitleg": "Materialenbibliotheek. Gaat voor de materialen in building.json; voeg hier nieuwe toe. Textures: assets/textures (CC0, ambientCG).",
+  "gang_muur": {
+    "pattern": "wainscot",
+    "base": "#eeeae0",
+    "accent": "#e6dcc3",
+    "motif": "#b9784a",
+    "motif_strength": 0.7,
+    "grout": "#d5cdbb",
+    "rail": "#f2efe8",
+    "tile_size": 0.15,
+    "wainscot_height": 1.2,
+    "grime": 0.2,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "gang_vloer": {
+    "pattern": "cross",
+    "base": "#e3d8c0",
+    "accent": "#94653a",
+    "grout": "#c3b8a2",
+    "tile_size": 0.17,
+    "grime": 0.25,
+    "roughness": 0.5,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.2,
+    "pbr_strength": 0.5
+  },
+  "plafond": {
+    "pattern": "plaster",
+    "base": "#efece5",
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "lokaal_muur": {
+    "pattern": "paint",
+    "base": "#efe8d6",
+    "grime": 0.18,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "lokaal_vloer": {
+    "pattern": "paint",
+    "base": "#5a5b5e",
+    "roughness": 0.3,
+    "grime": 0.15,
+    "pbr": "Concrete034",
+    "pbr_scale": 2.0,
+    "pbr_strength": 0.6
+  },
+  "zolder_muur": {
+    "pattern": "paint",
+    "base": "#ece9e2",
+    "grime": 0.2,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "zolder_vloer": {
+    "pattern": "planks",
+    "base": "#e6cfae",
+    "grime": 0.1,
+    "bump": 0.0,
+    "pbr": "WoodFloor051",
+    "pbr_scale": 2.5,
+    "pbr_mode": "full"
+  },
+  "dak": {
+    "pattern": "plaster",
+    "base": "#eceae4",
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "balk": {
+    "pattern": "paint",
+    "base": "#efede7",
+    "grime": 0.12,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "deur": {
+    "pattern": "paint",
+    "base": "#e9e6dd",
+    "roughness": 0.45,
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 1.5,
+    "pbr_strength": 0.4
+  },
+  "tafelblad": {
+    "pattern": "planks",
+    "base": "#d6b48a",
+    "grime": 0.05,
+    "bump": 0.0,
+    "pbr": "WoodFloor007",
+    "pbr_scale": 3.0,
+    "pbr_mode": "full"
+  },
+  "tafel_frame": {
+    "pattern": "paint",
+    "base": "#eceae5",
+    "roughness": 0.4,
+    "grime": 0.08
+  },
+  "hal_vloer": {
+    "pattern": "marble",
+    "base": "#ece8e0",
+    "accent": "#1c1c1c",
+    "grout": "#a39d93",
+    "tile_size": 0.3,
+    "grime": 0.05,
+    "pbr": "Marble021",
+    "pbr2": "Marble016",
+    "pbr_scale": 1.2,
+    "pbr_mode": "full"
+  },
+  "hal_muur": {
+    "pattern": "paint",
+    "base": "#eeeae2",
+    "grime": 0.15,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "trap_muur": {
+    "pattern": "wainscot",
+    "base": "#eeeae2",
+    "accent": "#dfe5ec",
+    "motif": "#2e4f8f",
+    "motif_strength": 1.0,
+    "grout": "#c9cdd2",
+    "rail": "#f0eee8",
+    "tile_size": 0.14,
+    "wainscot_height": 1.4,
+    "grime": 0.2,
+    "pbr": "PaintedPlaster017",
+    "pbr_scale": 3.0,
+    "pbr_strength": 0.15,
+    "normal_strength": 0.15
+  },
+  "trap_vloer": {
+    "pattern": "paint",
+    "base": "#3a3d42",
+    "roughness": 0.35,
+    "grime": 0.15,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.5,
+    "pbr_strength": 0.6
+  },
+  "traptrede": {
+    "pattern": "paint",
+    "base": "#34373b",
+    "roughness": 0.4,
+    "grime": 0.25,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.7
+  },
+  "balustrade": {
+    "pattern": "stone",
+    "base": "#d9cfbd",
+    "grout": "#c4b9a6",
+    "grime": 0.3,
+    "pbr": "Concrete034",
+    "pbr_scale": 1.0,
+    "pbr_strength": 0.5
+  },
+  "buiten_grond": {
+    "pattern": "checker",
+    "base": "#3b3936",
+    "accent": "#34322f",
+    "grout": "#2a2826",
+    "tile_size": 0.3,
+    "roughness": 0.8,
+    "grime": 0.4,
+    "pbr": "Concrete034",
+    "pbr_scale": 2.0,
+    "pbr_strength": 0.7
+  },
+  "gras": {
+    "pattern": "plaster",
+    "base": "#2c3a23",
+    "roughness": 0.95,
+    "grime": 0.5
+  },
+  "baksteen": {
+    "pattern": "brick",
+    "base": "#6e3a2c",
+    "grout": "#8a8076",
+    "grime": 0.4
+  }
+}

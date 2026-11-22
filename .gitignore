@@ -1,0 +1,18 @@
+# Godot-cache, wordt bij openen opnieuw opgebouwd
+.godot/
+
+# Builds, opnieuw te maken met Exporteren.bat
+export/windows/
+export/web/
+
+# Godot-binaries (te groot voor git, apart te downloaden)
+tools/godot/
+
+# Testscreenshots van de rooktest en debugshots
+shots/
+
+# Lokale agentbestanden
+.claude/
+
+__pycache__/
+*.pyc

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Plattegrond · Nablijven</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="1" y="1" width="26" height="26" rx="8" fill="#FAF4F0"/>
+        <path d="M7 21 V8" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M7 8 A13 13 0 0 1 20 21" fill="none" stroke="#F42D05" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M7 21 H21" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      Plattegrond
+    </div>
+    <nav class="levels" id="levels"></nav>
+    <div class="spacer"></div>
+    <label class="search"><span class="bubble"><span class="icon" data-icon="magnifer"></span></span><input type="text" id="search" placeholder="Zoek lokaal, bijv. 104" autocomplete="off"></label>
+    <div class="tools">
+      <button class="icon-btn" id="btn-undo" data-tip="Ongedaan maken (Ctrl+Z)"><span class="icon" data-icon="undo-left-round"></span></button>
+      <button class="icon-btn" id="btn-redo" data-tip="Opnieuw (Ctrl+Y)"><span class="icon" data-icon="undo-right-round"></span></button>
+      <span style="width:8px"></span>
+      <button class="icon-btn" id="btn-ghost" data-tip="Verdieping eronder tonen"><span class="icon" data-icon="layers-minimalistic"></span></button>
+      <button class="icon-btn" id="btn-underlay" data-tip="Tekening of foto onder leggen"><span class="icon" data-icon="gallery-add"></span></button>
+      <button class="icon-btn" id="btn-snap" data-tip="Uitlijnen op raster (G)"><span class="icon" data-icon="hashtag"></span></button>
+      <button class="icon-btn" id="btn-dims" data-tip="Maten van alle ruimtes (M)"><span class="icon" data-icon="ruler"></span></button>
+      <span style="width:8px"></span>
+      <button class="icon-btn" id="btn-zoom-out" data-tip="Uitzoomen"><span class="icon" data-icon="magnifer-zoom-out"></span></button>
+      <span class="zoom-label" id="zoom-label">100%</span>
+      <button class="icon-btn" id="btn-zoom-in" data-tip="Inzoomen"><span class="icon" data-icon="magnifer-zoom-in"></span></button>
+      <button class="icon-btn" id="btn-fit" data-tip="Alles in beeld (0)"><span class="icon" data-icon="maximize-square-minimalistic"></span></button>
+    </div>
+    <div class="status" id="status"><span id="status-text">Laden</span><span class="dot"></span></div>
+  </header>
+
+  <aside class="panel" id="palette"></aside>
+
+  <main class="sheet" id="sheet">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+      </defs>
+      <g id="world"></g>
+    </svg>
+    <div class="empty" id="empty" hidden><div><strong>Deze verdieping is nog leeg</strong>Sleep een lokaal of gang vanaf links op het vel.</div></div>
+    <div class="hint" id="hint"></div>
+  </main>
+
+  <aside class="panel inspector" id="inspector"></aside>
+
+  <input type="file" id="file-underlay" accept="image/*" hidden>
+  <script src="app.js"></script>
+</body>
+</html>
