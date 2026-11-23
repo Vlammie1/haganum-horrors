@@ -1,7 +1,9 @@
 class_name HideSpot
 extends Node3D
 ## Metalen kast waar je in kunt kruipen. Binnen zie je door de spleten van de deur, en met Q
-## (of de rechtermuisknop) duw je de deur op een kier om te gluren.
+## (of de rechtermuisknop) duw je de deur op een kier om te gluren. Gluren is niet zonder
+## gevaar: staat het monster vlak voor de kast en kijkt het ernaar, dan kan het je oog zien
+## (met je lamp aan van veel verder). Licht in een dichte kast schijnt door de spleten.
 ## Docenten maken een kast nooit open. Het monster wel, maar alleen als het hoort dat je erin
 ## zit: als je in de kast schuifelt of bukt, een blikje opent of de radar laat piepen. Stil
 ## zitten is veilig, ook als het monster je net achterna zat; het zachte klikken van de deur
@@ -15,6 +17,7 @@ var ripped := false
 var crack := 0.0
 var _crack_target := 0.0
 var _door_hinge: Node3D
+var _body: StaticBody3D
 
 
 func _ready() -> void:
@@ -22,6 +25,7 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	body.set_meta("interactable", self)
 	add_child(body)
+	_body = body
 	var parts := [
 		[Vector3(0, 0.975, 0.25), Vector3(0.7, 1.95, 0.03)],      # achterwand
 		[Vector3(-0.335, 0.975, 0), Vector3(0.03, 1.95, 0.53)],   # zijwanden
@@ -77,6 +81,11 @@ func _ready() -> void:
 		s.material_override = slits
 		s.position = Vector3(0.34, 1.62 + i * 0.04, -0.012)
 		_door_hinge.add_child(s)
+
+
+## Botsvorm van de kast (het monster kijkt erdoorheen als je door de kier gluurt).
+func body_rid() -> RID:
+	return _body.get_rid() if _body != null else RID()
 
 
 ## Kleiner dan dit hoort het monster niet uit de kast (zie Teacher.CLOSET_MIN).

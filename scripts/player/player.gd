@@ -14,7 +14,7 @@ signal tools_changed()
 @export var sprint_speed := 4.8
 @export var crouch_speed := 1.4
 @export var prone_speed := 0.65
-@export var jump_velocity := 4.1
+@export var jump_velocity := 4.3
 @export var stamina_max := 100.0
 @export var stamina_drain := 20.0
 @export var stamina_regen := 13.0
@@ -27,6 +27,9 @@ const STAND_HEIGHT := 1.75
 const CROUCH_HEIGHT := 1.1
 const PRONE_HEIGHT := 0.6
 const STEP_HEIGHT := 0.32
+## In de lucht klim je over iets dat tot zo hoog boven je voeten uitsteekt (een stoel, een bank):
+## je trekt je benen op, zoals bij een echte sprong eroverheen.
+const VAULT_HEIGHT := 0.62
 ## Ooghoogte op een stoel.
 const SIT_EYE := 1.15
 
@@ -94,6 +97,8 @@ var _prone := false
 ## Liggend onder een tafel of bank: half verstopt.
 var _under_cover := false
 var _air_time := 0.0
+## Net gesprongen (tot de landing): alleen dan klim je in de lucht ergens overheen.
+var _jumped := false
 var _cover_t := 0.0
 var _regen_delay := 0.0
 var _step_dist := 0.0
@@ -102,6 +107,11 @@ var _shake := 0.0
 var _focus: Object = null
 var _prompt := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+## Zaklamp: bereik, hoek en sterkte van de huidige stijl (set_style); de gevonden zaklamp schijnt
+## even breed maar veel verder (_apply_flashlight).
+var _flash_range := 30.0
+var _flash_angle := 26.0
+var _flash_energy := 3.2
 var _hide_return := Transform3D()
 ## --zit: bij het eerste beeld op de dichtstbijzijnde stoel gaan zitten (voor screenshots).
 var _shot_sit := false
@@ -140,10 +150,11 @@ func _ready() -> void:
 	flashlight.name = "Flashlight"
 	flashlight.light_color = Color(0.92, 0.95, 1.0)
 	flashlight.light_energy = 3.2
-	flashlight.spot_range = 20.0
+	flashlight.spot_range = 30.0
 	flashlight.spot_angle = 26.0
 	flashlight.spot_angle_attenuation = 1.6
-	flashlight.spot_attenuation = 1.2
+	# weinig afval met de afstand: de bundel draagt ver de gang in
+	flashlight.spot_attenuation = 0.7
 	flashlight.shadow_enabled = not OS.has_feature("web")
 	flashlight.light_volumetric_fog_energy = 0.35
 	flashlight.position = Vector3(0.18, -0.15, -0.1)
@@ -206,8 +217,7 @@ func toggle_flashlight() -> void:
 		Events.say("Je telefoon is afgepakt.", 2.0)
 		return
 	flashlight.visible = not flashlight.visible
-	# een echte zaklamp is warmer en breder dan het lampje van een telefoon
-	flashlight.light_color = Color(1.0, 0.9, 0.75) if torch else Color(0.92, 0.95, 1.0)
+	_apply_flashlight()
 	Sfx.play_at(self, "key" if torch else "cloth", camera.global_position, -20.0, 1.6 if torch else 1.3)
 
 
@@ -268,9 +278,8 @@ func add_tool(kind: String) -> void:
 		"drank":
 			Events.say("Energiedrank.   3   drinken: een tijd rennen zonder moe te worden.", 4.5)
 		"zaklamp":
-			Events.say("Zaklamp. F gebruikt nu deze lamp; die kan niemand afpakken.", 4.5)
-			if flashlight.visible:
-				flashlight.light_color = Color(1.0, 0.9, 0.75)
+			Events.say("Zaklamp. F gebruikt nu deze lamp: hij schijnt veel verder en niemand kan hem afpakken.", 4.5)
+			_apply_flashlight()
 
 
 func _use_tool(kind: String) -> bool:
@@ -535,9 +544,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, target.x, clampf(accel * delta, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, target.z, clampf(accel * delta, 0.0, 1.0))
 	_step_up(delta)
+	if _jumped and not is_on_floor() and dir.length() > 0.1:
+		_vault(dir, delta)
 	move_and_slide()
-	if is_on_floor() and was_air > 0.35:
-		_land(was_air)
+	if is_on_floor():
+		if was_air > 0.35:
+			_land(was_air)
+		if was_air > 0.05:
+			_jumped = false
 
 	# staan, bukken, liggen: ooghoogte en botsvorm (de botsvorm groeit pas als er ruimte is)
 	var eye := PRONE_EYE if _prone else (CROUCH_EYE if _crouching else STAND_EYE)
@@ -636,6 +650,28 @@ func _step_up(delta: float) -> void:
 		var climb := STEP_HEIGHT - drop
 		if climb > 0.02 and climb <= STEP_HEIGHT:
 			global_position += Vector3.UP * (climb + 0.01)
+
+
+## Over iets heen springen: hang je in de lucht tegen iets lages aan (stoel, bank, lage kast)
+## en past het een stukje hoger wel, dan kom je erop of eroverheen.
+func _vault(dir: Vector3, _delta: float) -> void:
+	if velocity.y < -2.5 or _air_time > 0.9:
+		return
+	var probe := dir.normalized() * 0.18
+	if not test_move(global_transform, probe):
+		return
+	# hoe hoog moet je? in stapjes van 10 cm tot VAULT_HEIGHT
+	var h := 0.1
+	while h <= VAULT_HEIGHT + 0.001:
+		var up := Vector3.UP * h
+		if test_move(global_transform, up):
+			return
+		var raised := global_transform.translated(up)
+		if not test_move(raised, probe):
+			global_position += up
+			velocity.y = maxf(velocity.y, 1.2)
+			return
+		h += 0.1
 
 
 func _process(delta: float) -> void:
@@ -765,6 +801,7 @@ func _try_jump() -> void:
 	_regen_delay = 0.6
 	velocity.y = jump_velocity
 	_air_time = 0.0
+	_jumped = true
 
 
 ## Landen na een sprong of val: hoorbaar voor docenten in de buurt.
@@ -815,11 +852,23 @@ func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
-## Realistisch: brede, heldere telefoonlamp. Eng: smallere bundel die minder ver komt.
+## Realistisch: brede, heldere telefoonlamp. Eng: smallere bundel. Beide dragen ver.
 func set_style(realistic: bool) -> void:
-	flashlight.spot_angle = 30.0 if realistic else 22.0
-	flashlight.spot_range = 20.0 if realistic else 16.0
-	flashlight.light_energy = 2.6 if realistic else 4.5
+	_flash_angle = 30.0 if realistic else 22.0
+	_flash_range = 30.0 if realistic else 26.0
+	_flash_energy = 2.8 if realistic else 4.8
+	_apply_flashlight()
+
+
+## Telefoon of gevonden zaklamp. De zaklamp is warmer, sterker en reikt veel verder, met
+## dezelfde bundelbreedte: verder kijken zonder dat het licht uitwaaiert.
+func _apply_flashlight() -> void:
+	var torch := has_tool("zaklamp")
+	flashlight.light_color = Color(1.0, 0.9, 0.75) if torch else Color(0.92, 0.95, 1.0)
+	flashlight.spot_angle = _flash_angle
+	flashlight.spot_range = _flash_range * (1.6 if torch else 1.0)
+	flashlight.light_energy = _flash_energy * (1.6 if torch else 1.0)
+	flashlight.spot_attenuation = 0.55 if torch else 0.7
 
 
 func look_at_yaw_pitch(yaw_deg: float, pitch_deg: float) -> void:

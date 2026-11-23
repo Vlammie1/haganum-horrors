@@ -1,8 +1,8 @@
 """Componeert de muziek van het spel en schrijft drie naadloze stereolussen naar assets/sounds:
 
-    muziek_rust.wav      72 s. Een ademend koor en strijkers in d-klein die langzaam van akkoord
-                         wisselen, een lage grondtoon, wind, en een ontstemd speeldoosje met een
-                         slaapliedje dat af en toe een verkeerde noot speelt. Lange galm.
+    muziek_rust.wav      72 s. Geen melodie: een lage grondtoon, een donker en zacht bed van
+                         strijkers waarin d, es en a tegen elkaar wrijven, wind door de gangen,
+                         een glazen toon hoog in de verte, gestreken metaal en een dreun. Lange galm.
     muziek_spanning.wav  48 s. Lage strijkers met tremolo die aanzwellen, een kloppende puls,
                          tikken col legno als een klok, hoge strijkers die langzaam omhoog
                          glijden, gestreken metaal en omgekeerde klanken die naar elke tel zuigen.
@@ -12,7 +12,8 @@
 
 De lagen mengen in het spel mee met de dreiging (scripts/game/director.gd). Alles is hier
 berekend (eigen compositie, geen samples), dus vrij van rechten. Vereist numpy.
-    python tools/make_music.py
+    python tools/make_music.py            (alles)
+    python tools/make_music.py rust       (alleen de rust)
 """
 import wave
 from pathlib import Path
@@ -372,62 +373,41 @@ def write(name: str, x: np.ndarray) -> None:
 # ---------------------------------------------------------------- stukken
 
 def rust() -> np.ndarray:
-    """Rust: een slaapliedje dat niet klopt, in een leeg gebouw."""
+    """Rust: geen melodie, alleen een leeg gebouw dat ademt. Vlak, laag en zacht, met een
+    wrijvende kleine secunde diep in het bed en hier en daar iets dat je niet thuis kunt brengen."""
     rng = np.random.default_rng(1907)
     L = 72.0
     tr = Track(L)
-    # akkoorden van 12 s die over elkaar heen vloeien; de laatste (Es groot septiem boven D)
-    # trekt terug naar d-klein aan het begin van de lus
-    chords = [
-        ["D3", "A3", "E4", "F4"],
-        ["Bb2", "F3", "A3", "D4"],
-        ["G2", "D3", "Bb3", "E4"],
-        ["C#3", "G3", "Bb3", "E4"],
-        ["F2", "A3", "D4", "F4"],
-        ["D3", "Eb3", "G3", "Bb3"],
-    ]
-    for k, ch in enumerate(chords):
-        t0 = k * 12.0
-        for j, note in enumerate(ch):
-            f = hz(note)
-            # overvloeien zonder gat tussen twee akkoorden (bijna gelijk vermogen)
-            tr.add(t0, ensemble(f, 16.0, rng, attack=4.5, release=5.0, bright=1500, vib=4, curve=0.9), gain=0.22)
-            if j >= 1:
-                tr.add(t0 + 0.5, choir(f, 15.0, rng, vowel="oo" if k % 2 == 0 else "ah", attack=5.0, release=5.0), gain=0.16)
-        # grondtoon onder elk akkoord
-        root = hz(ch[0]) / 2 if hz(ch[0]) > 80 else hz(ch[0])
-        tr.add(t0, sub_drone(root / 2, 16.0, rng), gain=0.22)
-    # speeldoosje: een eigen slaapliedje in drie tellen, de tweede keer met verkeerde noten
-    beat = 0.6
-    phrase1 = [("A4", 1), ("D5", 1), ("E5", 1), ("F5", 2), ("E5", 1), ("D5", 1), ("C#5", 1), ("D5", 1), ("A4", 3),
-               ("Bb4", 1), ("A4", 1), ("G4", 1), ("F4", 2), ("G4", 1), ("A4", 1), ("E4", 1), ("F4", 1), ("D4", 3)]
-    phrase2 = [("A4", 1), ("D5", 1), ("E5", 1), ("F5", 2), ("G5", 1), ("A5", 1), ("Bb5", 1), ("A5", 1), ("E5", 3),
-               ("Bb4", 1), ("A4", 1), ("G4", 1), ("F4", 1), ("E4", 1), ("Eb4", 1), ("D4", 6)]
-    for start, phrase, sour in ((6.0, phrase1, 0.0), (42.0, phrase2, 1.0)):
-        t = start
-        for i, (note, beats) in enumerate(phrase):
-            f = hz(note)
-            # een uitgelopen veer: hier en daar zakt een noot een fractie
-            if sour and i in (6, 7, 13, 14, 15):
-                f *= 2 ** (-28 / 1200)
-            jitter = rng.uniform(-0.02, 0.03)
-            pan = rng.uniform(-0.35, 0.35)
-            tr.add(t + jitter, music_box(f, rng, wobble=1.0 + sour), pan=pan, gain=0.15)
-            # een zwakke echo, alsof het doosje in een andere kamer staat
-            tr.add(t + jitter + 0.9, spectrum_filter(music_box(f, rng, wobble=1.0), lp(1800)), pan=-pan, gain=0.03)
-            t += beats * beat
-    # gestreken metaal en een omgekeerde klok die naar een akkoordwissel zuigt
-    for t0, f in ((27.0, 196.0), (63.0, 233.0)):
-        tr.add(t0, bowed_metal(f, 8.0, rng), pan=rng.uniform(-0.6, 0.6), gain=0.05)
-    for t0 in (24.0, 60.0):
-        sw = reverse_swell(bell(hz("D3"), rng, 6.0), 3.0)
-        tr.add(t0 - 3.0, sw, pan=0.3, gain=0.12)
-    # een dreun ver weg in het gebouw
-    tr.add(40.0, boom(rng), pan=-0.5, gain=0.25)
+    n = int(L * SR)
+    t = np.arange(n) / SR
+    # grondtoon: D1 met een zwevende kwint, zo laag dat je hem meer voelt dan hoort (lusvormig:
+    # de frequenties passen een geheel aantal keer in 72 s)
+    sub = np.sin(TAU * (37.0 + 1 / 72) * t) + 0.45 * np.sin(TAU * 55.5 * t + 0.4) + 0.3 * np.sin(TAU * (37.0 + 4 / 72) * t)
+    sub *= 0.8 + 0.2 * np.sin(TAU * 2 * t / L)
+    tr.bed(panned(sub, 0.0), gain=0.22)
+    # donker bed van strijkers achter een dichte deur: d, es en a door elkaar, steeds een
+    # andere toon die er langzaam in- en uitschuift (geen akkoordwissels, geen vaste maat)
+    layers = [("D2", 0.0), ("A2", 9.0), ("Eb3", 20.0), ("D3", 33.0), ("Ab2", 45.0), ("E3", 57.0)]
+    for note, t0 in layers:
+        f = hz(note)
+        tr.add(t0, ensemble(f, 26.0, rng, voices=5, detune=18, vib=2, vib_rate=3.1, bright=520, attack=9.0, release=9.0, curve=1.2), gain=0.2)
+    # wind door de gangen, iets naar voren
+    tr.bed(air(L, rng, lo=120, hi=700, lfo_cycles=2), gain=0.09)
+    # heel hoog en heel zacht: een glazen toon die even blijft hangen (als een vinger over een glasrand)
+    for t0, f in ((14.0, 1567.0), (50.0, 1661.0)):
+        m = int(11.0 * SR)
+        tt = np.arange(m) / SR
+        g = np.sin(TAU * f * tt * (1 + 0.002 * np.sin(TAU * 0.3 * tt))) * env_points(m, [(0, 0), (4.5, 1), (6.5, 1), (11.0, 0)]) ** 2
+        g *= 0.75 + 0.25 * np.sin(TAU * 4.1 * tt)
+        tr.add(t0, g, pan=rng.uniform(-0.7, 0.7), gain=0.012)
+    # gestreken metaal ver weg en een dreun ergens in het gebouw
+    for t0, f in ((27.0, 98.0), (61.0, 92.5)):
+        tr.add(t0, spectrum_filter(bowed_metal(f, 9.0, rng), lp(900, 2)), pan=rng.uniform(-0.6, 0.6), gain=0.035)
+    tr.add(40.0, spectrum_filter(boom(rng), lp(160, 2)), pan=-0.5, gain=0.14)
     dry = tr.wrapped()
-    dry += air(L, rng) * 0.05
-    wet = reverb(dry, impulse(6.0, 5.0, rng), wet=0.55, dry=0.75)
-    return master(wet, -21.0)
+    dry = spectrum_filter(dry, chain(lp(2600, 1), hp(25, 1)))
+    wet = reverb(dry, impulse(6.0, 5.5, rng), wet=0.6, dry=0.6)
+    return master(wet, -27.0)
 
 
 def spanning() -> np.ndarray:
@@ -529,6 +509,8 @@ def jacht() -> np.ndarray:
 
 
 if __name__ == "__main__":
-    write("muziek_rust.wav", rust())
-    write("muziek_spanning.wav", spanning())
-    write("muziek_jacht.wav", jacht())
+    import sys
+    # python tools/make_music.py rust   schrijft alleen dat stuk
+    wanted = sys.argv[1:] or ["rust", "spanning", "jacht"]
+    for name in wanted:
+        write(f"muziek_{name}.wav", {"rust": rust, "spanning": spanning, "jacht": jacht}[name]())

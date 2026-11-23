@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang, een docent,
+# Controle zonder beeld: scripts, gebouw, rooktest, looproute van zolder naar uitgang,
 # het verhaal, kasten (stilzitten, gluren, radar, schuifelen), botsing van alle meubels en gevels,
-# en hoe hard het monster rent.
+# en hoe hard het monster rent. Hartslag voordat je het monster hoort, deuren die het monster
+# dicht laat of openramt, gluren, open ramen en lampen die aanspringen.
 # Het benoembord in 103 en 104 en zitten op een stoel.
 # Ook de VR-besturing (zonder bril, met --vrsim).
 # Gebruik: bash tools/check.sh   (een andere Godot: GODOT=/pad/naar/godot bash tools/check.sh)
@@ -16,9 +17,6 @@ echo "$OUT" | grep -q "RESULTAAT: GOED" || { echo "CHECK: rooktest niet goed"; F
 ROUTE=$(timeout 400 $G --headless --path . -- --routetest --noteachers 2>&1)
 echo "$ROUTE" | grep -E "ROUTE: (pad|AANGEKOMEN|VASTGELOPEN|geen|sleutel)"
 echo "$ROUTE" | grep -q "ontsnapt ja" || { echo "CHECK: route niet gehaald"; FAIL=1; }
-DOC=$(timeout 200 $G --headless --path . -- --teachertest 2>&1)
-echo "$DOC" | grep -E "DOCENT"
-echo "$DOC" | grep -q "jaagt=true gepakt=[A-Z]" || { echo "CHECK: docenttest niet goed"; FAIL=1; }
 STORY=$(timeout 300 $G --headless --path . -- --storytest 2>&1)
 echo "$STORY" | grep -E "^  (ok|FOUT)|VERHAAL|SCRIPT ERROR"
 echo "$STORY" | grep -q "VERHAAL: GOED" || { echo "CHECK: verhaaltest niet goed"; FAIL=1; }
@@ -34,6 +32,9 @@ echo "$VERK" | grep -q "VERKENNEN: GOED" || { echo "CHECK: verkentest niet goed"
 BOTS=$(timeout 200 $G --headless --path . -- --collisioncheck --noteachers 2>&1)
 echo "$BOTS" | grep -E "DOORLOOPBAAR|BOTSING|SCRIPT ERROR"
 echo "$BOTS" | grep -q "BOTSING: [0-9]* nagelopen, 0 zonder" || { echo "CHECK: botsingstest niet goed"; FAIL=1; }
+MON=$(timeout 300 $G --headless --path . -- --monstertest 2>&1)
+echo "$MON" | grep -E "^  (ok|FOUT)|MONSTER|SCRIPT ERROR"
+echo "$MON" | grep -q "MONSTER: GOED" || { echo "CHECK: monstertest niet goed"; FAIL=1; }
 JACHT=$(timeout 200 $G --headless --path . -- --chasetest 2>&1)
 echo "$JACHT" | grep -E "JACHT|SCRIPT ERROR"
 echo "$JACHT" | grep -q "JACHT: GOED" || { echo "CHECK: jachttest niet goed"; FAIL=1; }

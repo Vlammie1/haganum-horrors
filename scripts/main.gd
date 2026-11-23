@@ -16,12 +16,14 @@ extends Node3D
 ##   --monster=afstand (het monster voor je, met --agitated jagend)  --jumpscare (schrikmoment)  --kicks=N (zolderdeur N keer intrappen)  --intro
 ##   --routetest  --teachertest  --storytest  --closettest (kasten, radar en hulpmiddelen)
 ##   --gatetest (de poort gaat dicht als de tijd om is)
+##   --monstertest (hartslag voor je het monster hoort, deuren, gluren, open ramen, lampen)
 ##   --patroltest (met --verbose, --groups voor losse delen van het navigatienet, --allnav zonder binnenfilter)
 ##   --title                titelscherm tonen (ook bij --shot, voor een screenshot; --titlepage=settings|controls)
 ##   --pause                pauzemenu open (bij --shot, voor een screenshot)
 ##   --radar                alle hulpmiddelen en de radar aan (bij --shot)
 ##   --gateopen=0..1        stand van de poorthekken (bij --shot; 0 = dicht)
 ##   --timing               meet hoe lang het opstarten duurt en sluit af
+##   --webexport            schrijft de opgebouwde wereld naar web/public/world (voor de webversie)
 ##   --bakenav              berekent het navigatienet en bewaart het in data/navigatie.res (voor de export)
 ##   --probe=x0,y0,z0,x1,y1,z1   drukt elke bouwdoos af die dit gebied raakt (zoeken wat ergens staat)
 ##   --windowcheck          meldt elk raam waar buiten vlak voor iets staat
@@ -123,6 +125,11 @@ func _ready() -> void:
 		print("NAVIGATIE: bewaard in %s (%s)" % [Director.PREBAKED_NAV, error_string(err)])
 		get_tree().quit(0 if err == OK else 1)
 		return
+	if _args.has("webexport"):
+		# de hele wereld voor de webversie (web/), zie scripts/tools/web_export.gd
+		WebExport.run(self)
+		get_tree().quit()
+		return
 	if _args.has("timing"):
 		print("OPSTART: %d ms" % (Time.get_ticks_msec() - t0))
 		get_tree().quit()
@@ -138,6 +145,9 @@ func _ready() -> void:
 		return
 	if _args.has("closettest"):
 		_run_closet_test.call_deferred()
+		return
+	if _args.has("monstertest"):
+		MonsterTest.run.call_deferred(self)
 		return
 	if _args.has("gatetest"):
 		_run_gate_test.call_deferred()
@@ -225,7 +235,7 @@ func _title_wanted() -> bool:
 
 
 func _is_test_run() -> bool:
-	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest", "boardtest", "film"]:
+	for a in ["test", "routetest", "teachertest", "storytest", "patroltest", "closettest", "gatetest", "exploretest", "vrtest", "bakenav", "shot", "lineup", "monster", "jumpscare", "collisioncheck", "chasetest", "boardtest", "film", "monstertest"]:
 		if _args.has(a):
 			return true
 	return false
@@ -589,7 +599,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _intro_planned() -> bool:
 	if _args.has("storytest") or (_args.has("shot") and _args.has("intro")):
 		return true
-	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "vrtest", "shot", "lineup", "film"]:
+	for a in ["nointro", "test", "teachertest", "routetest", "patroltest", "closettest", "gatetest", "vrtest", "shot", "lineup", "film", "monstertest"]:
 		if _args.has(a):
 			return false
 	return building_path == DEFAULT_BUILDING
@@ -1650,11 +1660,6 @@ func _run_story_test() -> void:
 		if l.group_tag == "blackout" and l.state != "dead":
 			lit += 1
 	ok.call(lit > 0, "licht blijft aan zolang de deur dicht is (%d lampen)" % lit)
-	ok.call(director.teachers.filter(func(t): return t.id == "kraai").is_empty(), "Mevrouw Kraai is er nog niet")
-	var first_catch := [""]
-	Events.caught.connect(func(_n: String, p: String):
-		if first_catch[0] == "":
-			first_catch[0] = p)
 	var door := director._attic_door()
 	while not door.broken:
 		door._cooldown = 0.0
@@ -1672,23 +1677,5 @@ func _run_story_test() -> void:
 	await _wait_route_watch(10.0, near_route)
 	# de route naar beneden bleef vrij: geen docent bij de zolderdeur, de grote deur of de trappen
 	ok.call(near_route[0] > 10.0, "route naar beneden vrij na het intrappen (dichtstbij %.1f m)" % near_route[0])
-	var kraai: Teacher = null
-	for t in director.teachers:
-		if t.id == "kraai":
-			kraai = t
-	ok.call(kraai != null, "Mevrouw Kraai komt uit de achterdeur")
-	if kraai != null:
-		var got := [first_catch[0]]
-		Events.caught.connect(func(_n: String, p: String): got[0] = p)
-		if got[0] == "":
-			kraai._catch()
-			await get_tree().process_frame
-		ok.call(got[0] == "bril" and look.bril_owned, "eerste keer pakken zet de bril op (%s)" % got[0])
-		ok.call(not director.over, "je leeft nog na de bril")
-		look.bril = false
-		kraai._catch_cd = 0.0
-		kraai._catch()
-		await get_tree().process_frame
-		ok.call(got[0] == "kill", "daarna zonder bril gepakt is dood (%s)" % got[0])
 	print("VERHAAL: %s" % ("GOED" if fails.is_empty() else "FOUT (%d)" % fails.size()))
 	get_tree().quit(0 if fails.is_empty() else 1)

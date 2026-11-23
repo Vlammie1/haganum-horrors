@@ -2,78 +2,6 @@
   "notes": "Alle personages zijn verzonnen. look: uiterlijk (lengte, kleding suit/dress/coat, haar short/bun/bald, bril, kleuren). start: achterdeur = komt pas na de stroomstoring uit de achterdeur van de zolder; na_stroomuitval = verschijnt pas een tijd na de stroomstoring (monster_after in settings.json), ver weg. bril: zet je bij de eerste keer pakken de examenbril op; daarna doodt deze docent je als je de bril niet op hebt. monster: geen mens maar het monster (eigen lichaam en stem, kijkt niet in kasten, geeft een jacht na een tijd op); houd chase_speed onder de sprintsnelheid van de speler (4.8); het monster valt van dichtbij nog uit (Teacher.LUNGE_FACTOR). giant: zware stappen en trillend beeld. home_level/home_room: verdieping waar de docent meestal patrouilleert (hij loopt soms via de trap naar een andere). face_texture en voice zijn leeg; vul ze alleen met materiaal van iemand die daar toestemming voor gaf. seat: kamer-id waar de docent achter zijn bureau zit (zoals de schaakdocent in 006); hij merkt je alleen van dichtbij op en staat dan op.",
   "characters": [
     {
-      "id": "vos",
-      "display_name": "Meneer Vos",
-      "role": "docent",
-      "face_texture": "",
-      "voice": [],
-      "walk_speed": 1.6,
-      "chase_speed": 3.6,
-      "hearing": 1.0,
-      "sight_range": 14,
-      "punishment": "phone",
-      "home_level": "eerste",
-      "home_room": "corridor",
-      "look": {
-        "height": 1.88,
-        "outfit": "suit",
-        "hair": "short",
-        "cloth": "#1b1e26",
-        "cloth2": "#15171c",
-        "hair_color": "#2b2521",
-        "skin": "#b9b3ab"
-      }
-    },
-    {
-      "id": "kraai",
-      "display_name": "Mevrouw Kraai",
-      "role": "docent",
-      "face_texture": "",
-      "voice": [],
-      "walk_speed": 1.4,
-      "chase_speed": 3.4,
-      "hearing": 1.4,
-      "sight_range": 12,
-      "punishment": "homework",
-      "bril": true,
-      "home_level": "tweede",
-      "home_room": "corridor",
-      "look": {
-        "height": 1.8,
-        "outfit": "dress",
-        "hair": "bun",
-        "glasses": true,
-        "cloth": "#2b2a2e",
-        "cloth2": "#1d1c20",
-        "hair_color": "#4a4541",
-        "skin": "#c4bfb8"
-      },
-      "start": "achterdeur"
-    },
-    {
-      "id": "das",
-      "display_name": "Meneer Das",
-      "role": "docent",
-      "face_texture": "",
-      "voice": [],
-      "walk_speed": 1.8,
-      "chase_speed": 3.9,
-      "hearing": 0.8,
-      "sight_range": 16,
-      "punishment": "catch",
-      "home_level": "begane_grond",
-      "home_room": "corridor",
-      "look": {
-        "height": 1.92,
-        "outfit": "suit",
-        "hair": "short",
-        "cloth": "#3b3128",
-        "cloth2": "#2a241e",
-        "hair_color": "#77726c",
-        "skin": "#b3aca2"
-      }
-    },
-    {
       "id": "nablijver",
       "display_name": "De Nablijver",
       "role": "monster",
@@ -94,32 +22,6 @@
         "hunch": 0.85,
         "skin": "#17140f",
         "eyes": "#f2e3a0"
-      }
-    },
-    {
-      "id": "toren",
-      "display_name": "Meneer Toren",
-      "role": "docent",
-      "face_texture": "",
-      "voice": [],
-      "walk_speed": 1.5,
-      "chase_speed": 3.5,
-      "hearing": 0.8,
-      "sight_range": 12,
-      "punishment": "homework",
-      "seat": "lokaal_006",
-      "home_level": "begane_grond",
-      "home_room": "classroom",
-      "look": {
-        "model": "man_in_suit",
-        "height": 1.84,
-        "outfit": "suit",
-        "hair": "short",
-        "glasses": true,
-        "cloth": "#2d3a33",
-        "cloth2": "#222a25",
-        "hair_color": "#8a847c",
-        "skin": "#bdb4a8"
       }
     }
   ]

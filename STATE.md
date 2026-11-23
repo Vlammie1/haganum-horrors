@@ -2,6 +2,22 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 11): spanning, deuren, monster, aulatrap
+
+- **Hartslag en adem** (`scripts/game/body_sounds.gd`, geluiden uit `tools/make_spanning.py`): elke slag en ademteug is een losse opname, de regie stuurt tempo en volume met `Director.fear` (vanaf `FEAR_FAR` 45 m, door een vloer telt afstand x1,5; jagen = bijna vol) en inspanning (stamina). Het monster zelf is pas vanaf ongeveer 35 m te horen (`MonsterVoice`, stappen in `Teacher._ready`), dus je hart waarschuwt eerst.
+- **Muziek**: rust opnieuw (`make_music.py rust`): geen melodie, laag bed, -27 dB RMS en in het spel -21 dB. Spanning mengt mee als de angst boven 0,4 komt.
+- **Monster en deuren**: `Director.classify_doors` zet `Door.monster_route` (beide kanten gang, hal, trappenhuis, kluisjes, bankjesruimte, aula, kantine of buiten). Andere dichte deuren opent het monster niet zelf: patrouillepunten achter zo'n deur vallen af (`path_door`), en loopt het er toch tegenaan, dan luistert het 2,5 tot 4,5 s (`_listen_door`). Geluid achter de deur (vanaf 2,5) of jagen/kast: `Door.monster_force` (twee klappen, dan open).
+- **Gluren**: vlak voor de kast en kijkend ernaar ziet het monster je oog (5,5 m, met licht 11 m); licht in een dichte kast schijnt tot 3 m door de spleten. De zichtstraal negeert dan de kast zelf (`HideSpot.body_rid`). Zaklamp op het monster: het merkt het ook van achteren (`_lit_by_flashlight`).
+- **Langs je kast**: na 6 s verstoppen stuurt de regie het monster soms (om de 45 tot 90 s) naar een plek vlak bij de kast (`Teacher.visit`); het snuift en loopt door.
+- **Lampen**: `FlickerLight.flare` (dode lamp sputtert even aan) en `outage` (even uit), gekozen door `Director._light_events`, vaker bij meer angst, liefst een lamp die je kunt zien. Na de stroomstoring is al het licht kil (`FlickerLight.COLD`): warm goudgeel licht door een muur leek op een sleutel.
+- **Sleutels en hulpmiddelen** geven geen licht meer (een OmniLight scheen door muren), alleen een schittering die achter muren verdwijnt (`Pickup.sparkle`).
+- **Open ramen** (`BuildingBuilder._window_open`, ongeveer 1 op 12 van de ramen aan de buitenkant, vast per raam): onderste glas blijft, het bovenlicht klapt 28 graden naar binnen, `OpenWindow` geeft regen, wind, druppels en regenstrepen (alleen binnen 26 m actief).
+- **Deuren**: bladen botsen niet tijdens het draaien en pas weer als er niemand in staat (`Door._set_solid`, laag 4 zodat E de deur nog vindt).
+- **Springen**: 4,3 m/s; na een sprong klim je over iets tot 0,62 m boven je voeten (`Player._vault`, alleen na een echte sprong).
+- **Zaklamp**: telefoon reikt 30 m (eng 26 m) met minder afval; de gevonden zaklamp even breed, 1,6 keer zo ver en sterk.
+- **Aulatrap**: de kantinebalie stond voor de voet van de trap naar het balkon (botsing); de balie zoekt nu een stuk muur zonder trap, met 1,4 m loopruimte rond de voet (`Furnisher._stair_foot`). Op het balkon stond een wit wandpaneel dwars over de open kant naar de trap; panelen komen alleen nog tegen echte muren.
+- **Test**: `--monstertest` (in `tools/check.sh`). Navigatienet opnieuw gebakken. Webversie: wereld opnieuw geëxporteerd (`npm run wereld -- --zonder-pvs`), spellogica overgezet in `web/src`.
+
 ## Stand (ronde 10): plattegrond, benoembord en zitten
 
 - **Filmpjes van het monster**: `--film=achtervolging` of `--film=verscheuren` met de Movie Maker van Godot (`--write-movie film.avi --fixed-fps 30`), zie `scripts/game/film.gd`. De bestrating ligt niet meer onder het gebouw door; die lag 2 cm onder de vloer en liet de gang flikkeren.

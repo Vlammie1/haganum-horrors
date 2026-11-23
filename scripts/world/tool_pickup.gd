@@ -16,7 +16,7 @@ const KINDS := {
 }
 
 var kind := "radar"
-var _glint: OmniLight3D
+var _glint: MeshInstance3D
 var _t := randf() * 10.0
 
 
@@ -55,14 +55,10 @@ func _ready() -> void:
 	cs.position.y = 0.15
 	body.add_child(cs)
 	add_child(body)
-	# zwak schijnsel zodat je het in het donker kunt vinden
-	_glint = OmniLight3D.new()
-	_glint.light_color = Color(0.75, 0.9, 1.0)
-	_glint.omni_range = 0.7
-	_glint.light_energy = 0.2
-	_glint.position.y = 0.15
-	_glint.shadow_enabled = false
-	add_child(_glint)
+	# een koele schittering zodat je het in het donker kunt vinden; geen lampje, want dat scheen
+	# door muren heen (zie Pickup.sparkle)
+	_glint = Pickup.sparkle(self, Color(0.8, 0.92, 1.0), 0.08)
+	_glint.position.y = 0.12
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, col: Color, metal := 0.0, emit := Color.BLACK, emit_e := 0.0) -> void:
@@ -103,7 +99,7 @@ func _mat(col: Color, metal: float, emit: Color, emit_e: float) -> StandardMater
 
 func _process(delta: float) -> void:
 	_t += delta
-	_glint.light_energy = 0.12 + 0.2 * maxf(0.0, sin(_t * 1.7)) ** 8.0
+	Pickup.set_sparkle(_glint, 0.7 * maxf(0.0, sin(_t * 1.7)) ** 8.0)
 
 
 func get_prompt(_player: Node) -> String:

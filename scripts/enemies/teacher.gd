@@ -6,8 +6,14 @@ extends CharacterBody3D
 ## met rust. Het monster ("monster": true) is trager dan sprinten, geeft een jacht na een tijd
 ## op en laat met geluid horen hoe dichtbij het is.
 ## Kasten: docenten maken ze nooit open. Het monster ziet niet in een kast, maar hoort het als
-## er geluid uit komt (de deur die klikt, een blikje, de radar). Dan loopt het erheen en rukt
-## de kast open. Het allerkleinste geluid (onder CLOSET_MIN) hoort het niet.
+## er geluid uit komt (schuifelen, een blikje, de radar). Dan loopt het erheen en rukt de kast
+## open. Het allerkleinste geluid (onder CLOSET_MIN) hoort het niet. Gluur je door de kier
+## terwijl het vlakbij naar de kast kijkt, dan kan het je zien (met licht aan veel sneller).
+## Deuren: het monster opent zelf alleen deuren tussen gangen, hallen en trappenhuizen
+## (Door.monster_route). Voor een dichte deur naar een kamer blijft het staan luisteren; hoort
+## het je erachter, of zit het je achterna, dan ramt het hem open (Door.monster_force).
+## Waar je bent weet het alleen door wat het ziet (verder als je licht aan hebt, en schijn je
+## het aan, dan merkt het dat ook van achteren) en wat het hoort (zie Events.make_noise).
 ## Gegevens uit data/characters.json. Geen echte personen.
 
 enum State { PATROL, INVESTIGATE, CHASE, SCRIPTED, COOLDOWN }
@@ -20,6 +26,13 @@ const LUNGE_FACTOR := 1.35
 ## Tijdens een jacht volgt het monster je ook zonder je te zien (het hoort en ruikt je), zolang je
 ## dichterbij bent dan dit en niet in een kast zit.
 const TRACK_RANGE := 10.0
+## Gluren door de kier: zo dichtbij moet het monster zijn om je te kunnen zien (met licht verder).
+const PEEK_SEEN := 5.5
+const PEEK_SEEN_LIGHT := 11.0
+## Luisteren bij een dichte deur: een geluid achter de deur binnen deze afstand (en minstens zo
+## hard) en het ramt de deur open.
+const DOOR_LISTEN_RANGE := 10.0
+const DOOR_LISTEN_LOUD := 2.5
 
 var id := "vos"
 var display_name := "Meneer Vos"
@@ -78,6 +91,11 @@ var _passing_player := false
 var _closet_target: HideSpot = null
 ## Net de jacht kwijt: zolang dit loopt, rent het monster nog naar de laatst geziene plek.
 var _hunt_t := 0.0
+## De dichte deur waar het monster voor staat te luisteren, en hoe lang nog.
+var _listen_door: Door = null
+var _listen_t := 0.0
+## Komt langs bij de kast waar je in zit (de regie stuurt het), zonder te weten dat je er bent.
+var _visiting := false
 
 
 func setup(def: Dictionary, p_player: Player, p_home: Vector3) -> void:
@@ -126,8 +144,9 @@ func _ready() -> void:
 
 	_step_audio = AudioStreamPlayer3D.new()
 	_step_audio.bus = "World"
-	_step_audio.unit_size = 9.0 if giant else 3.5
-	_step_audio.max_distance = 70.0 if giant else 28.0
+	# het monster hoor je pas van dichtbij: je hart gaat eerder tekeer dan je het hoort
+	_step_audio.unit_size = (4.5 if monster else 9.0) if giant else 3.5
+	_step_audio.max_distance = (36.0 if monster else 70.0) if giant else 28.0
 	_step_audio.attenuation_filter_cutoff_hz = 2500.0 if giant else 5000.0
 	add_child(_step_audio)
 	if monster:
@@ -137,8 +156,8 @@ func _ready() -> void:
 	if giant:
 		_sub_audio = AudioStreamPlayer3D.new()
 		_sub_audio.bus = "World"
-		_sub_audio.unit_size = 14.0
-		_sub_audio.max_distance = 90.0
+		_sub_audio.unit_size = 6.0 if monster else 14.0
+		_sub_audio.max_distance = 40.0 if monster else 90.0
 		_sub_audio.stream = Sfx.get_stream("sub")
 		add_child(_sub_audio)
 	Events.noise.connect(_on_noise)
@@ -193,6 +212,16 @@ func release(to_state := State.PATROL) -> void:
 func _on_noise(pos: Vector3, loudness: float) -> void:
 	if _closet_heard(pos, loudness):
 		return
+	# het staat bij een dichte deur te luisteren en hoort iets erachter: erdoor
+	if monster and _listen_door != null and is_instance_valid(_listen_door) and loudness >= DOOR_LISTEN_LOUD:
+		if _listen_door.global_position.distance_to(pos) < DOOR_LISTEN_RANGE and _behind_door(_listen_door, pos):
+			var d := _listen_door
+			_listen_door = null
+			state = State.INVESTIGATE
+			_hunt_t = 4.0
+			go_to(pos)
+			d.monster_force(self)
+			return
 	if seated:
 		# hij zit verdiept in zijn partij: alleen een hard geluid vlakbij haalt hem eruit
 		if state != State.SCRIPTED and global_position.distance_to(pos) < loudness * hearing * 0.35:
@@ -304,6 +333,8 @@ func _physics_process(delta: float) -> void:
 	if state != State.SCRIPTED and player != null:
 		_perceive(delta)
 		_think(delta)
+	if _listen_door != null:
+		_listen_tick(delta)
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -376,6 +407,13 @@ func _arrived() -> void:
 			_scripted_done = Callable()
 			cb.call()
 	elif state == State.INVESTIGATE:
+		if _visiting:
+			# langs de kast: snuiven, rondkijken, en weer verder
+			_visiting = false
+			_wait = randf_range(3.5, 6.0)
+			if _voice != null:
+				_voice.sniff()
+			return
 		if _closet_target != null:
 			var spot := _closet_target
 			_closet_target = null
@@ -405,6 +443,7 @@ func _think(delta: float) -> void:
 				if _wait <= 0.0:
 					state = State.PATROL
 					_closet_target = null
+					_visiting = false
 		State.CHASE:
 			chase_time += delta
 			go_to(last_seen)
@@ -499,19 +538,53 @@ func _perceive(delta: float) -> void:
 	var disguised := bool(player.get("lab_coat")) and not monster
 	if disguised:
 		reach *= 0.6
-	# niemand kijkt in een kast (het monster hoort je hooguit, zie _closet_heard)
+	# niemand kijkt in een kast (het monster hoort je hooguit, zie _closet_heard); gluur je door
+	# de kier, dan kan het monster je van dichtbij zien, met licht aan van veel verder
+	var peek_seen := false
 	if player.hidden_in != null:
 		reach = 0.0
-	if dist < reach or dist < 1.6:
+		var spot: HideSpot = player.hidden_in
+		var front := spot.exit_position() - spot.global_position
+		front.y = 0.0
+		var from_spot := global_position - spot.global_position
+		from_spot.y = 0.0
+		# alleen wie voor de kast staat, ziet iets door de kier of de spleten
+		var in_front := front.normalized().dot(from_spot.normalized()) > 0.3
+		if monster and in_front and bool(player.get("peeking")):
+			reach = PEEK_SEEN_LIGHT if player.light_visible() else PEEK_SEEN
+			peek_seen = true
+		elif monster and in_front and player.light_visible():
+			# licht in een dichte kast schijnt door de spleten
+			reach = 3.0
+			peek_seen = true
+	# schijn je het monster aan, dan merkt het dat ook als het de andere kant op kijkt
+	var lit := monster and player.hidden_in == null and _lit_by_flashlight(dist)
+	if dist < reach or (dist < 1.6 and not peek_seen) or lit:
 		var fwd := -global_transform.basis.z
 		var facing := fwd.dot(to.normalized())
-		if facing > 0.35 or dist < 2.0:
+		if facing > (0.6 if peek_seen else 0.35) or (dist < 2.0 and not peek_seen) or lit:
 			var q := PhysicsRayQueryParameters3D.create(eye, target, 1 | 2)
 			q.exclude = [get_rid(), player.get_rid()]
+			if peek_seen:
+				# de kast zelf houdt de blik niet tegen: je oog zit achter de kier
+				q.exclude = [get_rid(), player.get_rid(), (player.hidden_in as HideSpot).body_rid()]
 			if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 				seen = true
+	if seen and peek_seen:
+		# een oog achter een kier: het duurt even voor het dat doorheeft
+		awareness = minf(1.2, awareness + delta * (0.9 if player.light_visible() else 0.45) / (0.6 + dist * 0.12))
+		if awareness >= 1.0 and _closet_target == null and state != State.SCRIPTED:
+			var spot: HideSpot = player.hidden_in
+			_closet_target = spot
+			state = State.INVESTIGATE
+			_wait = 0.0
+			if _voice != null:
+				_voice.scream()
+			go_to(spot.exit_position())
+		return
 	if seen:
-		awareness = minf(1.5, awareness + delta / (0.25 + dist * 0.06) * (0.5 if disguised else 1.0))
+		var gain := 1.6 if lit and facing_away(target) else 1.0
+		awareness = minf(1.5, awareness + delta / (0.25 + dist * 0.06) * (0.5 if disguised else 1.0) * gain)
 		if awareness >= 1.0:
 			if state != State.CHASE:
 				chase_time = 0.0
@@ -531,6 +604,69 @@ func _perceive(delta: float) -> void:
 			if monster:
 				_hunt_t = 6.0
 			go_to(last_seen)
+
+
+## Valt de bundel van de zaklamp op het monster (binnen bereik en binnen de lichtkegel)?
+func _lit_by_flashlight(dist: float) -> bool:
+	if not player.light_visible():
+		return false
+	var fl: SpotLight3D = player.flashlight
+	if dist > fl.spot_range * 0.9:
+		return false
+	var to_me := (global_position + Vector3.UP * 1.4) - fl.global_position
+	var fwd := -fl.global_transform.basis.z
+	return fwd.dot(to_me.normalized()) > cos(deg_to_rad(fl.spot_angle * 0.8))
+
+
+## Kijkt het monster nu van p af?
+func facing_away(p: Vector3) -> bool:
+	var to := p - global_position
+	to.y = 0.0
+	return (-global_transform.basis.z).dot(to.normalized()) < 0.2
+
+
+## Ligt p aan de andere kant van de deur dan het monster?
+func _behind_door(d: Door, p: Vector3) -> bool:
+	var n := d.global_transform.basis.z
+	var me := (global_position - d.global_position).dot(n)
+	var it := (p - d.global_position).dot(n)
+	return signf(me) != signf(it) or absf(it) < 0.3
+
+
+## Wil het monster nu door een dichte deur heen? Alleen als het jaagt, je net kwijt is of
+## geluid uit een kast hoorde.
+func wants_in() -> bool:
+	return state == State.CHASE or _hunt_t > 0.0 or _closet_target != null
+
+
+## Langs de kast lopen waar de speler in zit (de regie kiest de plek): het weet niet dat je
+## er bent, het snuift wat rond en loopt weer verder.
+func visit(p: Vector3) -> void:
+	if state != State.PATROL or seated:
+		return
+	_visiting = true
+	state = State.INVESTIGATE
+	_wait = 0.0
+	go_to(p)
+
+
+## Voor een dichte deur staan luisteren, dan een andere kant op.
+func _listen_tick(delta: float) -> void:
+	if not is_instance_valid(_listen_door) or _listen_door.is_open or state == State.CHASE or state == State.SCRIPTED:
+		_listen_door = null
+		return
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_has_target = false
+	var to := _listen_door.global_position - global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(4.0 * delta, 0.0, 1.0))
+	_listen_t -= delta
+	if _listen_t <= 0.0:
+		_listen_door = null
+		state = State.PATROL
+		_wait = 0.5
 
 
 func _catch() -> void:
@@ -572,7 +708,7 @@ func _footstep() -> void:
 	if giant and player != null:
 		# elke dreunende stap laat het beeld schudden: hoe dichterbij, hoe harder
 		var d := global_position.distance_to(player.global_position)
-		var near := clampf(1.0 - d / 30.0, 0.0, 1.0)
+		var near := clampf(1.0 - d / (18.0 if monster else 30.0), 0.0, 1.0)
 		var amount := pow(near, 1.5) * (1.1 if state == State.CHASE else 0.8)
 		if absf(global_position.y - player.global_position.y) > 3.0:
 			amount *= 0.5
@@ -616,8 +752,33 @@ func _doors() -> void:
 		return
 	for d in builder.doors:
 		if is_instance_valid(d) and not d.is_open and d.global_position.distance_to(global_position) < 1.4:
+			if monster and not d.monster_route and not d.broken:
+				if _monster_at_door(d):
+					return
+				continue
 			d.teacher_pass(self)
 			_passed_doors[d.get_instance_id()] = {"pos": d.global_position, "t": _now()}
+
+
+## Het monster staat voor een dichte deur naar een kamer. Wil het erdoor (jacht, kast), dan
+## ramt het hem open; anders blijft het even staan luisteren en gaat dan ergens anders heen.
+## Geeft false als het pad niet door deze deur gaat (het loopt er alleen langs).
+func _monster_at_door(d: Door) -> bool:
+	if not _behind_door(d, _target):
+		return false
+	if wants_in():
+		d.monster_force(self)
+		_passed_doors[d.get_instance_id()] = {"pos": d.global_position, "t": _now()}
+		return true
+	if _listen_door == d:
+		return true
+	_listen_door = d
+	_listen_t = randf_range(2.5, 4.5)
+	_visiting = false
+	_has_target = false
+	if _voice != null:
+		_voice.sniff()
+	return true
 
 
 func _step_up(delta: float) -> void:

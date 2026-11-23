@@ -1135,6 +1135,11 @@ func _build_windows(openings: Array, lvl: Node3D, elev: float, rooms: Array = []
 			_wbox(f, null, along_x, a, y1 - fw * 0.5, n, wdt, fw, fd)
 		var inner_w := wdt - fw * 2.0
 		var bar := 0.035
+		# sommige ramen aan de buitenkant staan open: het bovenlicht klapt naar binnen
+		var outward := _window_outward(o, rooms, nrm)
+		var open_tr := -1.0
+		if style not in ["boog", "lood"] and outward != Vector3.ZERO and _window_open(o, elev):
+			open_tr = y0 + hgt * 0.68
 		match style:
 			"boog":
 				# vakken van ongeveer 30 x 40 cm, kalf op de aanzet van de boog
@@ -1173,7 +1178,20 @@ func _build_windows(openings: Array, lvl: Node3D, elev: float, rooms: Array = []
 					for ex: float in [-1.0, 1.0]:
 						_wbox(f, null, along_x, cx + ex * (vw * 0.5 - 0.02), (y0 + tr) * 0.5, n, 0.04, tr - y0 - fw, 0.08)
 		var gsize := Vector3(wdt, hgt, 0.02) if along_x else Vector3(0.02, hgt, wdt)
-		_box(o.glass, null, Vector3(o.x, (y0 + y1) * 0.5, o.z), gsize)
+		if open_tr > 0.0:
+			# alleen het glas onder; boven twee kleppen die naar binnen kantelen
+			var lh := open_tr - y0
+			_box(o.glass, null, Vector3(o.x, (y0 + open_tr) * 0.5, o.z), Vector3(wdt, lh, 0.02) if along_x else Vector3(0.02, lh, wdt))
+			_open_transom(o, f, along_x, a, n, inner_w, open_tr, y1 - fw, -outward)
+			var ow := OpenWindow.new()
+			ow.outward = outward
+			ow.width = inner_w
+			ow.sill_drop = y1 - 0.3 - y0
+			ow.position = Vector3(o.x, y1 - 0.3, o.z)
+			ow.name = "OpenRaam"
+			node.add_child(ow)
+		else:
+			_box(o.glass, null, Vector3(o.x, (y0 + y1) * 0.5, o.z), gsize)
 		var gcs := CollisionShape3D.new()
 		var gsh := BoxShape3D.new()
 		gsh.size = Vector3(wdt, hgt, 0.2) if along_x else Vector3(0.2, hgt, wdt)
@@ -1191,6 +1209,45 @@ func _build_windows(openings: Array, lvl: Node3D, elev: float, rooms: Array = []
 				var face := Vector3(o.x, 0, o.z) + nrm * sgn * wall_t
 				_radiator(face + nrm * sgn * 0.09, minf(wdt, 1.4), minf(y0 - 0.3, 0.6), along_x)
 	_commit_parts(node, elev)
+
+
+## Wijst van binnen naar buiten als aan precies één kant van het raam een ruimte ligt; anders nul.
+func _window_outward(o: Dictionary, rooms: Array, nrm: Vector3) -> Vector3:
+	var plus := _inside_room(rooms, Vector2(o.x, o.z) + Vector2(nrm.x, nrm.z) * 0.6)
+	var minus := _inside_room(rooms, Vector2(o.x, o.z) - Vector2(nrm.x, nrm.z) * 0.6)
+	if plus == minus:
+		return Vector3.ZERO
+	return -nrm if plus else nrm
+
+
+## Staat dit raam open? Vast per raam (niet per ronde), ongeveer een op de twaalf, zodat de
+## webversie (die het gebouw uit Godot overneemt) dezelfde ramen open heeft.
+func _window_open(o: Dictionary, elev: float) -> bool:
+	if bool(o.get("open", false)):
+		return true
+	var key := "%d_%d_%d" % [int(round(o.x * 10.0)), int(round(o.z * 10.0)), int(round(elev))]
+	return hash(key) % 12 == 0
+
+
+## Twee kleppen in het bovenlicht, gekanteld naar binnen (de bovenkant komt naar je toe).
+func _open_transom(o: Dictionary, f: String, along_x: bool, a: float, n: float, inner_w: float, y_lo: float, y_hi: float, inward: Vector3) -> void:
+	var tilt := deg_to_rad(28.0)
+	var axis := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	var ang := tilt * (signf(inward.z) if along_x else -signf(inward.x))
+	var basis := Basis(axis, ang)
+	var h := y_hi - y_lo - 0.04
+	var vw := inner_w * 0.5 - 0.05
+	for side: float in [-1.0, 1.0]:
+		var c := a + side * inner_w * 0.25
+		var pivot := Vector3(c, y_lo + 0.03, n) if along_x else Vector3(n, y_lo + 0.03, c)
+		var mid := pivot + basis * Vector3(0, h * 0.5, 0)
+		var across := Vector3(vw, 0, 0) if along_x else Vector3(0, 0, vw)
+		_box(o.glass, null, mid, Vector3(vw, h, 0.02) if along_x else Vector3(0.02, h, vw), basis)
+		# rand van de klep
+		for e: float in [-1.0, 1.0]:
+			_box(f, null, pivot + basis * Vector3(0, h * 0.5 + e * (h * 0.5 - 0.02), 0), Vector3(vw, 0.04, 0.05) if along_x else Vector3(0.05, 0.04, vw), basis)
+			var sidep := mid + across.normalized() * e * (vw * 0.5 - 0.02)
+			_box(f, null, sidep, Vector3(0.04, h, 0.05) if along_x else Vector3(0.05, h, 0.04), basis)
 
 
 ## Boog van kozijnhout: korte blokjes langs een halve ellips (halve breedte hw, pijlhoogte rise).
@@ -1662,6 +1719,8 @@ func _material(mat_name: String, elev: float) -> Material:
 		errors.append("Onbekend materiaal: %s" % mat_name)
 	var m := ShaderMaterial.new()
 	m.shader = _shader
+	# naam voor de webexport (scripts/tools/web_export.gd)
+	m.set_meta("hh_mat", mat_name)
 	m.set_shader_parameter("pattern", PATTERNS.get(String(def.get("pattern", "plaster")), 0))
 	m.set_shader_parameter("base_color", Color(String(def.get("base", "#c8bc9c"))))
 	m.set_shader_parameter("accent_color", Color(String(def.get("accent", "#4f6b5c"))))

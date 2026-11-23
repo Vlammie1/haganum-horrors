@@ -1,10 +1,12 @@
 class_name MonsterVoice
 extends Node3D
 ## Geluidslagen van het monster. Aan wat je hoort weet je hoe dichtbij het is:
-##   ver (meer dan 24 m): alleen dof gerommel en zware stappen die door vloeren dreunen
+##   ver (24 tot ongeveer 35 m): alleen dof gerommel en zware stappen, zacht
 ##   middel (9 tot 24 m): ademhaling en af en toe een grom
 ##   dichtbij (onder 9 m): natte klikken, knakkende gewrichten en raspende adem
-## Een gil als het je ziet. Geluiden worden gemaakt door tools/make_sounds.py.
+## Een gil als het je ziet, snuiven als het bij een deur of kast staat te ruiken.
+## Verder dan ongeveer 35 m hoor je het niet: dan waarschuwt alleen je eigen hartslag
+## (BodySounds), die al vanaf 45 m begint. Geluiden: tools/make_sounds.py en make_spanning.py.
 
 const FAR := 24.0
 const NEAR := 9.0
@@ -23,8 +25,8 @@ static var _cache := {}
 
 
 func _ready() -> void:
-	_rumble = _loop("monster_rommel", 70.0, 18.0)
-	_breath = _loop("monster_adem", 30.0, 4.0)
+	_rumble = _loop("monster_rommel", 34.0, 6.0)
+	_breath = _loop("monster_adem", 24.0, 3.0)
 	_rasp = _loop("monster_rasp", 12.0, 2.0)
 	_clicks = _loop("monster_klik", 12.0, 2.0)
 	_oneshot = AudioStreamPlayer3D.new()
@@ -90,7 +92,7 @@ func update_voice(delta: float, agitated: float, moving: bool) -> void:
 	_growl_t -= delta * (1.0 + agitated * 1.5)
 	if _growl_t <= 0.0:
 		_growl_t = randf_range(5.0, 11.0)
-		if d < FAR + 10.0:
+		if d < FAR:
 			growl()
 
 
@@ -107,10 +109,23 @@ func growl() -> void:
 	_oneshot.stream = st
 	_oneshot.pitch_scale = randf_range(0.85, 1.05)
 	_oneshot.volume_db = 2.0
+	_oneshot.max_distance = 36.0
 	_oneshot.play()
 	var body := get_parent().get("_body") as Node
 	if body != null and body.has_method("open_jaw"):
 		body.open_jaw(0.9)
+
+
+## Snuiven: het ruikt aan een deur of een kast.
+func sniff() -> void:
+	var st := load_wav("monster_snuif")
+	if st == null:
+		return
+	_oneshot.stream = st
+	_oneshot.pitch_scale = randf_range(0.85, 1.0)
+	_oneshot.volume_db = 0.0
+	_oneshot.max_distance = 30.0
+	_oneshot.play()
 
 
 ## De gil als het je ziet: overal in de buurt goed te horen.

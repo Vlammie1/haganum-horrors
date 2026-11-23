@@ -3,6 +3,10 @@ extends Node
 ## Regie van een spelronde: navigatienet, docenten en monster, patrouillepunten door het hele
 ## gebouw, intro, straffen (telefoon in beslag en ergens neergelegd), game over, ontsnappen en
 ## spanning (hartslag, trillend beeld, zware stappen) als het monster dichtbij komt.
+## Angst (fear, 0..1) groeit al vanaf FEAR_FAR meter, voordat je het monster kunt horen: je
+## hart gaat sneller en harder slaan en je adem gaat haperen (BodySounds). Verder laat de regie
+## af en toe een lamp in de buurt aan- of uitspringen, stuurt het monster langs de kast waar je
+## in zit, en bepaalt welke deuren het monster zelf mag openen (Door.monster_route).
 
 const CHARACTERS_PATH := "res://data/characters.json"
 ## Ophogen als de manier van bakken verandert, zodat oude bewaarde netten niet meer gelden.
@@ -20,7 +24,18 @@ var characters: Dictionary = {}
 var over := false
 
 var _region: NavigationRegion3D
-var _heart: AudioStreamPlayer
+var _body_sounds: BodySounds
+## Angst door het monster in de buurt (0..1), en inspanning door rennen (0..1).
+var fear := 0.0
+var _exertion := 0.0
+## Vanaf deze afstand (m) begint je hart te bonzen; op FEAR_NEAR is de angst vol.
+const FEAR_FAR := 45.0
+const FEAR_NEAR := 5.0
+var _blackout_done := false
+var _light_t := 10.0
+## Langs je kast: na hoe lang verstoppen, en niet vaker dan om de zoveel seconden.
+var _hidden_t := 0.0
+var _visit_t := 20.0
 var _tension := 0.0
 var _music := {}
 var _chase := 0.0
@@ -61,11 +76,9 @@ func setup(p_main: Node, p_player: Player, p_builder: BuildingBuilder, p_look: L
 	var raw := BuildingBuilder.load_json(CHARACTERS_PATH)
 	for c in raw.get("characters", []):
 		characters[String(c.get("id", ""))] = c
-	_heart = AudioStreamPlayer.new()
-	_heart.stream = Sfx.get_stream("heartbeat")
-	_heart.volume_db = -60.0
-	add_child(_heart)
-	_heart.play()
+	_body_sounds = BodySounds.new()
+	add_child(_body_sounds)
+	Events.blackout.connect(func(): _blackout_done = true)
 	for layer in ["rust", "spanning", "jacht"]:
 		var mp := AudioStreamPlayer.new()
 		mp.stream = _music_stream("muziek_" + layer)
@@ -175,6 +188,7 @@ func _inside_building(p: Vector3) -> bool:
 
 ## include_late: ook wie pas na de stroomstoring komt (zonder verhaal meteen).
 func spawn_teachers(include_late := true) -> void:
+	classify_doors()
 	for t in teachers:
 		if is_instance_valid(t):
 			t.queue_free()
@@ -527,7 +541,7 @@ func patrol_target(t: Teacher) -> Vector3:
 	for list: Array in [first, options]:
 		var tried := 0
 		for p: Vector3 in list:
-			if _reachable(t.global_position, p, route):
+			if _reachable(t.global_position, p, route, t.monster):
 				return p
 			tried += 1
 			if tried >= 8:
@@ -558,7 +572,7 @@ func far_point(t: Teacher, min_dist: float) -> Vector3:
 	others.sort_custom(func(a: Vector3, b: Vector3): return a.distance_to(player.global_position) > b.distance_to(player.global_position))
 	var tried := 0
 	for p: Vector3 in options + others:
-		if _reachable(t.global_position, p, route):
+		if _reachable(t.global_position, p, route, t.monster):
 			return p
 		tried += 1
 		if tried >= 10:
@@ -577,10 +591,13 @@ func far_point(t: Teacher, min_dist: float) -> Vector3:
 
 
 ## Is p over het navigatienet te bereiken, en (met route) zonder langs de route te lopen?
-func _reachable(from: Vector3, p: Vector3, route: Array) -> bool:
+## Voor het monster (closed_doors): niet door een dichte deur die het niet zelf opent.
+func _reachable(from: Vector3, p: Vector3, route: Array, closed_doors := false) -> bool:
 	var map := player.get_world_3d().navigation_map
 	var path := NavigationServer3D.map_get_path(map, from, p, true)
 	if path.is_empty() or path[path.size() - 1].distance_to(p) > 1.2:
+		return false
+	if closed_doors and path_door(path) != null:
 		return false
 	if not route.is_empty():
 		for q: Vector3 in path:
@@ -622,6 +639,136 @@ func _enforce_route() -> void:
 			if p != Vector3.INF:
 				t.state = Teacher.State.PATROL
 				t.go_to(p)
+
+
+# ---------------------------------------------------------------- deuren voor het monster
+
+## Ruimtes waar het monster vrij doorheen loopt: deuren daartussen opent het zelf.
+const MONSTER_ROUTE_TYPES := ["corridor", "hall", "stairwell", "lockers", "commons", "aula", "canteen", "outdoor", "garden", "exam_attic", ""]
+
+
+## Bepaalt per deur of hij tussen twee looproutes zit (gang, hal, trappenhuis). Zo'n deur
+## opent het monster zelf; een deur naar een lokaal of kamer niet (zie Teacher._monster_at_door).
+func classify_doors() -> void:
+	for d in builder.doors:
+		if not is_instance_valid(d):
+			continue
+		var n := d.global_transform.basis.z
+		var p := d.global_position + Vector3.UP * 0.5
+		var a := room_type_at(p + n * 0.8)
+		var b := room_type_at(p - n * 0.8)
+		d.monster_route = a in MONSTER_ROUTE_TYPES and b in MONSTER_ROUTE_TYPES
+
+
+## Soort ruimte op dit punt ("" buiten het gebouw).
+func room_type_at(p: Vector3) -> String:
+	for level in builder.data.get("levels", []):
+		var e := float(level.get("elevation", 0.0))
+		var h := float(level.get("height", 4.0))
+		if p.y < e - 0.3 or p.y > e + h:
+			continue
+		for r in level.get("rooms", []):
+			var rc: Array = r.get("rect", [0, 0, 0, 0])
+			if p.x > float(rc[0]) and p.x < float(rc[0]) + float(rc[2]) and p.z > float(rc[1]) and p.z < float(rc[1]) + float(rc[3]):
+				return String(r.get("type", ""))
+	return ""
+
+
+## De eerste dichte deur op dit pad die het monster niet zelf opent (of null).
+func path_door(path: PackedVector3Array) -> Door:
+	if path.size() < 2:
+		return null
+	var lo := path[0]
+	var hi := path[0]
+	for q in path:
+		lo = Vector3(minf(lo.x, q.x), minf(lo.y, q.y), minf(lo.z, q.z))
+		hi = Vector3(maxf(hi.x, q.x), maxf(hi.y, q.y), maxf(hi.z, q.z))
+	var box := AABB(lo, hi - lo).grow(1.0)
+	for d in builder.doors:
+		if not is_instance_valid(d) or d.is_open or d.broken or d.monster_route:
+			continue
+		var c := d.global_position + Vector3.UP * 0.3
+		if not box.has_point(c):
+			continue
+		for i in range(1, path.size()):
+			var cp := Geometry3D.get_closest_point_to_segment(c, path[i - 1], path[i])
+			if Vector2(cp.x - c.x, cp.z - c.z).length() < 0.6 and absf(cp.y - c.y) < 1.5:
+				return d
+	return null
+
+
+func _monster() -> Teacher:
+	for t in teachers:
+		if is_instance_valid(t) and t.monster:
+			return t
+	return null
+
+
+## Zit je een tijdje in een kast, dan komt het monster soms langs: niet omdat het weet dat je
+## er bent, maar omdat het rondzwerft. Het snuift wat en loopt verder; houd je stil.
+func _closet_visits(delta: float) -> void:
+	if over or explore or player.hidden_in == null:
+		_hidden_t = 0.0
+		return
+	_hidden_t += delta
+	_visit_t -= delta
+	if _visit_t > 0.0 or _hidden_t < 6.0:
+		return
+	var m := _monster()
+	if m == null or m.state != Teacher.State.PATROL:
+		return
+	_visit_t = randf_range(45.0, 90.0)
+	var spot := player.hidden_in
+	var map := player.get_world_3d().navigation_map
+	var ang := randf() * TAU
+	var p := NavigationServer3D.map_get_closest_point(map, spot.exit_position() + Vector3(cos(ang), 0, sin(ang)) * randf_range(1.5, 3.0))
+	if p == Vector3.ZERO or not _reachable(m.global_position, p, []):
+		return
+	print("REGIE: het monster komt langs de kast")
+	m.visit(p)
+
+
+# ---------------------------------------------------------------- lampen
+
+## Af en toe springt een lamp in de buurt aan of uit. Voor de stroomstoring valt er soms een
+## even uit; daarna springt soms een dode lamp sputterend aan en valt weer uit. Hoe banger je
+## bent (het monster dichtbij), hoe vaker.
+func _light_events(delta: float) -> void:
+	if over or explore or player.frozen:
+		return
+	_light_t -= delta * (1.0 + fear * 2.0)
+	if _light_t > 0.0:
+		return
+	_light_t = randf_range(8.0, 20.0)
+	var cands: Array = []
+	for l in builder.lights:
+		if not is_instance_valid(l):
+			continue
+		var d := l.global_position.distance_to(player.global_position)
+		if d < 3.5 or d > 24.0 or absf(l.global_position.y - player.global_position.y) > 4.5:
+			continue
+		if _blackout_done:
+			if l.state == "dead" and l.group_tag == "blackout" and not l.flaring():
+				cands.append(l)
+		elif l.is_lit() and l.state != "dead":
+			cands.append(l)
+	if cands.is_empty():
+		return
+	# liefst een lamp die je kunt zien (in dezelfde ruimte of door een deuropening)
+	cands.shuffle()
+	var lamp: FlickerLight = cands[0]
+	var space := player.get_world_3d().direct_space_state
+	for k in mini(cands.size(), 10):
+		var l: FlickerLight = cands[k]
+		var q := PhysicsRayQueryParameters3D.create(l.global_position + Vector3.DOWN * 0.3, player.camera.global_position, 1)
+		q.exclude = [player.get_rid()]
+		if space.intersect_ray(q).is_empty():
+			lamp = l
+			break
+	if _blackout_done:
+		lamp.flare(randf_range(3.0, 14.0))
+	else:
+		lamp.outage(randf_range(0.6, 4.0))
 
 
 ## Alle docenten en het monster weg (verkennen: het gebouw zonder dreiging).
@@ -1366,13 +1513,47 @@ func _process(delta: float) -> void:
 		if is_instance_valid(t) and t.state == Teacher.State.CHASE:
 			chasing = true
 	_chase = move_toward(_chase, 1.0 if chasing else 0.0, delta * (1.5 if chasing else 0.35))
-	_set_music("rust", lerpf(-16.0, -30.0, maxf(_tension, _chase)))
-	_set_music("spanning", lerpf(-40.0, -12.0, clampf(_tension * 1.4, 0.0, 1.0) * (1.0 - _chase * 0.5)))
+	_update_fear(delta)
+	_light_events(delta)
+	_closet_visits(delta)
+	# rust is zacht en vlak; de spanning sluipt erin als je hart al bonst
+	_set_music("rust", lerpf(-21.0, -34.0, maxf(maxf(_tension, _chase), fear * 0.6)))
+	var tense := maxf(_tension * 1.4, (fear - 0.4) * 1.3)
+	_set_music("spanning", lerpf(-40.0, -13.0, clampf(tense, 0.0, 1.0) * (1.0 - _chase * 0.5)))
 	_set_music("jacht", lerpf(-50.0, -8.0, _chase))
-	_heart.volume_db = lerpf(-50.0, -6.0, _tension) if _tension > 0.05 else -60.0
-	_heart.pitch_scale = lerpf(0.85, 1.5, _tension)
 	if shake > 0.0:
 		player.shake(shake)
+
+
+## Angst: hoe dichter het monster (door een vloer heen telt het als verder weg), hoe banger.
+## Jaagt het, dan is de angst bijna vol. Angst stijgt sneller dan hij zakt.
+func _update_fear(delta: float) -> void:
+	var target := 0.0
+	if not over and not explore:
+		for t in teachers:
+			if not is_instance_valid(t) or not t.monster:
+				continue
+			var d := t.global_position.distance_to(player.global_position)
+			if absf(t.global_position.y - player.global_position.y) > 3.0:
+				d *= 1.5
+			var near := clampf((FEAR_FAR - d) / (FEAR_FAR - FEAR_NEAR), 0.0, 1.0)
+			var f := near * near * (3.0 - 2.0 * near)
+			if t.state == Teacher.State.CHASE:
+				f = maxf(f, 0.85)
+			elif t.state == Teacher.State.INVESTIGATE:
+				f = minf(1.0, f + 0.12 * near)
+			target = maxf(target, f)
+	fear = move_toward(fear, target, delta * (0.12 if target > fear else 0.045))
+	var ex := 0.0
+	if not explore:
+		ex = 1.0 - clampf(player.stamina / maxf(1.0, player.stamina_max), 0.0, 1.0)
+		if player.exhausted:
+			ex = 1.0
+	_exertion = move_toward(_exertion, ex, delta * (0.6 if ex > _exertion else 0.12))
+	if over:
+		_body_sounds.stop()
+		return
+	_body_sounds.update(delta, fear, _exertion, player.hidden_in != null)
 
 
 func _set_music(layer: String, db: float) -> void:

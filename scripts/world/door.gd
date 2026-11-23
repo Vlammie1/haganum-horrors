@@ -16,6 +16,14 @@ extends Node3D
 ##   locked_by_player          deur is door de speler op slot gedaan
 ##   is_passable_for(teacher)  mag deze docent (of het monster) er nu door?
 ##   bash(strength)            het monster ramt de deur; strength in seconden rammen
+##
+## Het monster opent uit zichzelf alleen deuren tussen gangen, hallen en trappenhuizen
+## ("monster_route", gezet door de regie). Een dichte deur naar een lokaal of kamer laat het
+## dicht: het blijft ervoor staan luisteren. Alleen als het je achterna zit of je erachter
+## hoort, ramt het hem open (monster_force). Een deur die je open laat staan, is open.
+##
+## Tijdens het draaien botst het blad niet (je raakte er anders klem achter of tegenaan);
+## het gaat pas weer botsen als er niemand meer in de weg staat.
 
 ## Sleutel die op elke gewone deur past om hem op slot te doen (niet op uitgangen).
 const MASTER_KEY := "loper"
@@ -44,6 +52,11 @@ var hinge_sign := -1.0
 ## 0 = van de opener af, 1 = naar lokale -z, -1 = naar lokale +z.
 var swing := 0
 var locked_by_player := false
+## Deur tussen twee looproutes (gang, hal, trappenhuis): het monster mag hem zelf openen.
+var monster_route := false
+## Botsing van de bladen staat uit tot niemand er meer in staat.
+var _ghost := false
+var _forcing := false
 ## Uiterlijk, zoals op de foto's van het gebouw:
 ##   lokaal    crème, 2 x 2 glas boven, twee panelen onder (alle gewone lokaaldeuren)
 ##   voordeur  groen, 2 x 2 glas, lichtgroene panelen, messing klink, deurdranger
@@ -341,6 +354,8 @@ func _build_frame() -> void:
 
 
 func _process(delta: float) -> void:
+	if _ghost and not _busy and not _leaf_blocked():
+		_set_solid(true)
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_rattle_cd = maxf(0.0, _rattle_cd - delta)
 	_bash_fx_cd = maxf(0.0, _bash_fx_cd - delta)
@@ -455,9 +470,7 @@ func toggle_player_lock(player: Node) -> void:
 func set_player_lock(on: bool) -> void:
 	locked_by_player = on
 	# op slot: de bladen blokkeren ook docenten (laag 1); open: alleen de speler (laag 2)
-	for leaf in _leaves:
-		if is_instance_valid(leaf.body):
-			(leaf.body as StaticBody3D).collision_layer = (1 | 2) if on else 2
+	_set_solid(not _ghost)
 	Sfx.play_at(self, "key", global_position + Vector3.UP, -4.0, 0.75 if on else 0.9)
 	Events.make_noise(global_position, 2.5)
 	Events.say("Deur op slot." if on else "Deur van het slot.", 1.6)
@@ -488,6 +501,29 @@ func teacher_pass(teacher: Node3D) -> void:
 	await get_tree().create_timer(2.5).timeout
 	if is_instance_valid(self) and not broken and is_open:
 		_swing(false, teacher)
+
+
+## Het monster wil erdoor (het zit je achterna of hoort je erachter): een paar klappen tegen
+## de deur, dan vliegt hij open. Een deur die je op slot deed, ramt het eruit (bash).
+func monster_force(monster: Node3D) -> void:
+	if broken or is_open or _busy or _forcing:
+		return
+	if locked_by_player:
+		_basher = monster
+		bash(0.25)
+		return
+	_forcing = true
+	for k in 2:
+		Sfx.play_at(self, "kick", global_position + Vector3.UP, 2.0 + k * 3.0, randf_range(0.6, 0.75), 45.0)
+		Events.make_noise(global_position, 12.0)
+		_jolt(4.0 + k * 3.0)
+		await get_tree().create_timer(randf_range(0.45, 0.7)).timeout
+		if not is_instance_valid(self) or broken or is_open:
+			_forcing = false
+			return
+	_forcing = false
+	_busy = false
+	_swing(true, monster)
 
 
 func _rattle() -> void:
@@ -529,11 +565,48 @@ func _jolt(deg: float) -> void:
 		tw.tween_property(h, "rotation_degrees:y", base, 0.12)
 
 
+# ---------------------------------------------------------------- botsing van het blad
+
+## Bladen wel of niet laten botsen. Uit: de interactiestraal (laag 4 doet niet mee) vindt de
+## deur nog wel, want de straal van de speler kijkt ook naar laag 2 en 4; daarom blijft laag 4.
+func _set_solid(on: bool) -> void:
+	_ghost = not on
+	var layer := ((1 | 2) if locked_by_player else 2) if on else 4
+	for leaf in _leaves:
+		if is_instance_valid(leaf.body):
+			(leaf.body as StaticBody3D).collision_layer = layer
+
+
+## Staat de speler (of een docent) in een blad? Dan nog niet laten botsen.
+func _leaf_blocked() -> bool:
+	if not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	for leaf in _leaves:
+		var body := leaf.body as StaticBody3D
+		if not is_instance_valid(body):
+			continue
+		var q := PhysicsShapeQueryParameters3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = (leaf.size as Vector3) + Vector3(0.04, 0.0, 0.08)
+		q.shape = sh
+		q.transform = body.global_transform
+		# speler (laag 1 als botsingslaag van CharacterBody) en docenten (laag 8)
+		q.collision_mask = 1 | 8
+		q.collide_with_areas = false
+		q.exclude = [body.get_rid()]
+		for hit in space.intersect_shape(q, 8):
+			if hit.collider is CharacterBody3D:
+				return true
+	return false
+
+
 # ---------------------------------------------------------------- draaien
 
 func _swing(open: bool, opener: Node) -> void:
 	_busy = true
 	is_open = open
+	_set_solid(false)
 	# kant waar het blad naartoe draait: vast ("swing") of van de opener af
 	var side := float(swing)
 	if side == 0.0:

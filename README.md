@@ -4,16 +4,24 @@ Intern prototype van een first-person horrorspel in een oud schoolgebouw. Niet o
 
 ## Het spel
 
-Je zit op een stoel op de examenzolder en wordt wakker, in kleur. De deuren zitten op slot. Trap de zolderdeur in (de bolletjes tonen hoe ver je bent). Kort daarna valt het licht uit; alleen de groene nooduitgangbordjes blijven zwak branden. Later komt Mevrouw Kraai uit de achterdeur; pakt ze je, dan zet ze je de examenbril op (zwart-wit). Neem de wenteltrap, de grote deur en de trappen naar beneden. Zoek vier sleutels, één per verdieping (kelder, begane grond, 1e, 2e; elke ronde op een andere plek): de hoofdingang en de kelderdeuren naar de binnenplaats gaan pas open als je ze alle vier hebt. Buiten ben je pas ontsnapt als je door de poort of de straat op gaat. Na de stroomstoring loopt de tijd: een klok slaat en zegt hoe lang nog. Na 20 minuten (`gate_closes_after` in `data/settings.json`, in seconden) draaien de hekken in de poort dicht, en ben je dan nog niet buiten, dan komt het monster je halen.
+Je zit op een stoel op de examenzolder en wordt wakker, in kleur. De deuren zitten op slot. Trap de zolderdeur in (de bolletjes tonen hoe ver je bent). Kort daarna valt het licht uit; alleen de groene nooduitgangbordjes blijven zwak branden. Neem de wenteltrap, de grote deur en de trappen naar beneden. Zoek vier sleutels, één per verdieping (kelder, begane grond, 1e, 2e; elke ronde op een andere plek): de hoofdingang en de kelderdeuren naar de binnenplaats gaan pas open als je ze alle vier hebt. Buiten ben je pas ontsnapt als je door de poort of de straat op gaat. Na de stroomstoring loopt de tijd: een klok slaat en zegt hoe lang nog. Na 20 minuten (`gate_closes_after` in `data/settings.json`, in seconden) draaien de hekken in de poort dicht, en ben je dan nog niet buiten, dan komt het monster je halen.
 
-Docenten patrouilleren door het hele gebouw, horen je en jagen op je. In een kast pakt een docent je nooit. Het monster ziet niet in een kast, maar hoort het als er geluid uit komt (de deur die klikt als je erin kruipt, een blikje, het piepen van de radar) en rukt hem dan open. Het allerkleinste geluid hoort het niet.
+Er lopen geen docenten meer rond: je bent alleen met het monster.
 
-In het gebouw liggen elke ronde op andere plekken hulpmiddelen: een radar (toont het monster en de docenten; het monster hoort het piepen, ook in een kast), wekkers om te gooien (als hij afgaat komt iedereen kijken), energiedrank (een tijd rennen zonder moe te worden) en een zaklamp (die kan niemand afpakken). Pakken ze je met je telefoon, dan leggen ze die ergens neer en zeggen waar; daar haal je hem terug. Een labjas uit scheikundelokaal 109 maakt je minder opvallend. In schaaklokaal 006 zit Meneer Toren achter zijn laptop te schaken (de partij staat op het digibord); hij merkt je pas op als je vlak bij hem komt. De Nablijver (een monster) zwerft rond; aan het geluid hoor je hoe dichtbij hij is. Met de loper of een passende sleutel doe je deuren op slot (L).
+**Hoe het monster je vindt.** Het weet niet waar je bent; het ziet en hoort je. Zien: met je lamp aan van veel verder (16 m, zonder licht ongeveer 7 m), gebukt of liggend slechter. Schijn je het aan, dan merkt het dat ook als het de andere kant op kijkt. Horen: lopen, rennen (hard), landen na een sprong, deuren, een wekker, de radar. Tijdens een jacht volgt het je op het gehoor, ook om een hoek.
+
+**Deuren.** Het monster opent zelf alleen deuren tussen gangen, hallen en trappenhuizen. Een dichte deur naar een lokaal of kamer laat het dicht: het blijft er even voor staan snuiven en luisteren. Maak je dan geluid achter die deur, of zit het je achterna, dan ramt het hem open. Laat je een deur open staan, dan kan het gewoon naar binnen.
+
+**Kasten.** Het monster ziet niet in een kast, maar hoort het als er geluid uit komt (schuifelen, een blikje, het piepen van de radar) en rukt hem dan open. Het allerkleinste geluid hoort het niet. Zit je een tijdje in een kast, dan komt het soms langs en snuift wat rond. Gluren (Q of rechtermuisknop) zet de deur op een kier: staat het monster vlak voor de kast en kijkt het ernaar, dan kan het je oog zien, met je lamp aan veel sneller en van verder. Licht aan in een dichte kast schijnt door de spleten.
+
+**Geluid.** Je hoort je eigen hart en adem. Al vanaf ongeveer 45 m, voordat je het monster kunt horen, begint je hart zacht te bonzen; hoe dichterbij, hoe sneller en harder, en je adem gaat haperen en hijgen. Het monster zelf hoor je pas van ongeveer 35 m: eerst dof gerommel en zware stappen, dan ademhaling en grommen, vlakbij natte klikken en raspende adem, en een gil als het je ziet. Na rennen hijg je ook. Sommige ramen staan open: daar hoor je regen en wind. Lampen springen soms even aan of uit.
+
+In het gebouw liggen elke ronde op andere plekken hulpmiddelen: een radar (toont het monster; het monster hoort het piepen, ook in een kast), wekkers om te gooien (als hij afgaat komt het monster kijken), energiedrank (een tijd rennen zonder moe te worden) en een zaklamp (die kan niemand afpakken). Een labjas uit scheikundelokaal 109 maakt je minder opvallend. In schaaklokaal 006 staat een schaakpartij op het digibord. De Nablijver (een monster) zwerft rond; aan het geluid hoor je hoe dichtbij hij is. Met de loper of een passende sleutel doe je deuren op slot (L).
 
 ## Starten
 
 - Dubbelklik `Start.bat` om te spelen.
-- Dubbelklik `Verkennen.bat` (of kies **Gebouw verkennen** op het titelscherm) om door het gebouw te lopen zonder docenten of monster: het licht blijft aan, je hebt alle sleutels, F3 vliegt.
+- Dubbelklik `Verkennen.bat` (of kies **Gebouw verkennen** op het titelscherm) om door het gebouw te lopen zonder monster: het licht blijft aan, je hebt alle sleutels, F3 vliegt.
 - Dubbelklik `Editor.bat` om het project in Godot te openen. Daar start **F5** het spel.
 - Godot 4.7.2 zit in `tools/godot/`; installeren is niet nodig.
 
@@ -52,21 +60,21 @@ Het spel start met het titelscherm "Haganum's Horrors": Spelen, Gebouw verkennen
 | WASD + muis | lopen en kijken |
 | Shift | rennen (kost stamina) |
 | Ctrl of C | bukken (vasthouden) |
-| Z of X | liggen of weer opstaan: heel laag, heel traag, bijna geruisloos; je past onder tafels en docenten zien je slecht (onder een tafel nog slechter) |
-| Spatie | springen (landen maakt geluid) |
-| F | zaklamp van je telefoon (telefoons zijn verboden: een docent pakt hem af), of de gevonden zaklamp |
+| Z of X | liggen of weer opstaan: heel laag, heel traag, bijna geruisloos; je past onder tafels en wordt slecht gezien (onder een tafel nog slechter) |
+| Spatie | springen (landen maakt geluid); in de sprong klim je over een stoel of bank |
+| F | zaklamp van je telefoon, of de gevonden zaklamp (even breed, maar schijnt veel verder) |
 | 1 | radar aan of uit |
 | 2 | wekker gooien |
 | 3 | energiedrank |
 | E | deur openen of intrappen, sleutel oppakken, in of uit een kast kruipen, labjas aantrekken, digibord gebruiken, op een stoel gaan zitten of opstaan (opstaan kan ook met WASD) |
-| L | deur op slot of van het slot, met de sleutel van die deur of de loper (ligt in een lokaal op de 1e of 2e). Docenten komen er niet door en lopen om; het monster ramt hem na een paar seconden eruit |
-| G | examenbril af of op, zodra je hem hebt (zonder bril zie je kleur, maar pakt Mevrouw Kraai je dan, dan ben je dood) |
+| L | deur op slot of van het slot, met de sleutel van die deur of de loper (ligt in een lokaal op de 1e of 2e). Het monster ramt hem na een paar seconden eruit |
+| G | examenbril af of op, zodra je hem hebt (zonder bril zie je kleur) |
 | Esc | pauzemenu (Verder, Besturing, Naar titelscherm) |
 | R | opnieuw beginnen (zonder titelscherm) |
 
 **Benoembord.** In lokaal 103 (Grieks, Xenophon, Anabasis 1.1.1-2) en 104 (Latijn, Caesar, De Bello Gallico 1.1) staat een tekst op het digibord die je zelf benoemt in de schoolnotatie. Kijk naar het bord en druk E: het bord komt groot in beeld en je tekent met de muis. In de kolom links kies je een kleur (nominativus blauw, genitivus oranje, dativus geel, accusativus groen, ablativus roze, vocativus paars, of bruin), marker (brede stift over het woord) of pen (dunne streep), en blader je met de pijlen; "Wis pagina" wist alleen de pagina die je ziet. Sneltoetsen: 1 tot 7 kleur, M marker, P pen, pijltjes of muiswiel bladeren. Esc of E stopt. Wat je tekent blijft per pagina staan en is ook in het lokaal op het bord te zien. Het spel loopt intussen door. In VR teken je met de wijsstraal en de trekker; de trekker naast het bord stopt.
 
-**Zitten.** Kijk naar een stoel (lokalen, mediatheek, kantine, aula, lerarenkamer) en druk E. Je kijkt op zithoogte naar de tafel en het bord en kunt rondkijken; WASD of E en je staat op naast de stoel. Docenten zien je gewoon.
+**Zitten.** Kijk naar een stoel (lokalen, mediatheek, kantine, aula, lerarenkamer) en druk E. Je kijkt op zithoogte naar de tafel en het bord en kunt rondkijken; WASD of E en je staat op naast de stoel.
 
 Testtoetsen: F1 debug, F2 gebouw herladen, F3 vliegen, F4 realistisch of eng, F5 werklicht, F6 dag of nacht, G examenbril (zwart-wit).
 
@@ -90,7 +98,7 @@ Python 3 is nodig voor het servertje.
 
 Dubbelklik `Geluiden.bat`: alle geluidsbestanden van het spel op een pagina in je browser.
 
-De muziek komt uit `tools/make_music.py` (vereist numpy): drie stereolussen (rust, spanning, jacht) die in het spel meemengen met de dreiging. Geluiden van het monster en de hulpmiddelen komen uit `tools/make_sounds.py`.
+De muziek komt uit `tools/make_music.py` (vereist numpy): drie stereolussen (rust, spanning, jacht) die in het spel meemengen met de dreiging. De rust is zacht en vlak, zonder melodie. Geluiden van het monster en de hulpmiddelen komen uit `tools/make_sounds.py`; hartslag, ademhaling, het snuiven van het monster, regen, wind en druppels uit `tools/make_spanning.py`.
 
 ## Snel aanpassen
 

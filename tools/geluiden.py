@@ -3,8 +3,8 @@
     python tools/geluiden.py          maakt de pagina en opent hem in de browser
 
 De pagina wordt elke keer opnieuw gemaakt, zodat nieuwe geluiden er vanzelf in staan.
-Hartslag, brom en zoem worden in het spel zelf berekend (scripts/world/sfx.gd) en
-staan daarom niet in deze lijst.
+Brom en zoem worden in het spel zelf berekend (scripts/world/sfx.gd) en staan daarom niet
+in deze lijst.
 """
 import html
 import sys
@@ -22,6 +22,8 @@ GROUPS = [
     ("Opnames (bronmateriaal)", ["opnames/"]),
     ("Muziek", ["muziek_"]),
     ("Hulpmiddelen", ["radar_", "wekker_", "blikje"]),
+    ("Je eigen lichaam", ["hart", "adem_"]),
+    ("Weer bij open ramen", ["regen", "wind", "druppel_"]),
     ("Voetstappen", ["kenney/footstep"]),
     ("Deuren en kraken", ["kenney/door", "kenney/creak", "kenney/metal"]),
     ("Klappen en breken", ["kenney/impact"]),

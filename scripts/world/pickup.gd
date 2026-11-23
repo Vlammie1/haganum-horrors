@@ -2,10 +2,12 @@ class_name Pickup
 extends Node3D
 ## Sleutel op de grond. In kleur (zonder bril) glanst hij goud; met de bril is hij grijs
 ## en valt hij weg tussen het stof. Daarom loont het soms om de bril af te zetten.
+## Hij geeft zelf geen licht (een lampje scheen door muren heen en leek dan op een sleutel
+## aan de andere kant): alleen een kleine schittering die je ziet als je hem echt ziet.
 
 var key_id := "sleutel"
 var label := "Sleutel"
-var _glint: OmniLight3D
+var _glint: MeshInstance3D
 var _t := randf() * 10.0
 
 
@@ -41,18 +43,55 @@ func _ready() -> void:
 	cs.position.y = 0.15
 	body.add_child(cs)
 	add_child(body)
-	_glint = OmniLight3D.new()
-	_glint.light_color = Color(1.0, 0.8, 0.4)
-	_glint.omni_range = 0.6
-	_glint.light_energy = 0.4
-	_glint.position.y = 0.08
-	_glint.shadow_enabled = false
-	add_child(_glint)
+	_glint = sparkle(self, Color(1.0, 0.93, 0.75), 0.09)
+	_glint.position.y = 0.03
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	_glint.light_energy = 0.25 + 0.25 * maxf(0.0, sin(_t * 2.3)) ** 6.0
+	set_sparkle(_glint, maxf(0.0, sin(_t * 2.3)) ** 8.0)
+
+
+static var _sparkle_tex: Texture2D = null
+
+
+## Kleine schittering als plaatje dat altijd naar je toe kijkt. Muren en meubels staan ervoor,
+## dus door een muur heen zie je hem niet (anders dan een lampje).
+static func sparkle(parent: Node3D, color: Color, size: float) -> MeshInstance3D:
+	if _sparkle_tex == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var u := (x - 15.5) / 15.5
+				var v := (y - 15.5) / 15.5
+				# kern met vier stralen
+				var core := maxf(0.0, 1.0 - sqrt(u * u + v * v) * 2.2)
+				var rays := maxf(0.0, 1.0 - absf(u) * 12.0) * maxf(0.0, 1.0 - absf(v)) + maxf(0.0, 1.0 - absf(v) * 12.0) * maxf(0.0, 1.0 - absf(u))
+				var a := clampf(core * core + rays * 0.8, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		_sparkle_tex = ImageTexture.create_from_image(img)
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(size, size)
+	mi.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = _sparkle_tex
+	m.albedo_color = Color(color, 0.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## Sterkte van de schittering (0..1).
+static func set_sparkle(mi: MeshInstance3D, amount: float) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	m.albedo_color.a = amount
+	mi.visible = amount > 0.01
 
 
 func get_prompt(_player: Node) -> String:

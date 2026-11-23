@@ -2,6 +2,8 @@ class_name FlickerLight
 extends Node3D
 ## Lamp uit building.json. Toestanden: "on", "flicker", "dead".
 ## Lampen met groep "blackout" vallen uit bij Events.blackout.
+## De regie laat af en toe een lamp in de buurt even aanspringen (flare: een dode lamp die
+## sputterend aangaat, een tijdje brandt en weer uitvalt) of even uitvallen (outage).
 
 var state := "on"
 var group_tag := ""
@@ -23,6 +25,10 @@ var _lit := true
 var _dying := 0.0
 var _burst := 0
 var _allow_shadow := true
+## Tijdelijk aan (flare) of tijdelijk uit (outage): resterende tijd, en het sputteren aan het begin.
+var _flare := 0.0
+var _out := 0.0
+var _sputter := 0.0
 
 
 func setup(def: Dictionary, shadows_allowed: bool) -> void:
@@ -142,6 +148,8 @@ func _ready() -> void:
 
 	if group_tag == "blackout":
 		Events.blackout.connect(_on_blackout)
+	else:
+		Events.blackout.connect(_go_cold)
 	_apply(state != "dead")
 	# brommen doen alleen de paar lampen vlak bij de speler (zie set_hum); 250 tegelijk is te zwaar
 	_timer = randf() * 2.0
@@ -169,6 +177,29 @@ func _apply(on: bool, strength := 1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if _flare > 0.0:
+		_flare -= delta
+		_sputter -= delta
+		if _flare <= 0.0:
+			_apply(false)
+			_hum.stop()
+			Sfx.play_at(self, "pop", global_position, -10.0, randf_range(0.8, 1.2), 14.0)
+		elif _sputter > 0.0 or _flare < 0.5:
+			# aanspringen en uitvallen: sputteren
+			_apply(randf() < 0.5, randf_range(0.3, 1.0))
+		else:
+			# brandt, met af en toe een dip
+			_apply(true, 0.25 if randf() < 0.025 else randf_range(0.85, 1.0))
+		return
+	if _out > 0.0:
+		_out -= delta
+		_sputter -= delta
+		if _out <= 0.0:
+			_apply(true)
+			_hum.volume_db = -24.0
+		else:
+			_apply(_sputter > 0.0 and randf() < 0.4, randf_range(0.4, 1.0))
+		return
 	if _dying > 0.0:
 		_dying -= delta
 		_apply(randf() < 0.45, randf_range(0.3, 1.2))
@@ -200,7 +231,7 @@ func _process(delta: float) -> void:
 func set_hum(on: bool) -> void:
 	if _hum == null:
 		return
-	on = on and state != "dead"
+	on = on and (state != "dead" or _flare > 0.0)
 	if on and not _hum.playing:
 		_hum.play(randf() * 1.5)
 	elif not on and _hum.playing:
@@ -214,7 +245,7 @@ func set_shadow(on: bool) -> void:
 
 
 func is_lit() -> bool:
-	return _lit and state != "dead"
+	return _lit and (state != "dead" or _flare > 0.0)
 
 
 func kill(after := 0.0) -> void:
@@ -225,6 +256,32 @@ func kill(after := 0.0) -> void:
 	_dying = randf_range(0.6, 1.4)
 
 
+## Een dode lamp springt even aan: sputterend, dan een tijdje aan, dan weer uit.
+func flare(seconds: float) -> void:
+	if _dying > 0.0 or _flare > 0.0 or _out > 0.0 or state != "dead":
+		return
+	_flare = seconds
+	_sputter = randf_range(0.4, 1.1)
+	if color != COLD:
+		_go_cold()
+	_hum.volume_db = -20.0
+	_hum.play(randf())
+	Sfx.play_at(self, "pop", global_position, -14.0, randf_range(1.2, 1.5), 12.0)
+
+
+## Een brandende lamp valt even uit (en springt dan weer aan).
+func outage(seconds: float) -> void:
+	if _dying > 0.0 or _flare > 0.0 or _out > 0.0 or state == "dead":
+		return
+	_out = seconds
+	_sputter = randf_range(0.2, 0.5)
+
+
+## Brandt hij nu tijdelijk (flare)?
+func flaring() -> bool:
+	return _flare > 0.0
+
+
 func turn_on() -> void:
 	state = "on"
 	_dying = 0.0
@@ -232,5 +289,23 @@ func turn_on() -> void:
 
 
 
+## Na de stroomstoring brandt niets meer warm en goudgeel: wat nog brandt (noodstroom, of een
+## lamp die even aanspringt) is kil en bleek. Zo lijkt een lichtvlek nooit op een sleutel.
+const COLD := Color(0.8, 0.9, 0.86)
+
+
+func _go_cold() -> void:
+	color = COLD
+	energy *= 0.75
+	if _light != null:
+		_light.light_color = COLD
+		_light.omni_range = minf(light_range, 6.5)
+	if _mat != null:
+		_mat.emission = COLD
+	if _lit:
+		_apply(true)
+
+
 func _on_blackout() -> void:
+	_go_cold()
 	kill(randf_range(0.0, 0.8))

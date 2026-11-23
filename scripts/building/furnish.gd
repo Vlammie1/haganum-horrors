@@ -324,6 +324,47 @@ func _collect_open(level: Dictionary, clear_depth := 1.3) -> void:
 		if hi.x < -0.5 or lo.x > _D + 0.5 or hi.y < -0.5 or lo.y > _S + 0.5:
 			continue
 		_keep_clear.append(Rect2(lo - Vector2(0.4, 0.4), hi - lo + Vector2(0.8, 0.8)))
+		# loopruimte rond de voet van de trap: daar stap je op of af, ook opzij (de trap langs
+		# de kantinemuur begint tegen een muur, je stapt er aan de zijkant af)
+		var foot := _stair_foot(st)
+		if foot != Rect2():
+			var flo := Vector2(INF, INF)
+			var fhi := Vector2(-INF, -INF)
+			for corner: Vector2 in [foot.position, foot.position + Vector2(foot.size.x, 0), foot.position + Vector2(0, foot.size.y), foot.end]:
+				var lp := inv * Vector3(corner.x, 0, corner.y)
+				flo = Vector2(minf(flo.x, lp.x), minf(flo.y, lp.z))
+				fhi = Vector2(maxf(fhi.x, lp.x), maxf(fhi.y, lp.z))
+			_keep_clear.append(Rect2(flo - Vector2(1.4, 1.4), fhi - flo + Vector2(2.8, 2.8)))
+
+
+## Het onderste stuk van een rechte trap (de eerste 1,2 m vanaf de opstapkant), in wereld-x/z.
+static func _stair_foot(st: Dictionary) -> Rect2:
+	if String(st.get("type", "")) != "straight":
+		return Rect2()
+	var rc: Array = st.get("rect", [0, 0, 0, 0])
+	var x0 := float(rc[0])
+	var z0 := float(rc[1])
+	var w := float(rc[2])
+	var d := float(rc[3])
+	var foot := 1.2
+	match String(st.get("start", "west" if w >= d else "north")):
+		"west":
+			return Rect2(x0, z0, foot, d)
+		"east":
+			return Rect2(x0 + w - foot, z0, foot, d)
+		"north":
+			return Rect2(x0, z0, w, foot)
+		_:
+			return Rect2(x0, z0 + d - foot, w, foot)
+
+
+## Windrichting van een muur van de huidige ruimte ("front", "back", "left", "right").
+func _wall_compass(wall: String) -> String:
+	var n := {"front": Vector3(1, 0, 0), "back": Vector3(-1, 0, 0), "left": Vector3(0, 0, 1)}.get(wall, Vector3(0, 0, -1)) as Vector3
+	var out := -(_xf.basis * n)
+	if absf(out.x) > 0.5:
+		return "east" if out.x > 0.0 else "west"
+	return "south" if out.z > 0.0 else "north"
 
 ## Is dit stuk muur vrij van deuren en ramen?
 func _free(wall: String, c0: float, c1: float, y0: float, y1: float, pad := 0.12) -> bool:
@@ -3078,10 +3119,33 @@ func canteen(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> 
 	_rng.seed = hash(String(room.get("id", "kantine")))
 	# balie: dicht front, werkblad, glazen vitrine erop, achter de balie een koelkast
 	# de balie laat aan het eind een doorgang vrij naar de ruimte erachter
+	# niet voor een trap of de voet ervan (de trap van het balkon komt in de kantine uit)
 	var s0 := 0.4
 	var s1 := minf(_S - 1.3, 6.0)
-	_keep_clear.append(Rect2(0.0, s0, 2.2, s1 - s0))
+	var span := s1 - s0
+	var found := false
+	while span >= 2.4 and not found:
+		var c := 0.4
+		while c + span <= _S - 0.3:
+			if _clear(Rect2(0.0, c, 2.2, span)):
+				s0 = c
+				s1 = c + span
+				found = true
+				break
+			c += 0.1
+		if not found:
+			span -= 0.5
+	if found:
+		_keep_clear.append(Rect2(0.0, s0, 2.2, s1 - s0))
 	_vending_row()
+	if found:
+		_canteen_counter(s0, s1)
+	# tafels in rijen
+	_canteen_tables()
+	_end()
+
+
+func _canteen_counter(s0: float, s1: float) -> void:
 	_rb("bureau_onder", _body, 1.1, 1.7, 0.0, 0.95, s0, s1)
 	_rb("bureau_blad", null, 1.05, 1.75, 0.95, 1.0, s0, s1)
 	_rb("nachtglas", null, 1.35, 1.38, 1.0, 1.4, s0 + 0.2, s1 - 0.6)
@@ -3093,10 +3157,12 @@ func canteen(room: Dictionary, level: Dictionary, node: Node3D, elev: float) -> 
 broodje kaas  1,50
 tosti  2,00
 koffie  0,80", 30, 0.0022, Color("#1d1d1f"), 1.6)
-	lbl.transform = Transform3D(_xf.basis * Basis(Vector3.UP, -PI * 0.5), _xf * Vector3(0.06, 2.2, _S * 0.5))
+	lbl.transform = Transform3D(_xf.basis * Basis(Vector3.UP, -PI * 0.5), _xf * Vector3(0.06, 2.2, (s0 + s1) * 0.5))
 	_node.add_child(lbl)
-	_rb("whiteboard", null, 0.02, 0.05, 1.9, 2.5, _S * 0.5 - 0.95, _S * 0.5 + 0.95)
-	# tafels in rijen
+	_rb("whiteboard", null, 0.02, 0.05, 1.9, 2.5, (s0 + s1) * 0.5 - 0.95, (s0 + s1) * 0.5 + 0.95)
+
+
+func _canteen_tables() -> void:
 	var chairs: Array = []
 	var a := 3.0
 	while a < _D - 1.0:
@@ -3117,7 +3183,6 @@ koffie  0,80", 30, 0.0022, Color("#1d1d1f"), 1.6)
 			s += 2.4
 		a += 2.4
 	_aula_chairs(chairs)
-	_end()
 
 
 ## Rij automaten met een verlicht front (foto 65), tegen de achtermuur of anders een zijmuur.
@@ -3208,8 +3273,13 @@ func _balcony(room: Dictionary, level: Dictionary, node: Node3D, elev: float) ->
 	# rij hoge witte tafels langs de balustrade, en een tweede rij als het balkon diep genoeg is
 	_rb("vloer_grijs", null, 0.0, _D, 0.0, 0.008, 0.0, _S)
 	# witte wanden: de tegellambrisering van de gang hoort niet bij het balkon (foto 31)
+	# alleen tegen echte muren: aan een open kant (naar de rest van het balkon of het trapgat)
+	# stond anders een wit paneel dwars over de doorgang, dat eruitzag als een muur
+	var open_sides: Array = room.get("open_sides", [])
 	for wall in ["back", "left", "right"]:
-		for seg in _runs(wall, 0.0, 1.5):
+		if _wall_compass(wall) in open_sides:
+			continue
+		for seg in _runs(wall, 0.0, 1.5, 0.3):
 			var c0: float = seg[0]
 			var c1: float = seg[1]
 			var xf := _wall_xf(wall, (c0 + c1) * 0.5, 0.0)
