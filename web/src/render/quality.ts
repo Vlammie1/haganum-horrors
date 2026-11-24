@@ -31,13 +31,15 @@ export interface Quality {
   fogLamps: number;
   /** eerste stap van de dynamische resolutie */
   startScale: number;
+  /** zachte schaduwrand (17 keer uitlezen per licht per pixel) in plaats van 4 keer (src/render/shadows.ts) */
+  softShadows: boolean;
 }
 
 export const QUALITIES: Record<string, Quality> = {
-  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, ssao: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5 },
-  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, ssao: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7 },
-  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, ssao: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85 },
-  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, ssao: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0 },
+  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, ssao: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5, softShadows: false },
+  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, ssao: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7, softShadows: false },
+  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, ssao: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85, softShadows: true },
+  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, ssao: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0, softShadows: true },
 };
 
 export const QUALITY_ORDER = ["laag", "midden", "hoog", "ultra"];
@@ -53,7 +55,10 @@ export function detectQuality(gl: WebGL2RenderingContext | WebGLRenderingContext
     /* sommige browsers geven de naam niet */
   }
   const forced = params.get("q");
-  if (forced && QUALITIES[forced]) return { quality: QUALITIES[forced], gpu };
+  if (forced && QUALITIES[forced]) return { quality: withOverrides(QUALITIES[forced], params), gpu };
+  // zelf gekozen in het spel (pauzemenu of F7): bewaard bij de instellingen (UiKit.PREFS_PATH)
+  const saved = savedQuality();
+  if (saved && !xr) return { quality: withOverrides(QUALITIES[saved], params), gpu };
   const g = gpu.toLowerCase();
   const ua = navigator.userAgent;
   const nav = navigator as Navigator & { deviceMemory?: number };
@@ -68,5 +73,27 @@ export function detectQuality(gl: WebGL2RenderingContext | WebGLRenderingContext
   else if (weakPc) name = "midden";
   else if (/rtx|radeon rx|rx [5-9]|apple m[2-9]/.test(g)) name = "ultra";
   if (xr && name === "ultra") name = "hoog";
-  return { quality: QUALITIES[name], gpu };
+  return { quality: withOverrides(QUALITIES[name], params), gpu };
+}
+
+function savedQuality(): string | null {
+  try {
+    const q = JSON.parse(localStorage.getItem("hh_instellingen") || "{}").quality;
+    return typeof q === "string" && QUALITIES[q] ? q : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Meten: losse onderdelen van een niveau aanpassen, ?qset=bump:0,pool:4,volSteps:5 */
+function withOverrides(q: Quality, params: URLSearchParams): Quality {
+  const set = params.get("qset");
+  if (!set) return q;
+  const out = { ...q } as Record<string, unknown>;
+  for (const part of set.split(",")) {
+    const [k, v] = part.split(":");
+    if (!(k in out)) continue;
+    out[k] = typeof out[k] === "boolean" ? v === "1" || v === "true" : Number(v);
+  }
+  return out as unknown as Quality;
 }

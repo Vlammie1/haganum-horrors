@@ -674,8 +674,10 @@ class Debris implements Processor {
     const m = Debris.MASS;
     const s = leaf.size;
     this.inv_i_body.set(12 / (m * (s.y * s.y + s.z * s.z)), 12 / (m * (s.x * s.x + s.z * s.z)), 12 / (m * (s.x * s.x + s.y * s.y)));
-    // RigidBody3D: laag 1, iedereen botst ertegen
-    this.box = G.physics.addBox(this.node, new THREE.Matrix4(), this.half.clone(), 1, door);
+    // valt op de vloer maar houdt niemand tegen (Godot: collision_layer 0, mask 1, zoals de
+    // wekker): een blad dat schuin in de deuropening hangt of als drempel op de grond ligt, mag de
+    // doorgang nooit afsluiten
+    this.box = G.physics.addBox(this.node, new THREE.Matrix4(), this.half.clone(), 0, door);
     add_to_group(this, "debris");
     // apply_impulse(impulse, (0, 0.6, 0))
     this.vel.addScaledVector(impulse, 1 / m);

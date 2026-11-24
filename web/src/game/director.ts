@@ -998,7 +998,7 @@ export class Director {
     Events.blackout.emit();
     player.shake(0.15);
     void this._monster_later(Number(settings.monster_after ?? 50.0));
-    this.start_gate_clock(Number(settings.gate_closes_after ?? 1200.0));
+    this.start_gate_clock(Number(settings.gate_closes_after ?? 1500.0));
     await G.timer(2.8);
     if (!player.flashlight?.visible) Events.say("F   zaklamp van je telefoon. Telefoons zijn verboden.", 4.0);
     await G.timer(Number(settings.back_door_after ?? 35.0));
@@ -1525,6 +1525,7 @@ export class Director {
     const player = this.player;
     if (!player) return;
     this._gate_clock(delta);
+    if (this.hud != null) this.hud.set_gate_clock?.(!this.over && !this.explore ? this.gate_left : -1.0);
     // ontsnapt: van het schoolterrein af, door de poort of de straat op
     if (!this.over && !this.explore && !player.frozen && this._off_grounds(gp(player))) {
       if (!(G.args.has("shot") || G.args.has("title"))) Events.escaped.emit();

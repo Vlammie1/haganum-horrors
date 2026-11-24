@@ -43,8 +43,9 @@ export default defineConfig({
     },
     {
       // dist/ wordt bij elke build leeggemaakt. De Vercel-koppeling (dist/.vercel, voor
-      // `npx vercel deploy --prod` vanuit dist) blijft bewaard, en world.bin (de ruwe export,
-      // alleen nodig voor tools/pack_world.mjs) gaat niet mee online.
+      // `npx vercel deploy --prod` vanuit dist) blijft bewaard. Niet mee online: world.bin (de
+      // ruwe export, alleen nodig voor tools/pack_world.mjs) en vr/ (de handen voor VR: VR is een
+      // eigen versie voor de bril, de website start het alleen met ?vr om te ontwikkelen).
       name: "hh-dist",
       apply: "build",
       buildStart() {
@@ -54,6 +55,7 @@ export default defineConfig({
       closeBundle() {
         const dist = path.resolve(__dirname, "dist");
         fs.rmSync(path.join(dist, "world/world.bin"), { force: true });
+        fs.rmSync(path.join(dist, "vr"), { recursive: true, force: true });
         if (vercelLink) {
           fs.mkdirSync(path.join(dist, ".vercel"), { recursive: true });
           fs.writeFileSync(path.join(dist, ".vercel/project.json"), vercelLink);

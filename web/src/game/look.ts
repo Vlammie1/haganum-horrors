@@ -105,18 +105,15 @@ export class Look {
     const dirLight = (name: string, color: number[], energy: number) => {
       const l = new THREE.DirectionalLight(srgb(color), energy * Math.PI);
       l.name = name;
-      if (this.shadowSize > 0) {
-        l.castShadow = true;
-        l.shadow.mapSize.set(this.shadowSize, this.shadowSize);
-        const sc = l.shadow.camera;
-        sc.left = sc.bottom = -SHADOW_HALF;
-        sc.right = sc.top = SHADOW_HALF;
-        sc.near = 1;
-        sc.far = 160;
-        l.shadow.bias = -0.0008;
-        l.shadow.normalBias = 0.04;
-        l.shadow.autoUpdate = false;
-      }
+      const sc = l.shadow.camera;
+      sc.left = sc.bottom = -SHADOW_HALF;
+      sc.right = sc.top = SHADOW_HALF;
+      sc.near = 1;
+      sc.far = 160;
+      l.shadow.bias = -0.0008;
+      l.shadow.normalBias = 0.04;
+      l.shadow.autoUpdate = false;
+      this._shadow_quality(l, G.quality?.softShadows !== false);
       scene.add(l, l.target);
       return l;
     };
@@ -128,6 +125,26 @@ export class Look {
 
     // de schaduw van zon en maan volgt de speler; elk beeld de bundel in de mist bijwerken
     G.add({ always: true, process: () => this._process() });
+  }
+
+  /** Schaduw van zon of maan volgens shadowSize (0 = geen schaduw). */
+  private _shadow_quality(l: THREE.DirectionalLight, soft: boolean): void {
+    l.castShadow = this.shadowSize > 0;
+    if (l.shadow.map && l.shadow.mapSize.x !== this.shadowSize) {
+      l.shadow.map.dispose();
+      l.shadow.map = null;
+    }
+    if (this.shadowSize > 0) l.shadow.mapSize.set(this.shadowSize, this.shadowSize);
+    l.shadow.radius = soft ? 1 : 0;
+  }
+
+  /** Andere kwaliteit tijdens het spel (src/render/apply_quality.ts): schaduw van zon en maan. */
+  set_quality(size: number, soft: boolean): void {
+    this.shadowSize = size;
+    this._shadow_quality(this.sun, soft);
+    this._shadow_quality(this.moon, soft);
+    // de volgende _process maakt een nieuwe schaduwkaart rond de speler
+    this.shadowCenter.set(1e9, 0, 0);
   }
 
   /**

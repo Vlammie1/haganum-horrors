@@ -222,8 +222,11 @@ export function injectVolume(shader: THREE.WebGLProgramParametersWithUniforms, w
       "reflectedLight.directSpecular += 0.5 * irradiance * BRDF_GGX(",
     ),
   );
-  shader.defines = { ...(shader.defines || {}), ...volumeDefines };
+  // de stappen door de mist alleen als de mist in het materiaal zit (VR): anders zou elke andere
+  // kwaliteit andere shaders geven voor iets dat ze niet gebruiken
+  shader.defines = { ...(shader.defines || {}), HH_BUMP: volumeDefines.HH_BUMP };
   if (!renderConfig.fogInMaterial) return;
+  shader.defines = { ...shader.defines, ...volumeDefines };
   Object.assign(shader.uniforms, volumeUniforms);
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\n" + VOLUME_PARS)

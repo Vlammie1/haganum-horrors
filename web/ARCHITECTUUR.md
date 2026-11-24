@@ -63,16 +63,21 @@ Extra gegevens nodig uit Godot? Voeg ze toe in `web_export.gd` (klein en los van
 | map | wat |
 |---|---|
 | `src/engine/` | laden, wereld, fysica, geluid, teksten, kern (G), zichtbaarheid, navigatie |
-| `src/render/` | materialen, lampen, mist, nabewerking, kwaliteit |
+| `src/render/` | materialen, lampen, mist, nabewerking, kwaliteit; `warm.ts` (shaders klaarzetten bij het laden), `apply_quality.ts` (kwaliteit wisselen tijdens het spel), `shadows.ts` (goedkopere schaduw in de shaders van three.js) |
 | `src/game/` | `main_game.ts` (main.gd), `player.ts`, `director.ts`, `look.ts`, `sfx.ts` |
 | `src/game/world/` | deur, kast, sleutel, hulpmiddelen, telefoon, wekker, poort, stoelen, labjas, schaakbord, benoembord |
 | `src/game/enemies/` | docenten, monster, modellen, stemmen |
-| `src/ui/` | HUD, titelscherm, pauzemenu, radar |
-| `src/xr/` | VR |
+| `src/ui/` | HUD (met de klok van de poort), titelscherm, pauzemenu (stijl en kwaliteit), radar, `loader.ts` (laadscherm in `index.html`) |
+| `src/xr/` | VR, alleen met `?vr` of `?vrsim` (VR is een eigen Godot-versie voor de bril; de website laadt dit niet) |
 
 ## 4. Testen
 
 - `npm run dev` (vite). Screenshots en metingen met de echte GPU: `node tools/shot.mjs <naam> "<query>"`
   en `node tools/bench.mjs "<query>"` (gebruiken de headless shell van Playwright; een gewone
   chrome.exe wordt op deze pc door een blokkeerprogramma afgesloten).
+- Snelheid eerlijk vergelijken: `node tools/ab.mjs "<query>"` meet de vorige versie (een git
+  worktree met `npx vite --port 5198`) en de huidige om en om, tegen het warm worden van de laptop.
+  `tools/fps.mjs` (echte spellus zonder fps-limiet, met JavaScript-tijd), `tools/perf.mjs` (vaste
+  resolutie, vaste plekken) en `tools/profile.mjs` (zwaarste functies). Onderdelen apart:
+  `?qset=bump:0,pool:4` (zie `src/render/quality.ts`) en `?uit=vast,objecten,glas,teksten,schaduw`.
 - Vergelijken met Godot: `tools/godot/Godot_v4.7.2-stable_win64_console.exe --path . --rendering-driver opengl3 -- --shot=shots/x.png --pos=x,y,z --look=yaw,pitch` (zie de opties bovenaan `scripts/main.gd`).

@@ -31,6 +31,7 @@ const ACTIONS: Record<string, string[]> = {
   reload_building: ["F2"],
   noclip: ["F3"],
   toggle_style: ["F4"],
+  cycle_quality: ["F7"],
   worklight: ["F5"],
   toggle_time: ["F6"],
   restart: ["KeyR"],
@@ -40,7 +41,7 @@ const ACTIONS: Record<string, string[]> = {
 };
 
 /** Toetsen waarvan de browser zelf iets doet (F5 herlaadt, F1 hulp, F3 zoeken, spatie scrollt). */
-const SWALLOW = new Set(["F1", "F2", "F3", "F4", "F5", "F6", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"]);
+const SWALLOW = new Set(["F1", "F2", "F3", "F4", "F5", "F6", "F7", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"]);
 
 export const MOUSE_MODE_VISIBLE = 0;
 export const MOUSE_MODE_CAPTURED = 2;

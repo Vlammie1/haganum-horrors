@@ -1,23 +1,47 @@
 # Webversie (three.js)
 
-Het hele spel in de browser: docenten, monster, sleutels, hulpmiddelen, verhaal, menu's en VR.
+Het hele spel in de browser: docenten, monster, sleutels, hulpmiddelen, verhaal, geluid en menu's.
+VR is een eigen versie voor de bril (Godot, `Exporteren.bat`); de website start VR alleen met `?vr`
+of `?vrsim`, om te ontwikkelen.
 Godot blijft de bron. Godot bouwt de school en schrijft hem weg (`public/world/world.pack`),
 en de spellogica is een regel-voor-regel vertaling van de GDScript-klassen. Hoe dat in elkaar
 zit en waar wat staat: [ARCHITECTUUR.md](ARCHITECTUUR.md).
 
-Het doel: snel laden en soepel draaien op desktop, chromebook en VR, met de effecten erin.
+Het doel: snel laden en soepel draaien op desktop en chromebook, met de effecten erin.
 Druk in het spel op **F1** voor de cijfers.
 
 ## Gemeten
 
-Op een Intel Iris Xe (laptop-GPU) in Chrome, realistische stijl, stand "laag", 1280x720, met de
-CPU 4x vertraagd om een goedkope chromebook na te bootsen (de GPU van een chromebook is zwakker;
-de resolutie past zich daarom zelf aan): 13,1 ms per beeld voor deze ronde, 9,1 ms erna. Zonder
-vertraging 3 ms. Spelbaar na 3 tot 6 s (voor deze ronde 12 s). Druk op **F1** voor de cijfers,
-`?res=0.8` zet de 3D-resolutie vast en `?prepass=0` zet de dieptevoorpass uit (om te vergelijken).
+Intel Iris Xe (laptop-GPU), Chrome, 1280x720, standaardstand (enge stijl, kwaliteit "midden"),
+productiebuild, de vorige versie en deze om en om gemeten (`tools/laden.mjs`, `tools/ab.mjs`,
+`tools/gputime.mjs`; de laptop wordt warm, dus nooit los na elkaar meten):
+
+| | vorige versie | nu | |
+|---|---|---|---|
+| laden tot speelbaar (eerste bezoek) | 8,9 s | 4,5 s | 2,0x sneller |
+| GPU-werk per beeld, standaardstand | 6,8 ms | 3,2 ms | 2,1x minder |
+| GPU-werk per beeld, stand "laag" (chromebook) | 3,4 ms | 1,9 ms | 1,8x minder |
+| hele beeld zonder fps-limiet, deze laptop | 10,4 ms | 5,8 ms | 1,8x sneller |
+
+Op deze laptop is nu de CPU (JavaScript en de GL-aanroepen van three.js) de grens, niet meer de GPU.
+Op een chromebook is de GPU de grens. Daar telt de tweede en derde regel.
 
 Wat het scheelde:
 
+- **Mist op de 3D-resolutie**: de eindpass rekende de volumetrische mist uit voor elke schermpixel
+  (en met de VHS-kleurrand drie keer), terwijl het 3D-beeld in de enge stijl maar 200 lijnen hoog
+  is. Nu een eigen pass op de 3D-resolutie: de nabewerking ging van 4,2 naar 0,7 ms.
+- **Schaduw overslaan waar hij niets doet**: three.js las de schaduw van de zaklamp ook uit als die
+  uit stond of de pixel buiten de bundel viel. D3D11 (ANGLE) rekent bij `?:` met `texture2D` altijd
+  beide kanten uit; nu een echte `if` met `textureLod` (`src/render/shadows.ts`). PCF leest op
+  "laag" en "midden" 4 keer in plaats van 17 keer per licht per pixel.
+- **Shaders één keer compileren**: `compileAsync` compileerde voor het scherm (met tonemapping) en
+  het spel tekent in een rendertarget (zonder), dus alles werd daarna nog eens één voor één
+  gecompileerd. Opwarmen ging van 6 tot 8 s naar 2 s (`src/render/warm.ts`).
+- **Geen haperingen meer later**: het opwarmen tekent ook wat buiten beeld of nog verborgen is, en
+  de dieptevoorpass van de andere stijl. ANGLE maakt de echte shader pas bij de eerste keer tekenen.
+- **Teksten in één ronde**: doorzichtige dubbelzijdige teksten werden in twee rondes getekend en
+  daarvoor elke keer opnieuw opgebouwd (268 keer per beeld).
 - **Dubbelzijdig glas** werd door three.js in twee rondes getekend, en dan zoekt three.js het
   shaderprogramma van het glas voor elke ruit elk beeld opnieuw op: een derde van de CPU-tijd.
   Nu één ronde (`forceSinglePass`).
@@ -37,8 +61,8 @@ Wat het scheelde:
 - Met de hand: `cd web`, `npm install`, `npm run dev` (ontwikkelen, herlaadt vanzelf) of
   `npm run build` en dan de map `dist/` op een webserver.
 - Online zetten: `npm run build`, dan `cd dist` en `npx vercel deploy --prod` (of Netlify,
-  GitHub Pages). VR op de Quest werkt alleen via https, dus via zo'n site of `npm run dev`
-  met een https-tunnel.
+  GitHub Pages). De build bewaart `dist/.vercel` (de koppeling met het project) en laat de
+  VR-bestanden en `world.bin` weg.
 
 `npm run build` draait eerst `tools/make_textures.py`: dat maakt van de 2K-textures
 (63 MB) kleine WebP-versies van 512 px (1,7 MB) en kopieert de geluiden naar `public/`.
@@ -55,21 +79,21 @@ Wat het scheelde:
 | lampen | ver weg uit, geen schaduw | vaste pool van 4-10 echte lichten die naar de belangrijkste lampen springen; elke lamp schijnt alleen in zijn eigen ruimte |
 | schaduw | uit | zaklamp altijd, maan door de ramen vanaf "midden", 1-2 lampen vanaf "hoog" |
 | nabewerking | eenvoudig | enge stijl (pixelraster, dithering, VHS), bloom, AgX, korrel, vignet |
-| VR | alleen via pc (OpenXR) | WebXR: in de browser van de Quest zelf, of pc-VR in Chrome/Edge |
+| VR | alleen via pc (OpenXR) | niet op de website (VR is de Godot-versie voor de bril); `?vr` voor WebXR bij het ontwikkelen |
 
 Kwaliteit: `laag`, `midden`, `hoog`, `ultra`. Het spel kiest zelf op grond van de GPU
 (chromebook en Quest: laag of midden) en houdt in de realistische stijl de framerate vast
-door de 3D-resolutie per frame bij te stellen. `?q=hoog` in de URL of **F7** kiest zelf;
-De website start in de realistische stijl; `?stijl=eng` geeft het pixelraster; `?stats` toont de cijfers meteen.
+door de 3D-resolutie per frame bij te stellen. Zelf kiezen kan tijdens het spel: **Esc** (pauzemenu:
+Stijl en Kwaliteit), **F4** (stijl) en **F7** (kwaliteit), of in Instellingen op het titelscherm.
+De shaders van de nieuwe kwaliteit worden meteen klaargezet (een tot drie seconden, het beeld staat
+dan even stil); de keuze blijft bewaard. In de URL: `?q=hoog`, `?style=realistisch`.
 
 ## Besturing
 
 WASD, muis, Shift rennen, Ctrl/C bukken, Spatie springen, E deur (de zolderdeur trap je in),
-F zaklamp, B stroomstoring, G examenbril, F4 eng of realistisch, F1 cijfers, F3 vliegen,
-F7 kwaliteit. Na ongeveer 25 s valt de stroom uit, zoals in het spel.
-
-VR: linker stick lopen (indrukken is rennen), rechter stick draaien in stappen, rechter
-trigger is E (wijs naar een deur), linker trigger zaklamp, X bukken, Y examenbril, A springen.
+F zaklamp, G examenbril, F4 eng of realistisch, F7 kwaliteit, Esc pauze, F1 cijfers, F3 vliegen.
+Na de stroomstoring loopt de klok rechtsboven: na 25 minuten (`gate_closes_after` in
+`data/settings.json`) gaat de poort dicht en komt het monster je halen.
 
 ## Wat (nog) niet is overgezet
 

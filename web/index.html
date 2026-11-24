@@ -3,46 +3,93 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#030405" />
     <link rel="icon" href="data:," />
-    <title>Haganum's Horrors: het gebouw verkennen</title>
+    <title>Haganum's Horrors</title>
+    <link rel="preload" href="./fonts/Gloock-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="./fonts/SpecialElite-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="./laden.webp" as="image" />
     <style>
-      :root { color-scheme: dark; --fg: #e8e3d6; --dim: #9a9488; --accent: #6fd39a; }
-      html, body { margin: 0; height: 100%; background: #000; color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+      @font-face { font-family: Gloock; src: url(./fonts/Gloock-Regular.ttf) format("truetype"); font-display: block; }
+      @font-face { font-family: SpecialElite; src: url(./fonts/SpecialElite-Regular.ttf) format("truetype"); font-display: block; }
+      /* dezelfde kleuren als src/ui/ui_kit.ts: de school bij nacht, met als enige kleur het groen van de nooduitgang */
+      :root {
+        color-scheme: dark;
+        --night: rgb(3, 4, 5);
+        --ink: rgb(237, 230, 214);
+        --ink-dim: rgba(237, 230, 214, 0.5);
+        --ink-faint: rgba(237, 230, 214, 0.32);
+        --ink-ghost: rgba(237, 230, 214, 0.08);
+        --exit: rgb(51, 227, 122);
+        --exit-glow: rgba(51, 227, 122, 0.55);
+        --fout: rgb(226, 72, 60);
+      }
+      html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); overflow: hidden; }
       canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-      #load { position: fixed; inset: 0; display: grid; place-items: center; background: #000; z-index: 10; overflow-y: auto; padding: 16px 0; box-sizing: border-box; }
-      #load .box { width: min(560px, calc(100vw - 32px)); text-align: center; }
-      #load h1 { font: 600 34px/1.1 Georgia, serif; letter-spacing: .04em; margin: 0 0 6px; }
-      #load .sub { color: var(--dim); margin-bottom: 22px; }
-      #load .bar { height: 3px; background: #222; overflow: hidden; border-radius: 2px; }
-      #load .bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .2s; }
-      #load .status { color: var(--dim); margin-top: 10px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
-      #load .times { margin: 18px auto 0; color: var(--dim); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: left; display: inline-block; }
-      #load .times b { color: var(--accent); font-weight: 600; }
-      #load .buttons { margin-top: 22px; display: none; gap: 10px; justify-content: center; flex-wrap: wrap; }
-      #load.ready .buttons { display: flex; }
-      #load.ready .bar { visibility: hidden; }
-      button { font: inherit; color: #000; background: var(--fg); border: 0; padding: 10px 22px; border-radius: 4px; cursor: pointer; }
-      button.alt { background: transparent; color: var(--fg); outline: 1px solid #555; }
-      button:disabled { opacity: .4; cursor: default; }
-      #help { color: var(--dim); font-size: 13px; margin-top: 18px; }
+
+      /* laadscherm: het titelscherm voordat het wakker wordt (src/ui/loader.ts) */
+      #load { position: fixed; inset: 0; z-index: 30; background: var(--night); overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default; }
+      #load .bg { position: absolute; inset: -3%; background: url(./laden.webp) center / cover no-repeat; filter: blur(7px) brightness(0.8); opacity: 0; transform: scale(1.02); transition: opacity 1.6s ease-out, filter 1.2s ease-out; animation: hh-drift 30s linear forwards; }
+      #load.bg-in .bg { opacity: 1; }
+      @keyframes hh-drift { to { transform: scale(1.09) translateX(-1.2%); } }
+      #load .scrim { position: absolute; inset: 0; background: linear-gradient(to right, rgba(3, 4, 5, 0.86) 0%, rgba(3, 4, 5, 0.5) 42%, rgba(3, 4, 5, 0) 100%); }
+      #load .stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+      #load .t { position: absolute; white-space: pre; line-height: normal; font-family: Gloock, Georgia, serif; color: var(--ink); }
+      #load .t-small { left: 102px; top: 92px; font-size: 64px; }
+      #load .t-big { left: 92px; top: 136px; font-size: 172px; }
+      #load .type { position: absolute; white-space: pre; line-height: normal; font-family: SpecialElite, "Courier New", monospace; }
+      #load .status { left: 104px; top: 352px; font-size: 20px; color: var(--ink-dim); transition: opacity 0.35s; }
+      #load .status::after { content: ""; display: inline-block; width: 9px; height: 17px; margin-left: 3px; vertical-align: -2px; background: var(--ink-faint); animation: hh-caret 1s steps(1) infinite; }
+      #load.done .status::after { display: none; }
+      @keyframes hh-caret { 50% { opacity: 0; } }
+      /* de TL-buis: vult zich, flikkert aan en wordt het groene streepje van het menu */
+      #load .tube { position: absolute; left: 82px; top: 440px; width: 420px; height: 5px; border-radius: 3px; background: var(--ink-ghost); transform-origin: 0 50%; }
+      #load .tube i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--exit); box-shadow: 0 0 11px 4px var(--exit-glow); transition: width 0.35s cubic-bezier(0.215, 0.61, 0.355, 1); }
+      #load .tube i::after { content: ""; position: absolute; right: -2px; top: -3px; width: 9px; height: 11px; border-radius: 50%; background: var(--exit); filter: blur(3px); animation: hh-flicker 0.9s steps(1) infinite; }
+      @keyframes hh-flicker { 0%, 100% { opacity: 1; } 12% { opacity: 0.35; } 18% { opacity: 1; } 55% { opacity: 0.6; } 60% { opacity: 1; } }
+      #load.done .tube i::after { display: none; }
+      #load.lit .tube { animation: hh-ignite 0.5s steps(1) forwards; }
+      @keyframes hh-ignite { 0% { opacity: 1; } 15% { opacity: 0.25; } 28% { opacity: 1; } 42% { opacity: 0.45; } 55%, 100% { opacity: 1; } }
+      #load.collapse .tube { background: transparent; transition: width 0.45s cubic-bezier(0.215, 0.61, 0.355, 1), height 0.45s cubic-bezier(0.215, 0.61, 0.355, 1), top 0.45s cubic-bezier(0.215, 0.61, 0.355, 1); width: 5px; height: 21px; top: 431.5px; }
+      #load .pct { left: 516px; top: 432px; font-size: 15px; color: var(--ink-faint); font-variant-numeric: tabular-nums; transition: opacity 0.3s; }
+      #load.done .pct { opacity: 0; }
+      #load .hint { left: 104px; top: 676px; font-size: 15px; color: var(--ink-faint); transition: opacity 0.3s; }
+      #load.fout .tube i { background: var(--fout); box-shadow: 0 0 11px 4px rgba(226, 72, 60, 0.45); }
+      #load.fout .status { color: var(--ink); }
+      #load.out { opacity: 0; transition: opacity 0.7s ease-in-out; }
+      #load.reveal .bg { opacity: 0; filter: blur(0) brightness(0.8); transition: opacity 1.3s ease-in-out, filter 1.3s ease-out; }
+      #load.reveal .scrim { opacity: 0; transition: opacity 0.6s; }
+      /* de laadstap en de hint maken meteen plaats voor de ondertitel en de hint van het titelscherm */
+      #load.collapse .status, #load.collapse .hint { opacity: 0; transition: opacity 0.15s; }
+      #load.reveal { background: transparent; transition: background 0.01s; }
     </style>
   </head>
   <body>
     <div id="load">
-      <div class="box">
-        <h1>Haganum's Horrors</h1>
-        <div class="sub">Loop door het gebouw</div>
-        <div class="bar"><i id="bar"></i></div>
-        <div class="status" id="status">Laden…</div>
-        <div class="times" id="times"></div>
-        <div class="buttons">
-          <button id="play">Verkennen</button>
-          <button id="vr" class="alt" disabled>VR</button>
-        </div>
-        <div id="help">WASD lopen · muis kijken · Shift rennen · Ctrl bukken · Spatie springen · E deur · F zaklamp<br />B stroomstoring · G examenbril · F4 stijl · F1 cijfers · F3 vliegen · F7 kwaliteit</div>
+      <div class="bg"></div>
+      <div class="scrim"></div>
+      <div class="stage" id="load-stage">
+        <div class="t t-small">Haganum's</div>
+        <div class="t t-big">Horrors</div>
+        <div class="type status" id="status"></div>
+        <div class="tube"><i id="bar"></i></div>
+        <div class="type pct" id="pct">0%</div>
+        <div class="type hint">Esc   pauze, ook voor stijl en kwaliteit</div>
       </div>
     </div>
+    <script>
+      // het laadscherm schalen zoals de schermen van het spel (hoogte 720), en de achtergrond
+      // pas tonen als hij binnen is (dan geen halve afbeelding)
+      (function () {
+        var st = document.getElementById("load-stage");
+        var fit = function () { st.style.transform = "scale(" + innerHeight / 720 + ")"; };
+        fit();
+        addEventListener("resize", fit);
+        var img = new Image();
+        img.onload = function () { document.getElementById("load").classList.add("bg-in"); };
+        img.src = "./laden.webp";
+      })();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

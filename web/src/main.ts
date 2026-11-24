@@ -9,18 +9,19 @@ import { LampSystem } from "./render/lights";
 import { PostChain } from "./render/post";
 import { detectQuality } from "./render/quality";
 import { renderConfig, syncShadowUniforms, volumeDefines, volumeUniforms } from "./render/volumetric";
-import { loadTextureArrays } from "./render/materials";
 import { Audio } from "./engine/audio";
+import { patchShadowChunks } from "./render/shadows";
+import { warmUp } from "./render/warm";
+import { loadTexturesFor } from "./render/apply_quality";
+import { Loader } from "./ui/loader";
+
+patchShadowChunks();
 
 /**
  * Opstarten: renderer, world.pack laden (de school zoals Godot hem bouwt), en dan het spel
  * (src/game/main_game.ts, de vertaling van scripts/main.gd).
  */
-const $ = (id: string) => document.getElementById(id)!;
-const setStatus = (text: string, frac: number) => {
-  $("status").textContent = text;
-  ($("bar") as HTMLElement).style.width = `${Math.round(frac * 100)}%`;
-};
+const setStatus = (text: string, frac: number) => Loader.step(text, frac);
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const t0 = performance.now();
 const timings: [string, number][] = [];
@@ -34,7 +35,9 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping; // alleen in VR (daar is geen nabewerking)
 renderer.toneMappingExposure = 1.15;
-renderer.xr.enabled = true;
+// VR staat niet op de website: alleen met ?vr (of ?vrsim, VR zonder bril) om te ontwikkelen
+const WITH_VR = new URLSearchParams(location.search).has("vr") || new URLSearchParams(location.search).has("vrsim");
+renderer.xr.enabled = WITH_VR;
 renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
 
@@ -51,10 +54,10 @@ G.building = building;
 
 // ------------------------------------------------------------------ wereld laden
 
-setStatus("School laden…", 0.02);
-const [pack] = await Promise.all([loadWorld("world/world.pack", (f) => setStatus("School laden…", 0.02 + f * 0.6)), loadFonts("fonts/")]);
+setStatus("School downloaden", 0.02);
+const [pack] = await Promise.all([loadWorld("world/world.pack", (f) => setStatus("School downloaden", 0.02 + f * 0.53)), loadFonts("fonts/")]);
 timings.push(["download", performance.now() - t0]);
-setStatus("School opbouwen…", 0.65);
+setStatus("Gebouw opbouwen", 0.58);
 await nextFrame();
 const tb = performance.now();
 const world = new World(pack, "world/");
@@ -72,7 +75,7 @@ for (const part of (G.args.get("uit") || "").split(",")) {
   if (part === "schaduw") renderer.shadowMap.enabled = false;
   if (part === "shader") world.scene.overrideMaterial = new THREE.MeshNormalMaterial();
 }
-const lamps = new LampSystem(pack.json.lamps, world.reg, quality.pool, quality.lampShadows, quality.lampShadowSize);
+const lamps = new LampSystem(pack.json.lamps, world.reg, quality.pool, quality.lampShadows, quality.lampShadowSize, quality.softShadows);
 world.scene.add(lamps.group);
 G.lamps = lamps;
 const vis = new Visibility(world);
@@ -102,7 +105,7 @@ G.post = post;
 G.quality = quality;
 
 // het spel zelf (scripts/main.gd)
-setStatus("Spel klaarzetten…", 0.8);
+setStatus("Docenten op hun plek zetten", 0.66);
 await nextFrame();
 const { MainGame } = await import("./game/main_game");
 // ?beeld: alleen gebouw, lampen en beeldstijl, om naast Godot te leggen (src/render/still_view.ts)
@@ -111,41 +114,38 @@ const game = G.args.has("beeld")
   : new MainGame({ renderer, camera, post, quality, gpu, lamps, world, vis, timings, t0 });
 G.main = game;
 await game.ready();
-// VR (src/xr): de knop "Spelen in VR" als de browser een bril kent, of ?vrsim (VR zonder bril)
-if (!G.args.has("beeld")) await (await import("./xr/vr")).VR.boot(game);
+// VR (src/xr): de knop "Spelen in VR" als de browser een bril kent, alleen met ?vr of ?vrsim
+if (WITH_VR && !G.args.has("beeld")) await (await import("./xr/vr")).VR.boot(game);
 
-if (quality.textures) void loadTextureArrays(world.reg, () => undefined);
+loadTexturesFor(quality);
 
-setStatus("Shaders klaarzetten…", 0.9);
+setStatus("Licht en schaduw klaarzetten", 0.72);
 await nextFrame();
-try {
-  await renderer.compileAsync(world.scene, camera);
-} catch {
-  /* oudere browsers: dan compileert het eerste beeld */
-}
-// één beeld met alles erop en eraan (dieptevoorpass, schaduwkaarten, nabewerking) achter het
-// laadscherm: dan compileren die shaders nu, en niet midden in het spel
 {
   const tw = performance.now();
-  vis.enabled = false;
-  vis.update(camera.position);
   post.setSize(innerWidth, innerHeight, quality.startScale, false, Number(settings.eng_pixel_h ?? 200));
-  renderer.shadowMap.needsUpdate = true;
-  post.render(world.scene, camera, 0);
-  renderer.getContext().finish();
   vis.enabled = !G.args.has("nopvs");
+  // hoe lang het compileren duurt weet niemand vooraf: de buis kruipt naar 96% en wacht daar
+  let creep = 0.72;
+  const crawl = setInterval(() => setStatus("Licht en schaduw klaarzetten", (creep += (0.96 - creep) * 0.06)), 100);
+  await warmUp(renderer, world.scene, camera, post, vis);
+  clearInterval(crawl);
   timings.push(["opwarmen", performance.now() - tw]);
 }
 timings.push(["klaar", performance.now() - t0]);
 console.log("OPSTART", JSON.stringify({ timings, stats: world.stats, quality: quality.name, gpu }));
 // meten: gemiddelde beeldtijd over de laatste 120 beelden
 const frameTimes: number[] = [];
+// tijd van JavaScript per beeld (zonder wachten op de GPU aan het eind)
+const cpuTimes: number[] = [];
 const perf = () => {
   const a = [...frameTimes].sort((x, y) => x - y);
   const avg = a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
-  return { avgMs: +avg.toFixed(2), p95Ms: +(a[Math.floor(a.length * 0.95)] ?? 0).toFixed(2), fps: +(1000 / avg).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  const cpu = cpuTimes.reduce((s, v) => s + v, 0) / Math.max(1, cpuTimes.length);
+  return { avgMs: +avg.toFixed(2), cpuMs: +cpu.toFixed(2), p95Ms: +(a[Math.floor(a.length * 0.95)] ?? 0).toFixed(2), fps: +(1000 / avg).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
 };
-(window as unknown as { __hh: unknown }).__hh = { G, world, renderer, timings, quality, gpu, ready: true, perf };
+(window as unknown as { __hh: unknown }).__hh = { G, world, renderer, timings, quality, gpu, ready: false, perf };
+await Loader.complete();
 game.loaded();
 
 addEventListener("resize", () => {
@@ -160,6 +160,12 @@ const clock = new THREE.Clock();
 const _eye = new THREE.Vector3();
 let lastT = performance.now();
 const step = (fixed?: number) => {
+  // andere kwaliteit: de shaders worden klaargezet (src/render/apply_quality.ts)
+  if (G.warming) {
+    clock.getDelta();
+    lastT = performance.now();
+    return;
+  }
   const now = performance.now();
   frameTimes.push(now - lastT);
   if (frameTimes.length > 120) frameTimes.shift();
@@ -176,6 +182,8 @@ const step = (fixed?: number) => {
   // zon of maan in de mist zet Look zelf (Look._process)
   syncShadowUniforms(G.player?.flashlight?.light ?? null);
   volumeUniforms.uTime.value = G.realTime;
+  cpuTimes.push(performance.now() - now);
+  if (cpuTimes.length > 120) cpuTimes.shift();
 };
 // ?still: geen lus, één beeld op verzoek (screenshots in een trage testbrowser zonder GPU)
 if (G.args.has("still")) (window as unknown as { __step: (n?: number) => void }).__step = (n = 1) => { for (let i = 0; i < n; i++) step(1 / 30); };
@@ -197,5 +205,8 @@ else renderer.setAnimationLoop(() => step());
   if (G.args.has("still")) step(1 / 30);
   return fetch(`__shot?naam=${encodeURIComponent(n)}`, { method: "POST", body: renderer.domElement.toDataURL("image/png") }).then((r) => r.text());
 };
+
+// alles staat klaar (ook __step en __bench): de meettools mogen beginnen
+(window as unknown as { __hh: { ready: boolean } }).__hh.ready = true;
 
 export { vis };

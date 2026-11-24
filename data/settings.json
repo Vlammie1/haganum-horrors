@@ -20,5 +20,5 @@
   "monster_after": 50,
   "route_free_seconds": 60,
   "eat_every": 180,
-  "gate_closes_after": 1200
+  "gate_closes_after": 1500
 }

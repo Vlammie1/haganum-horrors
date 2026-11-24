@@ -94,6 +94,11 @@ class GameContext {
   /** zichtbaarheid per cel (src/engine/visibility.ts): G.vis.isVisible(punt) */
   vis: any = null;
   quality: any = null;
+  /**
+   * Shaders worden opnieuw klaargezet (andere kwaliteit, src/render/apply_quality.ts): de spellus
+   * staat even stil en het laatste beeld blijft staan, in plaats van haperend door te spelen.
+   */
+  warming = false;
   /** instellingen uit data/settings.json */
   settings: Dict = {};
   /** building.json */

@@ -733,6 +733,10 @@ func _break_open(from: Node) -> void:
 		var rb := RigidBody3D.new()
 		rb.add_to_group("debris")
 		rb.mass = 22.0
+		# valt op de vloer maar houdt niemand tegen (zoals de wekker): een blad dat schuin in de
+		# deuropening blijft hangen of als drempel op de grond ligt, mag de doorgang nooit afsluiten
+		rb.collision_layer = 0
+		rb.collision_mask = 1
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = mesh_res
 		rb.add_child(mesh)

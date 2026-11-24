@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Zo weinig mogelijk in beeld: een stip, een korte actie bij E, een dunne staminalijn
 ## die alleen verschijnt als je hem gebruikt, en verhaaltekst in typemachineletter.
 ## Rechtsonder de hulpmiddelen die je bij je hebt (met hun toets), linksonder het scherm van
-## de radar als die aan staat.
+## de radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt).
 
 const INK := Color(0.93, 0.9, 0.84)
 
@@ -27,6 +27,13 @@ var _glitch_flash: ColorRect
 var _glitch_bars: Array[ColorRect] = []
 var _radar: RadarView
 var _tools: VBoxContainer
+var _clock: Control
+var _clock_time: Label
+var _clock_alpha := 0.0
+var _clock_left := -1.0
+## De laatste twee minuten: rood (het monster komt eraan als de poort dicht is).
+const CLOCK_URGENT := 120.0
+const CLOCK_RED := Color(0.86, 0.28, 0.24)
 ## Voor VR: de knop voor de actie (in plaats van E), toetsnamen bij de hulpmiddelen en een
 ## filter dat toetsen in teksten omzet naar knoppen van de controllers (zie VR.hint).
 var interact_key := "E"
@@ -129,6 +136,35 @@ func _ready() -> void:
 	_tools.position = Vector2(-288, -148)
 	add_child(_tools)
 
+	# rechtsboven: hoe lang de poort nog open is
+	_clock = Control.new()
+	_clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_clock.size = Vector2(240, 72)
+	_clock.position = Vector2(-268, 26)
+	_clock.modulate.a = 0.0
+	add_child(_clock)
+	var cap := Label.new()
+	cap.text = "Poort dicht over"
+	cap.add_theme_font_override("font", font)
+	cap.add_theme_font_size_override("font_size", 15)
+	cap.add_theme_color_override("font_color", Color(INK, 0.5))
+	cap.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	cap.add_theme_constant_override("shadow_offset_y", 2)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cap.size = Vector2(240, 20)
+	_clock.add_child(cap)
+	_clock_time = Label.new()
+	_clock_time.add_theme_font_override("font", font)
+	_clock_time.add_theme_font_size_override("font_size", 34)
+	_clock_time.add_theme_color_override("font_color", Color(INK, 0.88))
+	_clock_time.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	_clock_time.add_theme_constant_override("shadow_offset_y", 2)
+	_clock_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_time.position = Vector2(0, 18)
+	_clock_time.size = Vector2(240, 44)
+	_clock.add_child(_clock_time)
+
 	Events.message.connect(show_message)
 
 
@@ -218,8 +254,30 @@ func _update_glitch(delta: float) -> void:
 		bar.color = Color(randf(), randf() * 0.3, randf() * 0.3, randf_range(0.3, 0.8)) if randf() < 0.5 else Color(0, 0, 0, 0.85)
 
 
+## Seconden tot de poort dicht is (Director.gate_left); negatief = geen klok in beeld.
+func set_gate_clock(seconds: float) -> void:
+	_clock_left = seconds
+
+
+## De klok rechtsboven: minuten en seconden, de laatste twee minuten rood en kloppend.
+func _update_clock(delta: float) -> void:
+	var on := _clock_left >= 0.0
+	_clock_alpha = move_toward(_clock_alpha, 1.0 if on else 0.0, delta * (1.2 if on else 2.0))
+	_clock.modulate.a = _clock_alpha
+	if not on:
+		return
+	var s := int(ceil(_clock_left))
+	_clock_time.text = "%d:%02d" % [int(s / 60.0), s % 60]
+	var urgent := _clock_left <= CLOCK_URGENT
+	var col := CLOCK_RED if urgent else Color(INK, 0.88)
+	if urgent:
+		col.a = 0.75 + 0.25 * cos(_clock_left * TAU)
+	_clock_time.add_theme_color_override("font_color", col)
+
+
 func _process(delta: float) -> void:
 	_update_glitch(delta)
+	_update_clock(delta)
 	if _msg_time > 0.0:
 		_msg_time -= delta
 		if _msg_time <= 0.0:

@@ -911,7 +911,7 @@ func intro() -> void:
 	Events.blackout.emit()
 	player.shake(0.15)
 	_monster_later(float(main.settings.get("monster_after", 50.0)))
-	start_gate_clock(float(main.settings.get("gate_closes_after", 1200.0)))
+	start_gate_clock(float(main.settings.get("gate_closes_after", 1500.0)))
 	await get_tree().create_timer(2.8).timeout
 	if not player.flashlight.visible:
 		Events.say("F   zaklamp van je telefoon. Telefoons zijn verboden.", 4.0)
@@ -1473,6 +1473,8 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_gate_clock(delta)
+	if hud != null:
+		hud.set_gate_clock(gate_left if not over and not explore else -1.0)
 	# ontsnapt: van het schoolterrein af, door de poort of de straat op
 	if not over and not explore and not player.frozen and _off_grounds(player.global_position):
 		var args: Variant = main.get("_args")

@@ -1,6 +1,7 @@
 import { G, Signal } from "../engine/core";
 import type { InputEvent } from "../game/input";
-import { MenuList } from "./menu_list";
+import { MenuList, type MenuItem } from "./menu_list";
+import { QUALITY_ORDER } from "../render/quality";
 import { UiKit, ui_styles } from "./ui_kit";
 
 const BASE_H = 720;
@@ -19,6 +20,7 @@ export class PauseMenu {
   private _controls: HTMLDivElement;
   private _scrim: HTMLDivElement;
   private _page = "main";
+  private _hint!: HTMLDivElement;
   private _onResize = () => this._fit();
 
   constructor() {
@@ -55,15 +57,17 @@ export class PauseMenu {
     this._menu = new MenuList();
     box.appendChild(this._menu.el);
     this._menu.chosen.connect((id) => this._on_chosen(id));
+    this._menu.changed.connect((id, v) => void this._on_changed(id, v));
     this._controls = document.createElement("div");
     this._controls.style.display = "none";
     box.appendChild(this._controls);
     const grid = UiKit.controls_grid();
     at(grid, 22, 0);
     this._controls.appendChild(grid);
-    const hint = UiKit.label(G.vr?.active ? "Menuknop   verder" : "Esc   verder", UiKit.type_font(), 15, UiKit.INK_FAINT);
+    const hint = UiKit.label(this._hint_text(), UiKit.type_font(), 15, UiKit.INK_FAINT);
     at(hint, left + 8, 676);
     this._stage.appendChild(hint);
+    this._hint = hint;
   }
 
   /** Godot: _ready (na add_child) */
@@ -96,11 +100,17 @@ export class PauseMenu {
     if (page === "main") {
       this._menu.set_position(0, 0);
       this._menu.selected = 0;
-      this._menu.set_items([
-        { id: "resume", text: "Verder" },
-        { id: "controls", text: "Besturing" },
-        { id: "title", text: "Naar titelscherm" },
-      ]);
+      const items: MenuItem[] = [{ id: "resume", text: "Verder" }];
+      // stijl en kwaliteit hier, zodat je ze midden in het spel snel kunt wisselen (niet in VR:
+      // daar heeft de bril eigen instellingen)
+      if (!G.vr?.active) {
+        items.push(
+          { id: "style", text: "Stijl", kind: "choice", options: PauseMenu.STYLES.map((s) => s[1]), index: Math.max(0, PauseMenu.STYLES.findIndex((s) => s[0] === G.look?.style)) },
+          { id: "quality", text: "Kwaliteit", kind: "choice", options: QUALITY_ORDER.map(PauseMenu.label), index: Math.max(0, QUALITY_ORDER.indexOf(String(G.quality?.name))) },
+        );
+      }
+      items.push({ id: "controls", text: "Besturing" }, { id: "title", text: "Naar titelscherm" });
+      this._menu.set_items(items);
     } else {
       this._menu.set_position(0, 196);
       this._menu.selected = 0;
@@ -118,12 +128,43 @@ export class PauseMenu {
         break;
       case "back":
         this._show("main");
-        this._menu.selected = 1;
+        this._menu.selected = Math.max(0, this._menu.items.findIndex((it) => it.id === "controls"));
         this._menu._refresh(true);
         break;
       case "title":
         this.to_title.emit();
         break;
+    }
+  }
+
+  static readonly STYLES: [string, string][] = [
+    ["eng", "Eng"],
+    ["realistisch", "Realistisch"],
+  ];
+
+  static label(name: string): string {
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  private _hint_text(): string {
+    if (G.vr?.active) return "Menuknop   verder";
+    return "Esc   verder          F4   stijl          F7   kwaliteit";
+  }
+
+  private async _on_changed(id: string, index: number): Promise<void> {
+    if (id === "style") G.main?.set_style?.(PauseMenu.STYLES[index][0]);
+    if (id === "quality") {
+      // de shaders worden opnieuw klaargezet: even geen invoer, en zeggen wat er gebeurt
+      this._menu.active = false;
+      this._menu._refresh();
+      this._hint.textContent = "Beeld aanpassen…";
+      try {
+        await G.main?.set_quality?.(QUALITY_ORDER[index]);
+      } finally {
+        this._hint.textContent = this._hint_text();
+        this._menu.active = true;
+        this._menu._refresh();
+      }
     }
   }
 

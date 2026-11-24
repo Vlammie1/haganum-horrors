@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Dict } from "../engine/pack";
-import { injectVolume } from "./volumetric";
+import { injectVolume, volumeDefines } from "./volumetric";
 
 /**
  * Alle oppervlakken van het gebouw gebruiken één materiaal met één shader. Welk patroon en
@@ -630,7 +630,8 @@ export function makeSurfaceMaterial(reg: MaterialRegistry, noise: THREE.Texture,
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = hhEmission;");
     injectVolume(shader, "vWPos");
   };
-  m.customProgramCacheKey = () => "hh-surface" + side;
+  // reliëf (HH_BUMP) hoort bij de kwaliteit en kan tijdens het spel wisselen
+  m.customProgramCacheKey = () => "hh-surface" + side + "|b" + volumeDefines.HH_BUMP;
   return m;
 }
 

@@ -23,7 +23,7 @@ const smooth = (a: number, b: number, x: number) => {
  * scripts/ui/hud.gd. Zo weinig mogelijk in beeld: een stip, een korte actie bij E, een dunne
  * staminalijn die alleen verschijnt als je hem gebruikt, en verhaaltekst in typemachineletter.
  * Rechtsonder de hulpmiddelen die je bij je hebt (met hun toets), linksonder het scherm van de
- * radar als die aan staat.
+ * radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt).
  *
  * De laag over het beeld (shaders/overlay.gdshader): zwart en de rode rand bij uitputting zitten
  * in de nabewerking (uBlack, uExhaust in src/render/post.ts), het vignet, de korrel en de
@@ -55,6 +55,14 @@ export class Hud {
   private _glitch_bars: HTMLDivElement[] = [];
   private _radar: RadarView;
   private _tools: HTMLDivElement;
+  private _clock: HTMLDivElement;
+  private _clock_time: HTMLDivElement;
+  private _clock_alpha = 0.0;
+  private _clock_left = -1.0;
+  private _clock_text = "";
+  /** De laatste twee minuten: rood (het monster komt eraan als de poort dicht is). */
+  static readonly CLOCK_URGENT = 120.0;
+  static readonly CLOCK_RED = rgba(0.86, 0.28, 0.24);
   private _exhaustion = 0;
   private _eyelids = 1;
   private _grain_amt = 0;
@@ -160,6 +168,17 @@ export class Hud {
     Object.assign(this._tools.style, { position: "absolute", left: "calc(100% - 288px)", top: "calc(100% - 148px)", width: "260px", height: "120px", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: "4px" });
     this.el.appendChild(this._tools);
 
+    // rechtsboven: hoe lang de poort nog open is
+    this._clock = document.createElement("div");
+    Object.assign(this._clock.style, { position: "absolute", left: "calc(100% - 268px)", top: "26px", width: "240px", height: "72px", opacity: "0" });
+    this.el.appendChild(this._clock);
+    const cap = UiKit.label("Poort dicht over", UiKit.type_font(), 15, UiKit.ink(0.5));
+    Object.assign(cap.style, { left: "0", top: "0", width: "240px", textAlign: "right", textShadow: "0 2px 0 rgba(0,0,0,0.7)" });
+    this._clock.appendChild(cap);
+    this._clock_time = UiKit.label("", UiKit.type_font(), 34, UiKit.ink(0.88));
+    Object.assign(this._clock_time.style, { left: "0", top: "18px", width: "240px", textAlign: "right", textShadow: "0 2px 0 rgba(0,0,0,0.7)", fontVariantNumeric: "tabular-nums" });
+    this._clock.appendChild(this._clock_time);
+
     Events.message.connect((t, d) => this.show_message(t, d));
     G.add({ process: (dt) => this._process(dt), always: false });
     // het zwart moet ook doorlopen als de HUD op ALWAYS staat (teruggaan naar het titelscherm)
@@ -261,8 +280,34 @@ export class Hud {
     }
   }
 
+  /** Seconden tot de poort dicht is (Director.gate_left); negatief = geen klok in beeld. */
+  set_gate_clock(seconds: number): void {
+    this._clock_left = seconds;
+  }
+
+  /** De klok rechtsboven: minuten en seconden, de laatste twee minuten rood en kloppend. */
+  private _update_clock(delta: number): void {
+    const on = this._clock_left >= 0.0;
+    const a = move_toward(this._clock_alpha, on ? 1.0 : 0.0, delta * (on ? 1.2 : 2.0));
+    if (a !== this._clock_alpha) {
+      this._clock_alpha = a;
+      this._clock.style.opacity = a.toFixed(3);
+    }
+    if (!on) return;
+    const s = Math.ceil(this._clock_left);
+    const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    if (text !== this._clock_text) {
+      this._clock_text = text;
+      this._clock_time.textContent = text;
+    }
+    const urgent = this._clock_left <= Hud.CLOCK_URGENT;
+    this._clock_time.style.color = urgent ? Hud.CLOCK_RED : UiKit.ink(0.88);
+    this._clock_time.style.opacity = urgent ? (0.75 + 0.25 * Math.cos(this._clock_left * Math.PI * 2)).toFixed(3) : "1";
+  }
+
   _process(delta: number): void {
     this._update_glitch(delta);
+    this._update_clock(delta);
     if (this._msg_time > 0.0) {
       this._msg_time -= delta;
       if (this._msg_time <= 0.0) {

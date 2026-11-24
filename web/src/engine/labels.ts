@@ -107,6 +107,9 @@ export function labelMaterial(l: LabelRec, map: THREE.Texture): THREE.Material {
   const m = l.shaded ? new THREE.MeshStandardMaterial({ ...opts, roughness: 0.9 }) : new THREE.MeshBasicMaterial(opts);
   m.polygonOffset = true;
   m.polygonOffsetFactor = -2;
+  // een plat vlak: in één keer tekenen. Anders tekent three.js doorzichtig en dubbelzijdig in twee
+  // rondes en bouwt het materiaal daarvoor elke keer opnieuw op (elk beeld, per tekst)
+  m.forceSinglePass = true;
   return withVolume(m, l.shaded ? "label" : "label_u");
 }
 

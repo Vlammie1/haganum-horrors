@@ -59,6 +59,8 @@ export const UiKit = {
       ["F", "Zaklamp (telefoon of gevonden zaklamp)"],
       ["1  2  3", "Radar, wekker gooien, energiedrank"],
       ["G", "Examenbril op of af"],
+      ["F4", "Stijl: eng of realistisch"],
+      ["F7", "Kwaliteit"],
       ["Esc", "Pauze"],
     ];
   },

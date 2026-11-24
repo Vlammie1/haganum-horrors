@@ -84,8 +84,21 @@ export class Flashlight {
     this.light.shadow.camera.far = 24;
     this.light.shadow.bias = -0.0006;
     this.light.shadow.normalBias = 0.02;
+    this.light.shadow.radius = G.quality?.softShadows === false ? 0 : 1;
     this.light.shadow.autoUpdate = false;
     this.set_color(0.92, 0.95, 1.0);
+  }
+
+  /** Andere kwaliteit tijdens het spel: grootte en zachtheid van de schaduw. */
+  set_quality(size: number, soft: boolean): void {
+    const s = this.light.shadow;
+    if (s.mapSize.x !== size) {
+      s.map?.dispose();
+      s.map = null;
+      s.mapSize.set(size, size);
+    }
+    s.radius = soft ? 1 : 0;
+    s.needsUpdate = true;
   }
 
   get visible(): boolean {

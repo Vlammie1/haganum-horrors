@@ -92,6 +92,7 @@ export class OpenWindow implements Processor {
         side: THREE.DoubleSide,
         depthWrite: false,
         fog: false,
+        forceSinglePass: true,
       });
     }
     return OpenWindow._streak_mat;

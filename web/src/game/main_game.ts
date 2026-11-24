@@ -16,6 +16,8 @@ import { Hud } from "../ui/hud";
 import { PauseMenu } from "../ui/pause";
 import { TitleScreen } from "../ui/title";
 import { UiKit } from "../ui/ui_kit";
+import { Loader } from "../ui/loader";
+import { applyQuality, nextQuality } from "../render/apply_quality";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -227,12 +229,13 @@ export class MainGame {
 
   /** Het laadscherm is weg: titelscherm of meteen spelen. */
   loaded(): void {
-    const load = document.getElementById("load");
-    if (load) load.style.display = "none";
+    // het laadscherm gaat over in het titelscherm (src/ui/loader.ts), of faadt uit naar het spel
     if (this._title_wanted()) {
       this._show_title();
+      void Loader.reveal(true);
       return;
     }
+    void Loader.reveal(false);
     MainGame.skip_title = false;
     this._begin_play();
   }
@@ -313,6 +316,33 @@ export class MainGame {
     }
     if (!keys.includes(Door.MASTER_KEY)) keys.push(Door.MASTER_KEY);
     Events.say("Verkennen: geen docenten en geen monster. Je hebt alle sleutels. F3 vliegen.", 5.0);
+  }
+
+  /** Stijl op het scherm: "eng" of "realistisch" (pauzemenu, titelscherm, F4). Blijft bewaard. */
+  set_style(style: string): void {
+    const look = this.look as any;
+    if (G.vr != null || look.style === style) return;
+    look.style = style;
+    look.apply();
+    const prefs = UiKit.load_prefs();
+    prefs.style = style;
+    UiKit.save_prefs(prefs);
+  }
+
+  /**
+   * Kwaliteit (pauzemenu, titelscherm, F7). De shaders worden meteen klaargezet; zolang dat duurt
+   * staat het spel stil (G.warming) en het laatste beeld blijft staan.
+   */
+  async set_quality(name: string): Promise<void> {
+    if (G.vr != null || G.quality?.name === name) return;
+    G.warming = true;
+    try {
+      // eerst de melding laten tekenen, dan pas het zware werk
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await applyQuality(name);
+    } finally {
+      G.warming = false;
+    }
   }
 
   /** Instellingen uit het titelscherm meteen toepassen. */
@@ -555,9 +585,13 @@ export class MainGame {
     } else if (is_action_pressed(event, "noclip")) {
       this.player.set_noclip(!this.player.noclip);
     } else if (is_action_pressed(event, "toggle_style") && G.vr == null) {
-      look.style = STYLES[(STYLES.indexOf(look.style) + 1) % STYLES.length];
-      look.apply();
-      Events.say(`Stijl: ${look.style}`, 1.2);
+      this.set_style(STYLES[(STYLES.indexOf(look.style) + 1) % STYLES.length]);
+      Events.say(`Stijl: ${look.style === "eng" ? "Eng" : "Realistisch"}`, 1.4);
+    } else if (is_action_pressed(event, "cycle_quality") && G.vr == null && !G.warming) {
+      const name = nextQuality(String(G.quality?.name ?? "midden"));
+      const label = name.charAt(0).toUpperCase() + name.slice(1);
+      Events.say(`Kwaliteit: ${label}`, 2.0);
+      void this.set_quality(name);
     } else if (is_action_pressed(event, "toggle_time")) {
       look.time = look.time === "nacht" ? "dag" : "nacht";
       look.apply();

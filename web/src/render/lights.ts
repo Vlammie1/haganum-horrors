@@ -120,7 +120,7 @@ export class LampSystem {
   /** Godot: _hum.play() of _hum.stop() van een lamp buiten set_hum om (flare); volume in dB */
   onHum: (l: Lamp, on: boolean, volume_db: number) => void = () => {};
 
-  constructor(recs: LampRec[], private reg: MaterialRegistry, private poolSize: number, private shadowSlots: number, shadowSize: number) {
+  constructor(recs: LampRec[], private reg: MaterialRegistry, private poolSize: number, private shadowSlots: number, shadowSize: number, soft = false) {
     this.group.name = "lampen";
     recs.forEach((r, i) => {
       const l = new Lamp(i, r, r.state, roomBox(new THREE.Vector3(...r.pos)));
@@ -128,21 +128,49 @@ export class LampSystem {
       this.lamps.push(l);
       this.apply(l, l.state !== "dead");
     });
-    for (let i = 0; i < poolSize; i++) {
+    this.buildPool(shadowSize, soft);
+  }
+
+  /** De echte lichtbronnen (de pool) maken, met de schaduw voor de eerste shadowSlots. */
+  private buildPool(shadowSize: number, soft: boolean): void {
+    for (let i = 0; i < this.poolSize; i++) {
       const pl = new THREE.PointLight(0xffffff, 0, 8, 1.4);
-      pl.castShadow = i < shadowSlots;
+      pl.castShadow = i < this.shadowSlots;
       if (pl.castShadow) {
         pl.shadow.mapSize.set(shadowSize, shadowSize);
         pl.shadow.bias = -0.002;
         pl.shadow.normalBias = 0.03;
         pl.shadow.camera.near = 0.1;
+        pl.shadow.radius = soft ? 1 : 0;
       }
       this.pool.push(pl);
       this.group.add(pl);
       this.assigned.push(null);
-      lightBoxUniforms.uLightBoxMin.value.push(new THREE.Vector3(-1e5, -1e5, -1e5));
-      lightBoxUniforms.uLightBoxMax.value.push(new THREE.Vector3(1e5, 1e5, 1e5));
+      // de dozen van de ruimtes (lightBoxUniforms) groeien mee; langer dan de pool mag
+      const u = lightBoxUniforms;
+      while (u.uLightBoxMin.value.length < this.pool.length) {
+        u.uLightBoxMin.value.push(new THREE.Vector3(-1e5, -1e5, -1e5));
+        u.uLightBoxMax.value.push(new THREE.Vector3(1e5, 1e5, 1e5));
+      }
     }
+  }
+
+  /**
+   * Andere kwaliteit tijdens het spel: een pool van een andere grootte (en schaduw). Daarna moeten
+   * de shaders opnieuw (het aantal lichten hoort erbij); dat doet src/render/apply_quality.ts.
+   */
+  resize(poolSize: number, shadowSlots: number, shadowSize: number, soft: boolean): void {
+    for (const pl of this.pool) {
+      this.group.remove(pl);
+      pl.shadow?.map?.dispose();
+      pl.dispose();
+    }
+    this.pool = [];
+    this.assigned = [];
+    this.poolSize = poolSize;
+    this.shadowSlots = shadowSlots;
+    this.buildPool(shadowSize, soft);
+    this.timer = 0;
   }
 
   /** Godot: FlickerLight._apply(on, strength) */

@@ -152,15 +152,36 @@ void main() {
 }
 `;
 
-const FINAL_FRAG = /* glsl */ `
+/**
+ * SSAO, mist en volumetrische mist op de 3D-resolutie (niet per schermpixel: in de enge stijl is
+ * het 3D-beeld maar 200 lijnen hoog, en met de VHS-kleurrand las de eindpass het beeld drie keer).
+ */
+const FOG_FRAG = /* glsl */ `
 uniform sampler2D tScene;
 uniform sampler2D tDepth;
 uniform sampler2D tAO;
-uniform sampler2D tBloom;
-uniform sampler2D tExposure;
 uniform mat4 uInvViewProj;
 uniform float uFogPost;
 uniform float uAO;        // hoeveel de SSAO het licht dempt (0 = uit)
+varying vec2 vUv;
+void main() {
+	vec3 col = texture2D(tScene, vUv).rgb;
+	if (uAO > 0.0) col *= mix(1.0, texture2D(tAO, vUv).r, uAO);
+	if (uFogPost > 0.5) {
+		float z = texture2D(tDepth, vUv).r;
+		vec4 w = uInvViewProj * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+		col = hhVolume(col, w.xyz / w.w, step(1.0, z));
+	}
+	gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const FINAL_FRAG = /* glsl */ `
+uniform sampler2D tFogged;
+uniform sampler2D tBloom;
+uniform sampler2D tExposure;
+uniform float uTime;
+uniform float uBw;
 uniform float uGlow;      // glow_intensity (0 = uit)
 uniform float uExposure;  // tonemap_exposure
 uniform float uAutoExp;
@@ -213,14 +234,8 @@ vec3 hhSoftlight(vec3 c, vec3 g) {
 	vec3 hi = c + g * (sqrt(c) - c);
 	return mix(hi, lo, step(c, vec3(0.25)));
 }
-// 3D-beeld op uv: SSAO, mist en volumetrische mist (volumetric.ts) op de wereldplek van de pixel
 vec3 hhScene(vec2 uv) {
-	vec3 col = texture2D(tScene, uv).rgb;
-	if (uAO > 0.0) col *= mix(1.0, texture2D(tAO, uv).r, uAO);
-	if (uFogPost < 0.5) return col;
-	float z = texture2D(tDepth, uv).r;
-	vec4 w = uInvViewProj * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
-	return hhVolume(col, w.xyz / w.w, step(1.0, z));
+	return texture2D(tFogged, uv).rgb;
 }
 
 void main() {
@@ -330,6 +345,9 @@ export interface Overlay {
 
 export class PostChain {
   scene: THREE.WebGLRenderTarget;
+  /** 3D-beeld met SSAO en mist, op dezelfde resolutie */
+  private fogged: THREE.WebGLRenderTarget;
+  private fog: THREE.ShaderMaterial;
   private mips: THREE.WebGLRenderTarget[] = [];
   private aoTarget: THREE.WebGLRenderTarget;
   private lumSmall: THREE.WebGLRenderTarget;
@@ -385,6 +403,7 @@ export class PostChain {
     const opts = { type: THREE.HalfFloatType, depthBuffer: true, samples: 0 };
     this.scene = new THREE.WebGLRenderTarget(1, 1, opts);
     this.scene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+    this.fogged = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     for (let i = 0; i < 5; i++) {
       const t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
       t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
@@ -408,26 +427,30 @@ export class PostChain {
     this.lum = fs(LUM_FRAG, { tSrc: { value: this.lumSmall.texture }, tPrev: { value: null }, uExp: { value: new THREE.Vector4(0.35, 0.05, 0.1, 8) } });
     // de pass zelf tekent met een eigen camera: de mist rekent vanaf de echte camera (uCamPos)
     const volume = "uniform vec3 uCamPos;\n#define cameraPosition uCamPos\n" + VOLUME_PARS;
-    this.final = fs(FINAL_FRAG.replace("varying vec2 vUv;", "varying vec2 vUv;\n" + volume), {
+    this.fog = fs(FOG_FRAG.replace("varying vec2 vUv;", "varying vec2 vUv;\n" + volume), {
       ...volumeUniforms,
+      tScene: { value: this.scene.texture },
       tDepth: { value: this.scene.depthTexture },
       tAO: { value: this.aoTarget.texture },
-      tExposure: { value: this.expTargets[0].texture },
       uInvViewProj: { value: new THREE.Matrix4() },
       uCamPos: { value: new THREE.Vector3() },
       uFogPost: { value: 1 },
       uAO: { value: 0 },
+    });
+    this.fog.defines = { ...volumeDefines };
+    this.final = fs(FINAL_FRAG, {
+      tFogged: { value: this.fogged.texture },
+      tExposure: { value: this.expTargets[0].texture },
       uGlow: { value: 0 },
       uExposure: { value: 1.15 },
       uAutoExp: { value: 0 },
       uFilmic: { value: 0 },
       uAdjust: { value: new THREE.Vector2(1, 1) },
-      tScene: { value: this.scene.texture }, tBloom: { value: this.mips[2].texture }, toneMappingExposure: { value: 1 },
+      tBloom: { value: this.mips[2].texture }, toneMappingExposure: { value: 1 },
       uScary: { value: 0 }, uPixelRes: { value: new THREE.Vector2(356, 200) }, uLevels: { value: 18 }, uTime: { value: 0 }, uBw: { value: 0 },
       uSaturation: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uVignette: { value: 0.25 }, uGrain: { value: 0.015 }, uVhs: { value: 0 },
       uOverlay: { value: new THREE.Vector2(0.2, 0) }, uBlack: { value: 0 }, uExhaust: { value: 0 }, uEyelids: { value: 1 }, uScreen: { value: new THREE.Vector2(1, 1) },
     });
-    this.final.defines = { ...volumeDefines };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
     this.quad.frustumCulled = false;
   }
@@ -438,6 +461,12 @@ export class PostChain {
     this.scale = this.fixedScale || q.startScale;
     this.bloomOn = q.bloom;
     this.ssaoOn = q.ssao;
+    // stappen door de mist (volumeDefines) kunnen per kwaliteit anders zijn
+    const d = this.fog.defines as Record<string, number>;
+    if (d.VOL_STEPS !== volumeDefines.VOL_STEPS || d.VOL_SHADOW !== volumeDefines.VOL_SHADOW) {
+      this.fog.defines = { ...volumeDefines };
+      this.fog.needsUpdate = true;
+    }
   }
 
   /**
@@ -493,10 +522,12 @@ export class PostChain {
     }
     const filter = scary ? THREE.NearestFilter : THREE.LinearFilter;
     this.scene.texture.minFilter = this.scene.texture.magFilter = filter;
+    this.fogged.texture.minFilter = this.fogged.texture.magFilter = filter;
     if (w !== this.w || h !== this.h) {
       this.w = w;
       this.h = h;
       this.scene.setSize(w, h);
+      this.fogged.setSize(w, h);
       this.aoTarget.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
       let mw = w, mh = h;
       for (const m of this.mips) {
@@ -525,7 +556,7 @@ export class PostChain {
     u.uFilmic.value = e.tonemap === "filmic" ? 1 : 0;
     u.uAdjust.value.set(e.contrast, e.saturation);
     u.uGlow.value = this.bloomOn && e.glow ? e.glow_intensity : 0;
-    u.uAO.value = this.ssaoOn && e.ssao ? Math.min(1, e.ssao_light_affect + (1 - e.ssao_light_affect) * e.ssao_ambient_share) : 0;
+    this.fog.uniforms.uAO.value = this.ssaoOn && e.ssao ? Math.min(1, e.ssao_light_affect + (1 - e.ssao_light_affect) * e.ssao_ambient_share) : 0;
     u.uAutoExp.value = e.auto_exposure ? 1 : 0;
     u.uLevels.value = p.levels;
     u.uSaturation.value = p.saturation;
@@ -542,6 +573,32 @@ export class PostChain {
     // min_sensitivity en max_sensitivity x 12,5 / 100 / 100 (0 en 800 ISO: 0 en 1). Een ondergrens
     // van 0 kan hier niet (oneindig fel in het donker); MIN_LUM is gekozen op de Godot-beelden.
     this.lum.uniforms.uExp.value.set(e.auto_exposure_scale, 1 - Math.exp(-e.auto_exposure_speed * dtS), PostChain.MIN_LUM, 1);
+  }
+
+  /**
+   * Opwarmen (achter het laadscherm): elke pass één keer, ook die van de andere stijl en van een
+   * hogere kwaliteit (dieptevoorpass, SSAO, glow, belichting), zodat wisselen later niet hapert.
+   * Daarna staat alles weer zoals het was, met de beginresolutie.
+   */
+  warm(scene: THREE.Scene, camera: THREE.Camera): void {
+    const p = this.params, e = this.env;
+    const keep = { scary: p.scary, prepass: this.prepass, bloom: this.bloomOn, ssao: this.ssaoOn, essao: e.ssao, glow: e.glow, auto: e.auto_exposure };
+    this.prepass = this.bloomOn = this.ssaoOn = e.ssao = e.glow = e.auto_exposure = true;
+    for (const scary of [!keep.scary, keep.scary]) {
+      p.scary = scary;
+      this.render(scene, camera, 0);
+    }
+    p.scary = keep.scary;
+    this.prepass = keep.prepass;
+    this.bloomOn = keep.bloom;
+    this.ssaoOn = keep.ssao;
+    e.ssao = keep.essao;
+    e.glow = keep.glow;
+    e.auto_exposure = keep.auto;
+    this.lastT = 0;
+    this.frameMs = 16;
+    this.slowT = this.fastT = 0;
+    if (this.quality) this.scale = this.fixedScale || this.quality.startScale;
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera, time: number): void {
@@ -576,7 +633,8 @@ export class PostChain {
     camera.updateMatrixWorld();
     const pc = camera as THREE.PerspectiveCamera;
 
-    if (u.uAO.value > 0) {
+    const f = this.fog.uniforms;
+    if (f.uAO.value > 0) {
       this.ssao.uniforms.uProjInv.value.copy(pc.projectionMatrixInverse);
       this.ssao.uniforms.uProj.value.copy(pc.projectionMatrix);
       this.ssao.uniforms.uTexel.value.set(1 / this.w, 1 / this.h);
@@ -620,8 +678,9 @@ export class PostChain {
       r.autoClear = true;
     }
 
-    u.uInvViewProj.value.multiplyMatrices(camera.matrixWorld, pc.projectionMatrixInverse);
-    u.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
+    f.uInvViewProj.value.multiplyMatrices(camera.matrixWorld, pc.projectionMatrixInverse);
+    f.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
+    this.pass(this.fog, this.fogged);
     u.uTime.value = time;
     this.pass(this.final, null);
   }

@@ -5,6 +5,8 @@ import type { InputEvent } from "../game/input";
 import { Sfx } from "../game/sfx";
 import { MenuList } from "./menu_list";
 import { UiKit, sine_in_out, tween, ui_styles } from "./ui_kit";
+import { QUALITY_ORDER } from "../render/quality";
+import { Loader } from "./loader";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -84,6 +86,7 @@ export class TitleScreen {
     this._fit();
     G.add(this._proc);
     if (this.instant) this._black.style.opacity = "0";
+    else if (Loader.active) this._after_loader();
     else this._intro();
   }
 
@@ -181,6 +184,23 @@ export class TitleScreen {
     fade(this._hint, 3.3, 0.6);
   }
 
+  /**
+   * Na het laadscherm: de titel staat er al (op precies dezelfde plek), geen zwart. De ondertitel
+   * neemt de plek van de laadstap over en het menu komt waar de TL-buis tot een streepje kromp.
+   */
+  private _after_loader(): void {
+    const fade = (el: HTMLElement, delay: number, dur: number) => {
+      el.style.opacity = "0";
+      void el.offsetWidth;
+      el.style.transition = `opacity ${dur}s ease-out ${delay}s`;
+      el.style.opacity = "1";
+    };
+    this._black.style.opacity = "0";
+    fade(this._subline, 0.25, 0.6);
+    fade(this._page_box, 0.5, 0.35);
+    fade(this._hint, 0.6, 0.5);
+  }
+
   // ---------------------------------------------------------------- pagina's
 
   _show_page(page: string): void {
@@ -208,6 +228,7 @@ export class TitleScreen {
         this._menu.set_items([
           { id: "mouse", text: "Muisgevoeligheid", kind: "slider", value: TitleScreen._sens_to_slider(Number(this.prefs.mouse_sensitivity ?? this.main.settings.mouse_sensitivity ?? 0.0025)) },
           { id: "style", text: "Stijl", kind: "choice", options: ["Eng", "Realistisch"], index: String(this.prefs.style ?? this.main.settings.style ?? "eng") === "realistisch" ? 1 : 0 },
+          { id: "quality", text: "Kwaliteit", kind: "choice", options: QUALITY_ORDER.map((q) => q.charAt(0).toUpperCase() + q.slice(1)), index: Math.max(0, QUALITY_ORDER.indexOf(String(G.quality?.name))) },
           { id: "volume", text: "Volume", kind: "slider", value: Number(this.prefs.volume ?? 0.8) },
           { id: "back", text: "Terug" },
         ]);
@@ -289,6 +310,17 @@ export class TitleScreen {
         break;
       case "style":
         this.prefs.style = value === 1 ? "realistisch" : "eng";
+        break;
+      case "quality":
+        // bewaart zichzelf (src/render/apply_quality.ts); het menu wacht tot de shaders klaar zijn
+        this.prefs.quality = QUALITY_ORDER[value];
+        this._menu.active = false;
+        this._hint.textContent = "Beeld aanpassen…";
+        void Promise.resolve(this.main.set_quality?.(QUALITY_ORDER[value])).finally(() => {
+          this._menu.active = true;
+          this._menu._refresh();
+          this._hint.textContent = "Links en rechts   aanpassen          Esc   terug";
+        });
         break;
       case "volume":
         this.prefs.volume = value;
