@@ -5,7 +5,7 @@ extends RefCounted
 ##   - het monster laat een dichte lokaaldeur dicht en blijft ervoor luisteren
 ##   - zit het je achterna, dan ramt het de deur open
 ##   - gluren door de kier met je lamp aan, vlak voor het monster: het ziet je
-##   - er staan ramen open (regen en wind), en na de stroomstoring springen lampen soms aan
+##   - er staan ramen open (wind), en na de stroomstoring springen lampen soms aan
 ## Eindigt met "MONSTER: GOED" of "MONSTER: FOUT (n)".
 
 
@@ -180,7 +180,7 @@ static func run(main: Node) -> void:
 
 	# --- open ramen en lampen
 	var windows := main.find_children("*", "OpenWindow", true, false)
-	ok.call(windows.size() >= 4, "open ramen met regen en wind (%d)" % windows.size())
+	ok.call(windows.size() >= 4, "open ramen met wind (%d)" % windows.size())
 	Events.blackout.emit()
 	await tree.create_timer(2.0).timeout
 	var flared := false

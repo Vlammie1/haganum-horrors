@@ -1,9 +1,10 @@
 class_name OpenWindow
 extends Node3D
-## Een raam waarvan het bovenlicht (de klep) open staat: je hoort de regen en de wind erdoor,
-## buiten vallen druppels langs het glas en binnen tikken er af en toe een paar op de vensterbank.
+## Een raam waarvan het bovenlicht (de klep) open staat: je hoort de wind erdoor, buiten vallen
+## druppels langs het glas en binnen vallen er af en toe een paar op de vensterbank.
 ## Gemaakt door BuildingBuilder._build_windows (sommige ramen aan de buitenkant staan open).
-## Geluiden: tools/make_spanning.py (regen, wind, druppel_1..3).
+## Geluid: alleen de wind (tools/make_spanning.py). Het geluid van regen en druppels is eruit:
+## het klonk te druk en leidde af van de geluiden die ertoe doen (stappen, adem, het monster).
 
 ## Wijst van binnen naar buiten.
 var outward := Vector3(0, 0, 1)
@@ -14,13 +15,10 @@ var sill_drop := 2.0
 ## Alleen in de buurt van de speler: geluid en druppels.
 const NEAR := 26.0
 
-var _rain: AudioStreamPlayer3D
 var _wind: AudioStreamPlayer3D
-var _drip: AudioStreamPlayer3D
 var _streaks: CPUParticles3D
 var _sill_drops: CPUParticles3D
 var _t := randf() * 30.0
-var _drip_t := 1.0
 var _check_t := randf() * 0.5
 var _active := false
 
@@ -28,14 +26,7 @@ static var _streak_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
-	_rain = _loop("regen", -9.0, 2.6, NEAR)
 	_wind = _loop("wind", -12.0, 2.0, NEAR * 0.7)
-	_drip = AudioStreamPlayer3D.new()
-	_drip.bus = "World"
-	_drip.unit_size = 1.2
-	_drip.max_distance = 10.0
-	_drip.position = Vector3(0, -sill_drop + 0.05, 0) - outward * 0.25
-	add_child(_drip)
 	_streaks = _rain_streaks()
 	_sill_drops = _drops_on_sill()
 	_set_active(false)
@@ -115,7 +106,7 @@ func _set_active(on: bool) -> void:
 	_active = on
 	_streaks.emitting = on
 	_sill_drops.emitting = on
-	for a: AudioStreamPlayer3D in [_rain, _wind]:
+	for a: AudioStreamPlayer3D in [_wind]:
 		if a.stream == null:
 			continue
 		if on and not a.playing:
@@ -134,17 +125,7 @@ func _process(delta: float) -> void:
 			_set_active(near)
 	if not _active:
 		return
-	# vlagen: de wind zwelt aan en neemt de regen mee
+	# vlagen: de wind zwelt aan en zakt weer
 	_t += delta
 	var gust := 0.5 + 0.5 * sin(_t * 0.37) * sin(_t * 0.23 + 1.1)
 	_wind.volume_db = lerpf(-20.0, -7.0, gust)
-	_rain.volume_db = lerpf(-11.0, -7.0, gust)
-	_drip_t -= delta
-	if _drip_t <= 0.0:
-		_drip_t = randf_range(0.5, 2.6)
-		var st := MonsterVoice.load_wav("druppel_%d" % (randi() % 3 + 1))
-		if st != null:
-			_drip.stream = st
-			_drip.pitch_scale = randf_range(0.85, 1.15)
-			_drip.volume_db = randf_range(-16.0, -9.0)
-			_drip.play()

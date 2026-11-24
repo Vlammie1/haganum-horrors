@@ -7,9 +7,10 @@ import { node_of } from "./common";
 
 /**
  * scripts/world/open_window.gd. Een raam waarvan het bovenlicht (de klep) open staat: je hoort de
- * regen en de wind erdoor, buiten vallen druppels langs het glas en binnen tikken er af en toe
- * een paar op de vensterbank. Gemaakt door BuildingBuilder._build_windows (sommige ramen aan de
- * buitenkant staan open). Geluiden: tools/make_spanning.py (regen, wind, druppel_1..3).
+ * wind erdoor, buiten vallen druppels langs het glas en binnen vallen er af en toe een paar op de
+ * vensterbank. Gemaakt door BuildingBuilder._build_windows (sommige ramen aan de buitenkant staan
+ * open). Geluid: alleen de wind (tools/make_spanning.py). Het geluid van regen en druppels is
+ * eruit: het klonk te druk en leidde af van de geluiden die ertoe doen (stappen, adem, het monster).
  *
  * Het object komt in zijn geheel uit de export (knopen met de plekken van de geluiden en de
  * deeltjes, scriptvariabelen outward, width en sill_drop). De CPUParticles3D van Godot zijn hier
@@ -26,13 +27,10 @@ export class OpenWindow implements Processor {
   width = 1.2;
   sill_drop = 2.0;
 
-  _rain!: AudioStreamPlayer3D;
   _wind!: AudioStreamPlayer3D;
-  _drip!: AudioStreamPlayer3D;
   _streaks!: Particles;
   _sill_drops!: Particles;
   _t = Math.random() * 30.0;
-  _drip_t = 1.0;
   _check_t = Math.random() * 0.5;
   _active = false;
   root: THREE.Object3D;
@@ -57,18 +55,7 @@ export class OpenWindow implements Processor {
 
   _ready(): void {
     const v = this.inst.vars;
-    this._rain = this._loop("regen", -9.0, 2.6, OpenWindow.NEAR, node_of(this.inst, v._rain));
     this._wind = this._loop("wind", -12.0, 2.0, OpenWindow.NEAR * 0.7, node_of(this.inst, v._wind));
-    this._drip = new AudioStreamPlayer3D();
-    this._drip.unit_size = 1.2;
-    this._drip.max_distance = 10.0;
-    let dn = node_of(this.inst, v._drip);
-    if (!dn) {
-      dn = new THREE.Object3D();
-      dn.position.set(0, -this.sill_drop + 0.05, 0).addScaledVector(this.outward, -0.25);
-      this.root.add(dn);
-    }
-    this._drip.node = dn;
     this._streaks = this._rain_streaks();
     this._sill_drops = this._drops_on_sill();
     this._set_active(false);
@@ -137,7 +124,7 @@ export class OpenWindow implements Processor {
     this._active = on;
     this._streaks.emitting = on;
     this._sill_drops.emitting = on;
-    for (const a of [this._rain, this._wind]) {
+    for (const a of [this._wind]) {
       if (!a.stream) continue;
       if (on && !a.playing) a.play(randf() * 10.0);
       else if (!on && a.playing) a.stop();
@@ -159,22 +146,10 @@ export class OpenWindow implements Processor {
       if (near !== this._active) this._set_active(near);
     }
     if (!this._active) return;
-    // vlagen: de wind zwelt aan en neemt de regen mee
+    // vlagen: de wind zwelt aan en zakt weer
     this._t += delta;
     const gust = 0.5 + 0.5 * Math.sin(this._t * 0.37) * Math.sin(this._t * 0.23 + 1.1);
     this._wind.set_volume_db(lerpf(-20.0, -7.0, gust));
-    this._rain.set_volume_db(lerpf(-11.0, -7.0, gust));
-    this._drip_t -= delta;
-    if (this._drip_t <= 0.0) {
-      this._drip_t = randf_range(0.5, 2.6);
-      const st = MonsterVoice.load_wav("druppel_" + (Math.floor(Math.random() * 3) + 1));
-      if (st) {
-        this._drip.stream = st;
-        this._drip.pitch_scale = randf_range(0.85, 1.15);
-        this._drip.volume_db = randf_range(-16.0, -9.0);
-        this._drip.play();
-      }
-    }
   }
 }
 
