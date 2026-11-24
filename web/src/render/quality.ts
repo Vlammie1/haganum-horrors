@@ -17,7 +17,10 @@ export interface Quality {
   volSteps: number;
   /** 0 = geen schaduw in de mist, 1 = zaklamp, 2 = zaklamp en maan */
   volShadow: number;
+  /** glow (Godot: Environment.glow_*) */
   bloom: boolean;
+  /** SSAO op halve resolutie in de nabewerking */
+  ssao: boolean;
   /** grenzen voor de dynamische resolutie (realistische stijl) */
   minScale: number;
   maxScale: number;
@@ -31,10 +34,10 @@ export interface Quality {
 }
 
 export const QUALITIES: Record<string, Quality> = {
-  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5 },
-  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7 },
-  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85 },
-  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0 },
+  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, ssao: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5 },
+  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, ssao: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7 },
+  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, ssao: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85 },
+  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, ssao: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0 },
 };
 
 export const QUALITY_ORDER = ["laag", "midden", "hoog", "ultra"];

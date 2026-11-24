@@ -2,3 +2,5 @@ node_modules/
 dist/
 public/tex/
 public/snd/
+public/world/world.bin
+tools/_*.mjs

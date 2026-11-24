@@ -26,13 +26,6 @@
       button.alt { background: transparent; color: var(--fg); outline: 1px solid #555; }
       button:disabled { opacity: .4; cursor: default; }
       #help { color: var(--dim); font-size: 13px; margin-top: 18px; }
-      #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-      #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,.6); }
-      #msg { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 18px; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .3s; padding: 0 16px; }
-      #act { position: absolute; left: 0; right: 0; top: 56%; text-align: center; color: var(--fg); font-size: 14px; text-shadow: 0 1px 2px #000; }
-      #stats { position: absolute; left: 10px; top: 10px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #cfe; background: rgba(0,0,0,.55); padding: 8px 10px; border-radius: 4px; white-space: pre; display: none; }
-      #stam { position: absolute; left: 50%; bottom: 24px; width: 160px; margin-left: -80px; height: 3px; background: rgba(255,255,255,.12); }
-      #stam i { display: block; height: 100%; background: rgba(255,255,255,.55); }
     </style>
   </head>
   <body>
@@ -49,13 +42,6 @@
         </div>
         <div id="help">WASD lopen · muis kijken · Shift rennen · Ctrl bukken · Spatie springen · E deur · F zaklamp<br />B stroomstoring · G examenbril · F4 stijl · F1 cijfers · F3 vliegen · F7 kwaliteit</div>
       </div>
-    </div>
-    <div id="hud">
-      <div id="cross"></div>
-      <div id="act"></div>
-      <div id="msg"></div>
-      <div id="stam"><i id="stamfill"></i></div>
-      <div id="stats"></div>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>

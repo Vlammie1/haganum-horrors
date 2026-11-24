@@ -1,11 +1,12 @@
-# Webversie (three.js), om te vergelijken met het Godot-spel
+# Webversie (three.js)
 
-Een tweede versie van het spel die rechtstreeks in de browser draait, naast het Godot-project. Dit is de versie voor op een website: je verkent het gebouw (geen docenten of monster).
-Het Godot-spel is niet aangeraakt: deze map leest dezelfde `data/building.json`,
-`data/materials.json` en `data/settings.json` en bouwt daar hetzelfde gebouw uit.
+Het hele spel in de browser: docenten, monster, sleutels, hulpmiddelen, verhaal, menu's en VR.
+Godot blijft de bron. Godot bouwt de school en schrijft hem weg (`public/world/world.pack`),
+en de spellogica is een regel-voor-regel vertaling van de GDScript-klassen. Hoe dat in elkaar
+zit en waar wat staat: [ARCHITECTUUR.md](ARCHITECTUUR.md).
 
-Het doel is één vraag beantwoorden: laadt dit veel sneller en draait het soepel op desktop,
-chromebook en VR, met de effecten erin? Druk in het spel op **F1** voor de cijfers.
+Het doel: snel laden en soepel draaien op desktop, chromebook en VR, met de effecten erin.
+Druk in het spel op **F1** voor de cijfers.
 
 ## Gemeten
 
@@ -46,8 +47,8 @@ Wat het scheelde:
 
 | | Godot-web | deze versie |
 |---|---|---|
-| download voor het spelen | ~15 MB | 0,2 MB (176 KB JavaScript met het hele gebouw erin); textures (1,7 MB) en geluid daarna |
-| gebouw | elke start opgebouwd in GDScript | elke start opgebouwd in JavaScript (0,3 s, zelfs op een software-GPU), 23.000 blokken samengevoegd tot 106 meshes |
+| download voor het spelen | ~15 MB | 4,3 MB school (`world.pack`, meshopt) en 0,3 MB JavaScript (gzip); textures (1,7 MB) en geluid daarna |
+| gebouw | elke start opgebouwd in GDScript | één keer door Godot gebakken, in de browser alleen uitgepakt (0,3 s); vaste geometrie in een paar BatchedMeshes |
 | materialen | één shader, maar één materiaal per verdieping, ruis 12x per pixel uitgerekend | één materiaal voor het hele gebouw (tabel in een textuur), ruis uit één textuur |
 | textures | op het web uit | 512 px, laden na het eerste beeld |
 | mist | uit | in de shader van elk materiaal: lampgloed exact (formule), zaklamp en maan met schaduw in de mist (lichtbundels) |
@@ -72,18 +73,10 @@ trigger is E (wijs naar een deur), linker trigger zaklamp, X bukken, Y examenbri
 
 ## Wat (nog) niet is overgezet
 
-Dit is een vergelijkingsversie, geen volledige port:
-
-- geen docenten, monster, sleutels, hulpmiddelen, verhaal en menu's (zoals "Gebouw verkennen":
-  alle deuren gaan open, alleen de zolderdeur moet je intrappen);
-- van de inrichting alleen lokalen (tafeltjes, stoelen, bord, bureau, kast) en de
-  examentafels; mediatheek, aula, gymzaal, kantine, hal-details, posters en nummerbordjes nog niet;
-- buiten alleen een donkere grond: gevels, daken, straat en poort nog niet;
-- geen SSAO en geen lichtweerkaatsing (GI). Die zouden vooraf gebakken moeten worden.
+- geen SSAO en geen lichtweerkaatsing (GI). Die zouden vooraf gebakken moeten worden;
+- het gebouw opnieuw inlezen tijdens het spelen kan alleen in Godot. Een wijziging aan de school
+  gaat via opnieuw exporteren en inpakken (zie ARCHITECTUUR.md).
 
 ## Indeling
 
-- `src/build/` bouwer (vertaling van `scripts/building/*.gd`): ruimtes, muren, ramen, lampen, trappen, inrichting
-- `src/render/` materialen (één shader, patronen uit `shaders/surface.gdshader`), mist, lampen, nabewerking, kwaliteit
-- `src/game/` speler (botsing met three-mesh-bvh), deuren, geluid, VR
-- `src/main.ts` opstarten, tijdmeting, spellus
+Zie [ARCHITECTUUR.md](ARCHITECTUUR.md), hoofdstuk 3.

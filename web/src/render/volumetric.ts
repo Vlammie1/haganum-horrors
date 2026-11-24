@@ -1,20 +1,31 @@
 import * as THREE from "three";
 
 /**
- * Mist en lichtbundels in de shader van elk materiaal zelf (geen nabewerking).
- * Daardoor werkt het in VR precies zo als op een scherm: elk oog rekent zijn eigen straal.
+ * Mist en lichtbundels zoals Godot ze tekent: eerst de gewone mist (Environment.fog_*,
+ * exponentieel met de afstand), daarna de volumetrische mist (volumetric_fog_*: licht dat in de
+ * mist verstrooit, tot volumetric_fog_length meter). Op een scherm rekent één nabewerkingspass dit
+ * uit de diepte (post.ts); in VR zit het in de shader van elk materiaal (elk oog zijn eigen straal).
  *
- * - Lampen: de lichtgloed in de mist rond elke lamp is analytisch (formule, geen stappen).
- * - Zaklamp en maan: een korte straalmars door de mist, met de schaduwkaart van de lamp,
- *   zodat meubels en kozijnen echte lichtbundels en schaduwstrepen in de mist geven.
+ * Verstrooiing zoals Godot: per meter dichtheid x albedo x lichtenergie x volumetric_fog_energy
+ * x fasefunctie (isotroop: 1/4pi). Zo gemeten op de Godot-beelden: de lichtenergie telt in de mist
+ * zonder de factor pi die hij op oppervlakken wel krijgt.
+ * - Lampen: de gloed rond elke lamp is analytisch (integraal van 1/afstand^2, geen stappen).
+ * - Zaklamp en zon of maan: een korte straalmars met de schaduwkaart van het licht, zodat
+ *   meubels en kozijnen echte lichtbundels en schaduwstrepen in de mist geven.
  */
 export const MAX_FOG_LAMPS = 12;
 
 export const volumeUniforms = {
+  /** Godot: fog_light_color (lineair) */
   uFogColor: { value: new THREE.Color(0.015, 0.015, 0.02) },
-  uFogDensity: { value: 0.05 },
-  uScatter: { value: 1.0 },
-  uFogMax: { value: 22.0 },
+  /** Godot: fog_density (0 = geen gewone mist) */
+  uFogDensity: { value: 0.02 },
+  /** Godot: volumetric_fog_density (0 = geen volumetrische mist) */
+  uVolDensity: { value: 0.015 },
+  /** Godot: volumetric_fog_albedo */
+  uVolAlbedo: { value: 0.85 },
+  /** Godot: volumetric_fog_length */
+  uFogMax: { value: 40.0 },
   uTime: { value: 0 },
   uFrame: { value: 0 },
   uLampCount: { value: 0 },
@@ -32,6 +43,7 @@ export const volumeUniforms = {
   uFlashShadowOn: { value: 0 },
   uMoonOn: { value: 0 },
   uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
+  /** zon of maan in de mist: kleur (lineair) x energie x volumetric_fog_energy */
   uMoonCol: { value: new THREE.Vector3(0.3, 0.35, 0.5) },
   uMoonShadow: { value: null as THREE.Texture | null },
   uMoonShadowMat: { value: new THREE.Matrix4() },
@@ -44,7 +56,8 @@ export const volumeDefines = { VOL_STEPS: 8, VOL_SHADOW: 1, HH_BUMP: 1 };
 export const VOLUME_PARS = /* glsl */ `
 uniform vec3 uFogColor;
 uniform float uFogDensity;
-uniform float uScatter;
+uniform float uVolDensity;
+uniform float uVolAlbedo;
 uniform float uFogMax;
 uniform float uTime;
 uniform float uFrame;
@@ -85,13 +98,17 @@ float hhIgn(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
-vec3 hhVolume(vec3 col, vec3 wpos) {
+// sky = 1 voor de lucht (geen diepte): Godot mengt de lucht helemaal naar de mistkleur (fog_sky_affect 1)
+vec3 hhVolume(vec3 col, vec3 wpos, float sky) {
 	vec3 ro = cameraPosition;
 	vec3 rd = wpos - ro;
 	float t = length(rd);
 	rd /= max(t, 1e-4);
+	// gewone mist (Godot: fog_mode exponentieel)
+	if (uFogDensity > 0.0) col = mix(uFogColor, col, sky > 0.5 ? 0.0 : exp(-uFogDensity * t));
 	float tm = min(t, uFogMax);
 	vec3 scat = vec3(0.0);
+	if (uVolDensity > 0.0) {
 
 	// gloed van lampen in de mist: integraal van 1/afstand^2 langs de straal (exact, geen stappen),
 	// alleen over het stuk van de straal dat binnen de ruimte van de lamp ligt (geen gloed door muren)
@@ -108,12 +125,11 @@ vec3 hhVolume(vec3 col, vec3 wpos) {
 		vec3 L = uLampPos[i].xyz - ro;
 		float s = dot(L, rd);
 		float h = sqrt(max(dot(L, L) - s * s, 0.0025));
-		float a = (atan((tb - s) / h) - atan((ta - s) / h)) / h;
-		scat += uLampCol[i] * a * 0.015;
+		scat += uLampCol[i] * (atan((tb - s) / h) - atan((ta - s) / h)) / h;
 	}
 
 #if VOL_STEPS > 0
-	// zaklamp en maan uit: geen stappen (de meeste pixels hebben dan niets te doen)
+	// zaklamp en zon/maan uit: geen stappen (de meeste pixels hebben dan niets te doen)
 	if (uFlashOn > 0.5 || uMoonOn > 0.5) {
 	float dt = tm / float(VOL_STEPS);
 	float j = hhIgn(gl_FragCoord.xy);
@@ -129,37 +145,53 @@ vec3 hhVolume(vec3 col, vec3 wpos) {
 #if VOL_SHADOW > 0
 				if (uFlashShadowOn > 0.5) vis = hhShadow(uFlashShadow, uFlashShadowMat, p);
 #endif
-				// vooruit verstrooien: de bundel is feller als je erlangs kijkt
-				float phase = 0.6 + 0.8 * max(dot(rd, uFlashDir), 0.0);
+				// vooruit verstrooien (Godot: anisotropie 0,2): de bundel is feller als je erlangs kijkt
+				float phase = 0.8 + 0.4 * dot(rd, uFlashDir);
 				// vlak bij de lamp (en dus bij je ogen) geen mist: anders kijk je door een wolk
-				scat += uFlashCol * cone * vis * phase * smoothstep(0.4, 2.5, dl) * dt / (1.0 + dl * dl * 0.2) * 0.07;
+				scat += uFlashCol * cone * vis * phase * smoothstep(0.4, 2.5, dl) * dt / max(dl * dl, 1.0);
 			}
 		}
 #if VOL_SHADOW > 1
-		if (uMoonOn > 0.5) {
-			scat += uMoonCol * hhShadow(uMoonShadow, uMoonShadowMat, p) * dt * 0.05;
-		}
+		if (uMoonOn > 0.5) scat += uMoonCol * hhShadow(uMoonShadow, uMoonShadowMat, p) * dt;
 #endif
 	}
 	}
 #endif
-
-	float trans = exp(-uFogDensity * t);
-	col = col * trans + uFogColor * (1.0 - trans) + scat * uScatter * uFogDensity * 6.0;
+	// volumetrische mist: uitdoving tot volumetric_fog_length, plus het verstrooide licht
+	col = col * exp(-uVolDensity * tm) + scat * (uVolDensity * uVolAlbedo * 0.0795775);
+	}
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
 	return mix(col, vec3(l), uBw);
 }
 `;
 
 /** Grootte van de lamp-pool (aantal echte lichtbronnen); wordt gezet voor de shaders compileren. */
-export const renderConfig = { poolSize: 6, fogLamps: MAX_FOG_LAMPS };
+export const renderConfig = {
+  poolSize: 6,
+  fogLamps: MAX_FOG_LAMPS,
+  /**
+   * Mist in de shader van elk materiaal (alleen VR: daar is geen nabewerking). Op een scherm doet
+   * één pass in de nabewerking de mist (post.ts): kleinere materiaalshaders, die op D3D11 veel
+   * sneller compileren, en per pixel één keer rekenen in plaats van voor elke laag overdraw.
+   */
+  fogInMaterial: false,
+};
 
 export const lightBoxUniforms = {
   uLightBoxMin: { value: [] as THREE.Vector3[] },
   uLightBoxMax: { value: [] as THREE.Vector3[] },
+  /**
+   * Globale belichting (Godot realistisch: SDFGI en SSIL) benaderd: elke lamp geeft in zijn ruimte
+   * ook licht van alle kanten, zonder schaduw, zoals het teruggekaatste licht van muren en vloer.
+   * 0 = uit (enge stijl).
+   */
+  uGIFill: { value: 0 },
 };
 
-/** Licht van elke lamp uit de pool afsnijden aan de doos van zijn ruimte (in three's eigen lichtlus). */
+/**
+ * Licht van elke lamp uit de pool afsnijden aan de doos van zijn ruimte (in three's eigen lichtlus),
+ * met het teruggekaatste licht (uGIFill) erbij.
+ */
 function patchLightLoop(shader: THREE.WebGLProgramParametersWithUniforms, wpos: string): void {
   const n = renderConfig.poolSize;
   if (n <= 0) return;
@@ -167,14 +199,14 @@ function patchLightLoop(shader: THREE.WebGLProgramParametersWithUniforms, wpos: 
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      `#include <common>\nuniform vec3 uLightBoxMin[${n}];\nuniform vec3 uLightBoxMax[${n}];\n` +
+      `#include <common>\nuniform vec3 uLightBoxMin[${n}];\nuniform vec3 uLightBoxMax[${n}];\nuniform float uGIFill;\n` +
         "float hhInBox(int i, vec3 p) { vec3 a = step(uLightBoxMin[i], p) * step(p, uLightBoxMax[i]); return a.x * a.y * a.z; }",
     )
     .replace(
       "#include <lights_fragment_begin>",
       THREE.ShaderChunk.lights_fragment_begin.replace(
         "getPointLightInfo( pointLight, geometryPosition, directLight );",
-        `getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= hhInBox( UNROLLED_LOOP_INDEX, ${wpos} );`,
+        `getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= hhInBox( UNROLLED_LOOP_INDEX, ${wpos} );\n\t\treflectedLight.indirectDiffuse += directLight.color * uGIFill * BRDF_Lambert( material.diffuseColor );`,
       ),
     );
 }
@@ -182,15 +214,27 @@ function patchLightLoop(shader: THREE.WebGLProgramParametersWithUniforms, wpos: 
 /** Voegt de mist toe aan een standaardmateriaal van three.js (vlak voor de uitvoer). */
 export function injectVolume(shader: THREE.WebGLProgramParametersWithUniforms, worldPosVarying: string): void {
   if (shader.fragmentShader.includes("#include <lights_fragment_begin>")) patchLightLoop(shader, worldPosVarying);
-  Object.assign(shader.uniforms, volumeUniforms);
+  // Godot: light_specular staat op elk licht standaard op 0,5 (de glans is half zo fel als in three.js)
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <lights_physical_pars_fragment>",
+    THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+      "reflectedLight.directSpecular += irradiance * BRDF_GGX(",
+      "reflectedLight.directSpecular += 0.5 * irradiance * BRDF_GGX(",
+    ),
+  );
   shader.defines = { ...(shader.defines || {}), ...volumeDefines };
+  if (!renderConfig.fogInMaterial) return;
+  Object.assign(shader.uniforms, volumeUniforms);
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\n" + VOLUME_PARS)
-    .replace("#include <opaque_fragment>", `outgoingLight = hhVolume(outgoingLight, ${worldPosVarying});\n#include <opaque_fragment>`);
+    .replace("#include <opaque_fragment>", `outgoingLight = hhVolume(outgoingLight, ${worldPosVarying}, 0.0);\n#include <opaque_fragment>`);
 }
 
-/** Bundel van de zaklamp en de maan in de mist bijwerken (elk frame). */
-export function syncShadowUniforms(flash: THREE.SpotLight | null, moon: THREE.DirectionalLight | null): void {
+/**
+ * Bundel van de zaklamp en het richtingslicht (zon of maan) in de mist bijwerken (elk frame).
+ * Zonder tweede argument blijft het richtingslicht zoals het is (Look werkt het zelf bij).
+ */
+export function syncShadowUniforms(flash: THREE.SpotLight | null, moon?: THREE.DirectionalLight | null): void {
   const u = volumeUniforms;
   if (flash && flash.castShadow && flash.shadow.map) {
     u.uFlashShadow.value = flash.shadow.map.texture;
@@ -199,6 +243,7 @@ export function syncShadowUniforms(flash: THREE.SpotLight | null, moon: THREE.Di
   } else {
     u.uFlashShadowOn.value = 0;
   }
+  if (moon === undefined) return;
   if (moon && moon.visible && moon.castShadow && moon.shadow.map) {
     u.uMoonShadow.value = moon.shadow.map.texture;
     u.uMoonShadowMat.value.copy(moon.shadow.matrix);
