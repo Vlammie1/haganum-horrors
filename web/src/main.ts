@@ -105,7 +105,7 @@ G.post = post;
 G.quality = quality;
 
 // het spel zelf (scripts/main.gd)
-setStatus("Docenten op hun plek zetten", 0.66);
+setStatus("Het spel klaarzetten", 0.66);
 await nextFrame();
 const { MainGame } = await import("./game/main_game");
 // ?beeld: alleen gebouw, lampen en beeldstijl, om naast Godot te leggen (src/render/still_view.ts)

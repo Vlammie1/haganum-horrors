@@ -65,6 +65,26 @@ export const UiKit = {
     ];
   },
 
+  /** Wat je moet doen, voor het opdrachtscherm bij de start (Hud.show_briefing). */
+  briefing_lines(minutes: number): string {
+    return (
+      "Vind de vier sleutels. Op elke verdieping ligt er één:\n" +
+      "de tweede, de eerste, de begane grond en de kelder bij de aula.\n" +
+      `Ontsnap daarmee binnen ${minutes} minuten uit het Haganum,\n` +
+      "door de poort naar de straat. Daarna gaat hij dicht."
+    );
+  },
+
+  /** Hulpmiddelen die je onderweg vindt: soort, toets en wat het doet. */
+  briefing_tools(): [string, string, string][] {
+    return [
+      ["radar", "1", "Radar: piept sneller als het monster dichtbij is"],
+      ["wekker", "2", "Wekker: gooi hem weg, het monster gaat erop af"],
+      ["drank", "3", "Energiedrank: even rennen zonder moe te worden"],
+      ["zaklamp", "F", "Zaklamp: je telefoon, of een echte als je die vindt"],
+    ];
+  },
+
   /** Toets in het groen, uitleg ernaast; twee paren naast elkaar zodat het laag blijft. */
   controls_grid(): HTMLDivElement {
     const g = document.createElement("div");

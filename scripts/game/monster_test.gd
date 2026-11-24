@@ -95,7 +95,7 @@ static func run(main: Node) -> void:
 	while w < 8.0:
 		await tree.physics_frame
 		w += main.get_physics_process_delta_time()
-	ok.call(director.fear > 0.5 and bs.breath_level > 0.2, "op 10 m: angst %.2f, adem %.2f" % [director.fear, bs.breath_level])
+	ok.call(director.fear > 0.5 and bs.heart_level > 0.4, "op 10 m: angst %.2f, hart %.2f" % [director.fear, bs.heart_level])
 
 	# --- patrouille: naar een punt achter de dichte deur. Het blijft voor de deur staan.
 	player.global_position = Vector3(0, -50, 0)

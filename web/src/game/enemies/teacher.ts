@@ -41,6 +41,8 @@ export enum State {
 
 /** Zachter dan dit uit een kast hoort het monster niet. */
 export const CLOSET_MIN = 2.0;
+/** Zit het monster je achterna en is het dichterbij dan dit (m), dan laat het een wekker liggen. */
+export const LURE_KEEP_CHASE = 10.0;
 /** Het monster valt uit als het je ziet en dichterbij is dan dit (m): tot LUNGE_FACTOR keer zo snel. */
 export const LUNGE_RANGE = 7.0;
 export const LUNGE_FACTOR = 1.35;
@@ -184,6 +186,7 @@ export class Teacher {
   _prev_yaw = 0;
   _occluded = false;
   private _noise = (pos: THREE.Vector3, loudness: number) => this._on_noise(pos, loudness);
+  private _lure = (pos: THREE.Vector3) => this.lure(pos);
 
   /** De knoop in de scène (Godot: de CharacterBody3D zelf). Oorsprong op de vloer. */
   node = new THREE.Object3D();
@@ -296,6 +299,7 @@ export class Teacher {
       this._sub_audio.node = this.node;
     }
     Events.noise.connect(this._noise);
+    Events.lure.connect(this._lure);
     // de radar piept op de frequentie waar het monster op reageert
     if (this.monster) Events.radar_ping.connect(this._noise);
     this._last_pos.copy(this.position);
@@ -313,6 +317,7 @@ export class Teacher {
     this.freed = true;
     this._stop?.();
     Events.noise.disconnect(this._noise);
+    Events.lure.disconnect(this._lure);
     Events.radar_ping.disconnect(this._noise);
     this._voice?.stop_all();
     this._step_audio?.stop();
@@ -392,6 +397,22 @@ export class Teacher {
   release(to_state = State.PATROL): void {
     this.state = to_state;
     this._has_target = false;
+  }
+
+  /**
+   * Een wekker gaat af: het monster komt erop af, waar in het gebouw het ook is, en snuift daar
+   * rond. Zo lok je het weg van waar je moet zijn. Niet als het je nu van dichtbij achternazit.
+   */
+  lure(pos: THREE.Vector3): void {
+    if (!this.monster || this.seated || this.state === State.SCRIPTED || this.ignore_player > 0.0) return;
+    if (this.state === State.CHASE && this.player != null && gp(this, _v).distanceTo(gp(this.player, new THREE.Vector3())) < LURE_KEEP_CHASE) return;
+    this._closet_target = null;
+    this._listen_door = null;
+    this._visiting = true;
+    this._hunt_t = 0.0;
+    this._wait = 0.0;
+    this.state = State.INVESTIGATE;
+    this.go_to(pos.clone());
   }
 
   _on_noise(pos: THREE.Vector3, loudness: number): void {

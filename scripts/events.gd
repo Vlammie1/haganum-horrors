@@ -5,6 +5,8 @@ extends Node
 signal noise(position: Vector3, loudness: float)
 ## Het piepje van de radar. Alleen het monster hoort het (het reageert op de radar).
 signal radar_ping(position: Vector3, loudness: float)
+## Een wekker gaat af: het monster komt erop af, waar het ook is (Teacher.lure).
+signal lure(position: Vector3)
 ## Korte tekst in beeld.
 signal message(text: String, duration: float)
 ## Alle lampen met groep "blackout" vallen uit.

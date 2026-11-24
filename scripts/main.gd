@@ -311,7 +311,7 @@ func _begin_explore() -> void:
 				player.keys.append(String(k))
 	if Door.MASTER_KEY not in player.keys:
 		player.keys.append(Door.MASTER_KEY)
-	Events.say("Verkennen: geen docenten en geen monster. Je hebt alle sleutels. F3 vliegen.", 5.0)
+	Events.say("Verkennen: geen monster. Je hebt alle sleutels. F3 vliegen.", 5.0)
 
 
 ## Instellingen uit het titelscherm meteen toepassen.

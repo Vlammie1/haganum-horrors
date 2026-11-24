@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Zo weinig mogelijk in beeld: een stip, een korte actie bij E, een dunne staminalijn
 ## die alleen verschijnt als je hem gebruikt, en verhaaltekst in typemachineletter.
 ## Rechtsonder de hulpmiddelen die je bij je hebt (met hun toets), linksonder het scherm van
-## de radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt).
+## de radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt),
+## bovenin het midden de vier sleutels (tweede, eerste, begane grond, kelder): leeg tot je hem hebt.
 
 const INK := Color(0.93, 0.9, 0.84)
 
@@ -29,6 +30,17 @@ var _radar: RadarView
 var _tools: VBoxContainer
 var _clock: Control
 var _clock_time: Label
+var _keys_row: HBoxContainer
+var _key_slots: Array[TextureRect] = []
+var _keys_have: Array[bool] = [false, false, false, false]
+var _keys_on := false
+const KEY_EMPTY := preload("res://assets/ui/sleutel_leeg.png")
+const KEY_GOLD := preload("res://assets/ui/sleutel_goud.png")
+var _brief: Control
+var _brief_t := 0.0
+## Het opdrachtscherm is weg (Enter of na BRIEF_SECONDS).
+signal briefing_closed
+const BRIEF_SECONDS := 22.0
 var _clock_alpha := 0.0
 var _clock_left := -1.0
 ## De laatste twee minuten: rood (het monster komt eraan als de poort dicht is).
@@ -164,6 +176,24 @@ func _ready() -> void:
 	_clock_time.position = Vector2(0, 18)
 	_clock_time.size = Vector2(240, 44)
 	_clock.add_child(_clock_time)
+	# bovenin het midden: de vier sleutels, van links naar rechts tweede, eerste, begane grond,
+	# kelder (Player.FLOOR_KEYS). Leeg tot je hem hebt, dan goud. Geen tekst.
+	_keys_row = HBoxContainer.new()
+	_keys_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_keys_row.add_theme_constant_override("separation", 14)
+	_keys_row.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_keys_row.modulate.a = 0.0
+	add_child(_keys_row)
+	for i in 4:
+		var tr := TextureRect.new()
+		tr.texture = KEY_EMPTY
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		tr.custom_minimum_size = Vector2(72, 36)
+		tr.pivot_offset = Vector2(36, 18)
+		_keys_row.add_child(tr)
+		_key_slots.append(tr)
+	_keys_row.position = Vector2(-(72 * 4 + 14 * 3) * 0.5, 28)
 
 	Events.message.connect(show_message)
 
@@ -254,6 +284,28 @@ func _update_glitch(delta: float) -> void:
 		bar.color = Color(randf(), randf() * 0.3, randf() * 0.3, randf_range(0.3, 0.8)) if randf() < 0.5 else Color(0, 0, 0, 0.85)
 
 
+## De vier sleutels bovenin tonen (vanaf het opdrachtscherm, niet bij verkennen).
+func set_keys_visible(on: bool) -> void:
+	_keys_on = on
+
+
+## Bovenin: elke sleutel die je hebt wordt goud, met een kort opveren.
+func _update_keys(delta: float) -> void:
+	_keys_row.modulate.a = move_toward(_keys_row.modulate.a, 1.0 if _keys_on else 0.0, delta * 1.5)
+	if player == null:
+		return
+	for i in Player.FLOOR_KEYS.size():
+		var have: bool = Player.FLOOR_KEYS[i] in player.keys
+		if have == _keys_have[i]:
+			continue
+		_keys_have[i] = have
+		var slot := _key_slots[i]
+		slot.texture = KEY_GOLD if have else KEY_EMPTY
+		if have:
+			slot.scale = Vector2(1.35, 1.35)
+			create_tween().tween_property(slot, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
 ## Seconden tot de poort dicht is (Director.gate_left); negatief = geen klok in beeld.
 func set_gate_clock(seconds: float) -> void:
 	_clock_left = seconds
@@ -275,9 +327,89 @@ func _update_clock(delta: float) -> void:
 	_clock_time.add_theme_color_override("font_color", col)
 
 
+
+## Bij de start: wat je moet doen (de sleutels, de poort, de tijd) en wat je onderweg vindt.
+## Je kunt intussen gewoon rondlopen. Enter, of na BRIEF_SECONDS, en het verdwijnt.
+func show_briefing(minutes: int) -> void:
+	if _brief != null:
+		_brief.queue_free()
+	_brief = Control.new()
+	_brief.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_brief.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_brief.modulate.a = 0.0
+	add_child(_brief)
+	move_child(_brief, _message.get_index())
+	# leesbaarheid: links een donkere waas over het beeld, zoals op het titelscherm
+	var grad := Gradient.new()
+	grad.set_color(0, Color(UiKit.NIGHT, 0.88))
+	grad.set_color(1, Color(UiKit.NIGHT, 0.0))
+	grad.add_point(0.42, Color(UiKit.NIGHT, 0.55))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.width = 256
+	gt.height = 4
+	var scrim := TextureRect.new()
+	scrim.texture = gt
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_brief.add_child(scrim)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 10)
+	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_brief.add_child(box)
+	box.add_child(UiKit.label("Opdracht", UiKit.title_font(), 64, UiKit.INK))
+	var body := UiKit.label(UiKit.briefing_lines(minutes), UiKit.type_font(), 21, UiKit.INK)
+	body.add_theme_constant_override("line_spacing", 6)
+	box.add_child(body)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 10
+	box.add_child(gap)
+	box.add_child(UiKit.label("Onderweg", UiKit.type_font(), 17, UiKit.INK_DIM))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
+	for row in UiKit.briefing_tools():
+		grid.add_child(UiKit.label(String(tool_keys.get(row[0], row[1])), UiKit.type_font(), 19, UiKit.EXIT_GREEN))
+		grid.add_child(UiKit.label(String(row[2]), UiKit.type_font(), 19, UiKit.INK_DIM))
+	box.add_child(grid)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size.y = 14
+	box.add_child(gap2)
+	box.add_child(UiKit.label("" if VR.active else "Enter   verder", UiKit.type_font(), 15, UiKit.INK_FAINT))
+	box.position = Vector2(96, -box.get_combined_minimum_size().y * 0.5)
+	_brief_t = BRIEF_SECONDS
+	create_tween().tween_property(_brief, "modulate:a", 1.0, 0.6)
+
+
+func hide_briefing() -> void:
+	if _brief == null:
+		return
+	var b := _brief
+	_brief = null
+	var tw := create_tween()
+	tw.tween_property(b, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(b.queue_free)
+	briefing_closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _brief != null and event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+		hide_briefing()
+		get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	_update_glitch(delta)
 	_update_clock(delta)
+	_update_keys(delta)
+	if _brief != null:
+		_brief_t -= delta
+		if _brief_t <= 0.0:
+			hide_briefing()
 	if _msg_time > 0.0:
 		_msg_time -= delta
 		if _msg_time <= 0.0:

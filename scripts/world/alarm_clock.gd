@@ -1,7 +1,8 @@
 class_name AlarmClock
 extends RigidBody3D
-## Een gegooide wekker. Hij tikt een paar seconden en gaat dan rinkelen: docenten en het monster
-## horen het van ver en gaan kijken. Daarna blijft hij stil liggen.
+## Een gegooide wekker. Hij tikt een paar seconden en gaat dan rinkelen: het monster komt erop
+## af, waar in het gebouw het ook is (Events.lure), behalve als het je van dichtbij achternazit.
+## Zo lok je het weg. Daarna blijft hij stil liggen.
 
 const TICK_SECONDS := 3.0
 const RING_SECONDS := 7.0
@@ -65,6 +66,7 @@ func _physics_process(delta: float) -> void:
 	if not _ringing and _t >= TICK_SECONDS:
 		_ringing = true
 		_play("wekker_bel", 6.0, true)
+		Events.lure.emit(global_position)
 	if _ringing:
 		# rinkelen: de hele tijd een hard geluid op deze plek
 		_noise_t -= delta

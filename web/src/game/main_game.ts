@@ -315,7 +315,7 @@ export class MainGame {
       for (const k of d.keys_needed || []) if (!keys.includes(String(k))) keys.push(String(k));
     }
     if (!keys.includes(Door.MASTER_KEY)) keys.push(Door.MASTER_KEY);
-    Events.say("Verkennen: geen docenten en geen monster. Je hebt alle sleutels. F3 vliegen.", 5.0);
+    Events.say("Verkennen: geen monster. Je hebt alle sleutels. F3 vliegen.", 5.0);
   }
 
   /** Stijl op het scherm: "eng" of "realistisch" (pauzemenu, titelscherm, F4). Blijft bewaard. */

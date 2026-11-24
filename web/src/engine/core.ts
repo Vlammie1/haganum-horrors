@@ -34,6 +34,8 @@ export const Events = {
   noise: new Signal<[THREE.Vector3, number]>(),
   /** Het piepje van de radar. Alleen het monster hoort het. */
   radar_ping: new Signal<[THREE.Vector3, number]>(),
+  /** Een wekker gaat af: het monster komt erop af, waar het ook is (Teacher.lure). */
+  lure: new Signal<[THREE.Vector3]>(),
   /** Korte tekst in beeld. */
   message: new Signal<[string, number]>(),
   /** Alle lampen met groep "blackout" vallen uit. */

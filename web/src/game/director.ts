@@ -23,7 +23,7 @@ import { add_to_group } from "./world/common";
  * neergelegd), game over, ontsnappen en spanning (hartslag, trillend beeld, zware stappen) als
  * het monster dichtbij komt.
  * Angst (fear, 0..1) groeit al vanaf FEAR_FAR meter, voordat je het monster kunt horen: je hart
- * gaat sneller en harder slaan en je adem gaat haperen (BodySounds). Verder laat de regie af en
+ * gaat sneller en harder slaan (BodySounds). Verder laat de regie af en
  * toe een lamp in de buurt aan- of uitspringen, stuurt het monster langs de kast waar je in zit,
  * en bepaalt welke deuren het monster zelf mag openen (Door.monster_route).
  *
@@ -982,7 +982,18 @@ export class Director {
     }
     player.frozen = false;
     void this._release_chairs();
-    await G.timer(4.0);
+    await G.timer(1.5);
+    // wat je moet doen: de vier sleutels, de poort, de tijd (je kunt intussen rondlopen)
+    hud.show_briefing(Math.round(Number(G.settings.gate_closes_after ?? 1500.0) / 60.0));
+    hud.set_keys_visible(true);
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        hud.briefing_closed.disconnect(done);
+        resolve();
+      };
+      hud.briefing_closed.connect(done);
+    });
+    if (this.over) return;
     Events.say("Iedereen is weg. De deur zit op slot.", 3.5);
     // wachten tot de zolderdeur eruit ligt
     const door = this._attic_door();

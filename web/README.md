@@ -92,8 +92,12 @@ dan even stil); de keuze blijft bewaard. In de URL: `?q=hoog`, `?style=realistis
 
 WASD, muis, Shift rennen, Ctrl/C bukken, Spatie springen, E deur (de zolderdeur trap je in),
 F zaklamp, G examenbril, F4 eng of realistisch, F7 kwaliteit, Esc pauze, F1 cijfers, F3 vliegen.
-Na de stroomstoring loopt de klok rechtsboven: na 25 minuten (`gate_closes_after` in
-`data/settings.json`) gaat de poort dicht en komt het monster je halen.
+Bij de start zegt het opdrachtscherm wat je moet doen: vind de vier sleutels (één op elke
+verdieping: tweede, eerste, begane grond, kelder bij de aula) en ontsnap daarmee door de poort.
+Bovenin staan die vier sleutels, leeg tot je hem hebt en dan goud. Na de stroomstoring loopt de
+klok rechtsboven: na 25 minuten (`gate_closes_after` in `data/settings.json`) gaat de poort dicht
+en komt het monster je halen. De wekker (2) lokt het monster: gaat hij af, dan komt het erop af,
+waar het ook is.
 
 ## Wat (nog) niet is overgezet
 

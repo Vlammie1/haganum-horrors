@@ -1,4 +1,4 @@
-import { Events, G, move_toward, rad_to_deg, randf, randf_range } from "../engine/core";
+import { Events, G, Signal, move_toward, rad_to_deg, randf, randf_range } from "../engine/core";
 import type { Player } from "../game/player";
 import { ToolPickup } from "../game/world/index";
 import { RadarView } from "./radar_view";
@@ -23,7 +23,8 @@ const smooth = (a: number, b: number, x: number) => {
  * scripts/ui/hud.gd. Zo weinig mogelijk in beeld: een stip, een korte actie bij E, een dunne
  * staminalijn die alleen verschijnt als je hem gebruikt, en verhaaltekst in typemachineletter.
  * Rechtsonder de hulpmiddelen die je bij je hebt (met hun toets), linksonder het scherm van de
- * radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt).
+ * radar als die aan staat. Rechtsboven hoe lang de poort nog open is (zodra de klok loopt),
+ * bovenin het midden de vier sleutels (tweede, eerste, begane grond, kelder): leeg tot je hem hebt.
  *
  * De laag over het beeld (shaders/overlay.gdshader): zwart en de rode rand bij uitputting zitten
  * in de nabewerking (uBlack, uExhaust in src/render/post.ts), het vignet, de korrel en de
@@ -60,6 +61,19 @@ export class Hud {
   private _clock_alpha = 0.0;
   private _clock_left = -1.0;
   private _clock_text = "";
+  private _keys_row: HTMLDivElement;
+  private _key_slots: HTMLImageElement[] = [];
+  private _keys_have = [false, false, false, false];
+  private _keys_on = false;
+  private _keys_alpha = 0;
+  private _brief: HTMLDivElement | null = null;
+  private _brief_t = 0;
+  private _brief_fit: (() => void) | null = null;
+  /** Het opdrachtscherm is weg (Enter of na BRIEF_SECONDS). */
+  briefing_closed = new Signal<[]>();
+  static readonly BRIEF_SECONDS = 22.0;
+  static readonly KEY_EMPTY = "ui/sleutel_leeg.png";
+  static readonly KEY_GOLD = "ui/sleutel_goud.png";
   /** De laatste twee minuten: rood (het monster komt eraan als de poort dicht is). */
   static readonly CLOCK_URGENT = 120.0;
   static readonly CLOCK_RED = rgba(0.86, 0.28, 0.24);
@@ -179,6 +193,22 @@ export class Hud {
     Object.assign(this._clock_time.style, { left: "0", top: "18px", width: "240px", textAlign: "right", textShadow: "0 2px 0 rgba(0,0,0,0.7)", fontVariantNumeric: "tabular-nums" });
     this._clock.appendChild(this._clock_time);
 
+    // bovenin het midden: de vier sleutels, van links naar rechts tweede, eerste, begane grond,
+    // kelder (Player.FLOOR_KEYS). Leeg tot je hem hebt, dan goud. Geen tekst.
+    this._keys_row = document.createElement("div");
+    Object.assign(this._keys_row.style, { position: "absolute", left: "50%", top: "28px", transform: "translateX(-50%)", display: "flex", gap: "14px", opacity: "0" });
+    for (let i = 0; i < 4; i++) {
+      const img = document.createElement("img");
+      img.src = Hud.KEY_EMPTY;
+      img.alt = "";
+      Object.assign(img.style, { width: "72px", height: "36px", transition: "transform .45s cubic-bezier(.215,.61,.355,1)" });
+      this._keys_row.appendChild(img);
+      this._key_slots.push(img);
+    }
+    this.el.appendChild(this._keys_row);
+    // de gouden sleutel alvast laden, zodat hij meteen verschijnt
+    new Image().src = Hud.KEY_GOLD;
+
     Events.message.connect((t, d) => this.show_message(t, d));
     G.add({ process: (dt) => this._process(dt), always: false });
     // het zwart moet ook doorlopen als de HUD op ALWAYS staat (teruggaan naar het titelscherm)
@@ -280,6 +310,111 @@ export class Hud {
     }
   }
 
+  /** De vier sleutels bovenin tonen (vanaf het opdrachtscherm, niet bij verkennen). */
+  set_keys_visible(on: boolean): void {
+    this._keys_on = on;
+  }
+
+  /** Bovenin: elke sleutel die je hebt wordt goud, met een kort opveren. */
+  private _update_keys(delta: number): void {
+    const a = move_toward(this._keys_alpha, this._keys_on ? 1.0 : 0.0, delta * 1.5);
+    if (a !== this._keys_alpha) {
+      this._keys_alpha = a;
+      this._keys_row.style.opacity = a.toFixed(3);
+    }
+    const p = this.player as any;
+    if (p == null) return;
+    const ids: string[] = (p.constructor as any).FLOOR_KEYS ?? [];
+    ids.forEach((id, i) => {
+      const have = p.keys.includes(id);
+      if (have === this._keys_have[i]) return;
+      this._keys_have[i] = have;
+      const slot = this._key_slots[i];
+      slot.src = have ? Hud.KEY_GOLD : Hud.KEY_EMPTY;
+      if (have) {
+        slot.style.transition = "none";
+        slot.style.transform = "scale(1.35)";
+        void slot.offsetWidth;
+        slot.style.transition = "transform .45s cubic-bezier(.215,.61,.355,1)";
+        slot.style.transform = "scale(1)";
+      }
+    });
+  }
+
+  /**
+   * Bij de start: wat je moet doen (de sleutels, de poort, de tijd) en wat je onderweg vindt. Je
+   * kunt intussen gewoon rondlopen. Enter, of na BRIEF_SECONDS, en het verdwijnt.
+   */
+  show_briefing(minutes: number): void {
+    this.hide_briefing(false);
+    const layer = document.createElement("div");
+    layer.className = "hh-layer";
+    Object.assign(layer.style, { opacity: "0", transition: "opacity .6s linear" });
+    // leesbaarheid: links een donkere waas over het beeld, zoals op het titelscherm
+    const scrim = document.createElement("div");
+    scrim.className = "hh-layer";
+    scrim.style.background = `linear-gradient(to right, ${UiKit.night(0.88)} 0%, ${UiKit.night(0.55)} 42%, ${UiKit.night(0.0)} 100%)`;
+    layer.appendChild(scrim);
+    const stage = document.createElement("div");
+    stage.className = "hh-stage";
+    layer.appendChild(stage);
+    const box = document.createElement("div");
+    Object.assign(box.style, { position: "absolute", left: "96px", top: "50%", transform: "translateY(-50%)", display: "flex", flexDirection: "column", gap: "10px" });
+    stage.appendChild(box);
+    const block = (el: HTMLElement) => {
+      el.style.position = "static";
+      box.appendChild(el);
+      return el;
+    };
+    block(UiKit.label("Opdracht", UiKit.title_font(), 64, UiKit.INK));
+    const body = block(UiKit.label(UiKit.briefing_lines(minutes), UiKit.type_font(), 21, UiKit.INK));
+    body.style.lineHeight = "1.55";
+    body.style.marginBottom = "10px";
+    block(UiKit.label("Onderweg", UiKit.type_font(), 17, UiKit.INK_DIM));
+    const grid = document.createElement("div");
+    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "auto auto", columnGap: "18px", rowGap: "6px", justifyContent: "start" });
+    for (const [kind, key, what] of UiKit.briefing_tools()) {
+      const k = UiKit.label(String(this.tool_keys[kind] ?? key), UiKit.type_font(), 19, UiKit.EXIT_GREEN);
+      const v = UiKit.label(what, UiKit.type_font(), 19, UiKit.INK_DIM);
+      k.style.position = v.style.position = "static";
+      grid.append(k, v);
+    }
+    box.appendChild(grid);
+    const hint = block(UiKit.label(G.vr?.active ? "" : "Enter   verder", UiKit.type_font(), 15, UiKit.INK_FAINT));
+    hint.style.marginTop = "14px";
+    this.el.insertBefore(layer, this._message);
+    const fit = () => (stage.style.transform = `scale(${innerHeight / 720})`);
+    fit();
+    addEventListener("resize", fit);
+    this._brief_fit = fit;
+    this._brief = layer;
+    this._brief_t = Hud.BRIEF_SECONDS;
+    void layer.offsetWidth;
+    layer.style.opacity = "1";
+    addEventListener("keydown", this._brief_key, true);
+  }
+
+  private _brief_key = (e: KeyboardEvent) => {
+    if (this._brief && (e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat && !G.paused) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.hide_briefing();
+    }
+  };
+
+  hide_briefing(emit = true): void {
+    const b = this._brief;
+    if (!b) return;
+    this._brief = null;
+    removeEventListener("keydown", this._brief_key, true);
+    if (this._brief_fit) removeEventListener("resize", this._brief_fit);
+    this._brief_fit = null;
+    b.style.transition = "opacity .5s linear";
+    b.style.opacity = "0";
+    setTimeout(() => b.remove(), 520);
+    if (emit) this.briefing_closed.emit();
+  }
+
   /** Seconden tot de poort dicht is (Director.gate_left); negatief = geen klok in beeld. */
   set_gate_clock(seconds: number): void {
     this._clock_left = seconds;
@@ -308,6 +443,11 @@ export class Hud {
   _process(delta: number): void {
     this._update_glitch(delta);
     this._update_clock(delta);
+    this._update_keys(delta);
+    if (this._brief) {
+      this._brief_t -= delta;
+      if (this._brief_t <= 0.0) this.hide_briefing();
+    }
     if (this._msg_time > 0.0) {
       this._msg_time -= delta;
       if (this._msg_time <= 0.0) {

@@ -238,11 +238,30 @@ func regain_phone() -> void:
 	Events.say("Je hebt je telefoon terug. F voor de zaklamp.", 3.0)
 
 
+## De vier sleutels die de deuren naar buiten openen: één op elke verdieping.
+const FLOOR_KEYS := ["sleutel_tweede", "sleutel_eerste", "sleutel_begane_grond", "sleutel_kelder"]
+
+
+## Hoeveel van de vier sleutels je hebt.
+func floor_keys() -> int:
+	var n := 0
+	for k in FLOOR_KEYS:
+		if k in keys:
+			n += 1
+	return n
+
+
 func add_key(key_id: String, label: String) -> void:
 	if key_id not in keys:
 		keys.append(key_id)
 	if key_id == Door.MASTER_KEY:
 		Events.say("%s gevonden. Met L doe je een deur op slot." % label, 4.0)
+	elif key_id in FLOOR_KEYS:
+		var n := floor_keys()
+		if n >= FLOOR_KEYS.size():
+			Events.say("%s gevonden. Je hebt ze alle vier: naar buiten, en door de poort." % label, 4.5)
+		else:
+			Events.say("%s gevonden." % label, 2.5)
 	else:
 		Events.say("%s gevonden." % label, 2.5)
 
@@ -274,7 +293,7 @@ func add_tool(kind: String) -> void:
 		"radar":
 			Events.say("Radar.   1   aan of uit. Het monster hoort het piepen, ook in een kast.", 5.0)
 		"wekker":
-			Events.say("Wekker.   2   gooien. Als hij afgaat, komt iedereen kijken.", 4.5)
+			Events.say("Wekker.   2   gooien. Gaat hij af, dan komt het monster erop af, waar het ook is.", 5.0)
 		"drank":
 			Events.say("Energiedrank.   3   drinken: een tijd rennen zonder moe te worden.", 4.5)
 		"zaklamp":

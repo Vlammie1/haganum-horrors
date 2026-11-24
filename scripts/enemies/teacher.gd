@@ -20,6 +20,8 @@ enum State { PATROL, INVESTIGATE, CHASE, SCRIPTED, COOLDOWN }
 
 ## Zachter dan dit uit een kast hoort het monster niet.
 const CLOSET_MIN := 2.0
+## Zit het monster je achterna en is het dichterbij dan dit (m), dan laat het een wekker liggen.
+const LURE_KEEP_CHASE := 10.0
 ## Het monster valt uit als het je ziet en dichterbij is dan dit (m): tot LUNGE_FACTOR keer zo snel.
 const LUNGE_RANGE := 7.0
 const LUNGE_FACTOR := 1.35
@@ -161,6 +163,7 @@ func _ready() -> void:
 		_sub_audio.stream = Sfx.get_stream("sub")
 		add_child(_sub_audio)
 	Events.noise.connect(_on_noise)
+	Events.lure.connect(lure)
 	if monster:
 		# de radar piept op de frequentie waar het monster op reageert
 		Events.radar_ping.connect(_on_noise)
@@ -207,6 +210,22 @@ func scripted_walk(p: Vector3, done: Callable = Callable()) -> void:
 func release(to_state := State.PATROL) -> void:
 	state = to_state
 	_has_target = false
+
+
+## Een wekker gaat af: het monster komt erop af, waar in het gebouw het ook is, en snuift daar
+## rond. Zo lok je het weg van waar je moet zijn. Niet als het je nu van dichtbij achternazit.
+func lure(pos: Vector3) -> void:
+	if not monster or seated or state == State.SCRIPTED or ignore_player > 0.0:
+		return
+	if state == State.CHASE and player != null and global_position.distance_to(player.global_position) < LURE_KEEP_CHASE:
+		return
+	_closet_target = null
+	_listen_door = null
+	_visiting = true
+	_hunt_t = 0.0
+	_wait = 0.0
+	state = State.INVESTIGATE
+	go_to(pos)
 
 
 func _on_noise(pos: Vector3, loudness: float) -> void:

@@ -6,8 +6,8 @@ import { add_to_group, build_parts, cyl_part, std_mat } from "./common";
 
 /**
  * scripts/world/alarm_clock.gd. Een gegooide wekker. Hij tikt een paar seconden en gaat dan
- * rinkelen: docenten en het monster horen het van ver en gaan kijken. Daarna blijft hij stil
- * liggen.
+ * rinkelen: het monster komt erop af, waar in het gebouw het ook is (Events.lure), behalve als
+ * het je van dichtbij achternazit. Zo lok je het weg. Daarna blijft hij stil liggen.
  *
  * Godot gebruikt een RigidBody3D (bol van 6 cm, 0,4 kg, botst met laag 1). Hier: eenvoudige
  * eigen fysica tegen G.physics (vallen, stuiteren zonder terugveren, wrijving, rollen).
@@ -92,6 +92,7 @@ export class AlarmClock implements Processor {
     if (!this._ringing && this._t >= AlarmClock.TICK_SECONDS) {
       this._ringing = true;
       this._play("wekker_bel", 6.0, true);
+      Events.lure.emit(this.global_position.clone());
     }
     if (this._ringing) {
       // rinkelen: de hele tijd een hard geluid op deze plek

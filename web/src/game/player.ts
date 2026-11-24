@@ -420,9 +420,18 @@ export class Player extends THREE.Object3D {
     Events.say("Je hebt je telefoon terug. F voor de zaklamp.", 3.0);
   }
 
+  /** De vier sleutels die de deuren naar buiten openen: één op elke verdieping. */
+  static readonly FLOOR_KEYS = ["sleutel_tweede", "sleutel_eerste", "sleutel_begane_grond", "sleutel_kelder"];
+
+  /** Hoeveel van de vier sleutels je hebt. */
+  floor_keys(): number {
+    return Player.FLOOR_KEYS.filter((k) => this.keys.includes(k)).length;
+  }
+
   add_key(key_id: string, label: string): void {
     if (!this.keys.includes(key_id)) this.keys.push(key_id);
     if (key_id === Door.MASTER_KEY) Events.say(`${label} gevonden. Met L doe je een deur op slot.`, 4.0);
+    else if (Player.FLOOR_KEYS.includes(key_id) && this.floor_keys() >= Player.FLOOR_KEYS.length) Events.say(`${label} gevonden. Je hebt ze alle vier: naar buiten, en door de poort.`, 4.5);
     else Events.say(`${label} gevonden.`, 2.5);
   }
 
@@ -454,7 +463,7 @@ export class Player extends THREE.Object3D {
         Events.say("Radar.   1   aan of uit. Het monster hoort het piepen, ook in een kast.", 5.0);
         break;
       case "wekker":
-        Events.say("Wekker.   2   gooien. Als hij afgaat, komt iedereen kijken.", 4.5);
+        Events.say("Wekker.   2   gooien. Gaat hij af, dan komt het monster erop af, waar het ook is.", 5.0);
         break;
       case "drank":
         Events.say("Energiedrank.   3   drinken: een tijd rennen zonder moe te worden.", 4.5);
