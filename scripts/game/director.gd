@@ -1518,8 +1518,8 @@ func _process(delta: float) -> void:
 	_update_fear(delta)
 	_light_events(delta)
 	_closet_visits(delta)
-	# rust is zacht en vlak; de spanning sluipt erin als je hart al bonst
-	_set_music("rust", lerpf(-21.0, -34.0, maxf(maxf(_tension, _chase), fear * 0.6)))
+	# rust is zacht (de speeldoos ver weg net hoorbaar); de spanning sluipt erin als je hart al bonst
+	_set_music("rust", lerpf(-17.0, -32.0, maxf(maxf(_tension, _chase), fear * 0.6)))
 	var tense := maxf(_tension * 1.4, (fear - 0.4) * 1.3)
 	_set_music("spanning", lerpf(-40.0, -13.0, clampf(tense, 0.0, 1.0) * (1.0 - _chase * 0.5)))
 	_set_music("jacht", lerpf(-50.0, -8.0, _chase))

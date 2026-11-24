@@ -1,8 +1,11 @@
 """Componeert de muziek van het spel en schrijft drie naadloze stereolussen naar assets/sounds:
 
-    muziek_rust.wav      72 s. Geen melodie: een lage grondtoon, een donker en zacht bed van
-                         strijkers waarin d, es en a tegen elkaar wrijven, wind door de gangen,
-                         een glazen toon hoog in de verte, gestreken metaal en een dreun. Lange galm.
+    muziek_rust.wav      72 s. Een lage grondtoon, een donker en zacht bed van strijkers waarin
+                         d, es en a tegen elkaar wrijven, wind door de gangen, een glazen toon
+                         hoog in de verte, gestreken metaal en een dreun. Daarboven, ver weg in
+                         het gebouw: een speeldoos die afloopt (trager en lager, de tweede keer
+                         blijft hij op een valse noot hangen), een hoog kinderkoor op twee
+                         wrijvende tonen en een omgekeerde klok. Lange galm.
     muziek_spanning.wav  48 s. Lage strijkers met tremolo die aanzwellen, een kloppende puls,
                          tikken col legno als een klok, hoge strijkers die langzaam omhoog
                          glijden, gestreken metaal en omgekeerde klanken die naar elke tel zuigen.
@@ -372,9 +375,46 @@ def write(name: str, x: np.ndarray) -> None:
 
 # ---------------------------------------------------------------- stukken
 
+def rms_active(x: np.ndarray, floor_db: float = -40.0) -> float:
+    """Luidheid van een spaarzame laag: alleen over de stukken waarin echt iets klinkt."""
+    m = x.mean(axis=0) if x.ndim == 2 else x
+    w = SR // 2
+    k = len(m) // w
+    blocks = np.sqrt(np.mean(m[: k * w].reshape(k, w) ** 2, axis=1))
+    top = blocks.max() + 1e-12
+    on = blocks[blocks > top * 10 ** (floor_db / 20)]
+    return float(np.sqrt(np.mean(on ** 2))) if on.size else float(top)
+
+
+def music_box_layer(L: float, rng) -> np.ndarray:
+    """Een speeldoos ergens in het gebouw, achter een muur. De veer raakt op: elke frase wordt
+    aan het eind trager en een fractie lager. De tweede frase eindigt op gis, de tritonus onder
+    d, en lost niet op. Daarna een flard van drie noten, nog verder weg."""
+    box = Track(L)
+
+    def phrase(t0: float, notes: list, steps: list, drop: float, pan: float, gain: float) -> None:
+        t = t0
+        for k, note in enumerate(notes):
+            frac = k / max(1, len(notes) - 1)
+            f = hz(note) * (1 - drop * frac ** 2)
+            box.add(t, music_box(f, rng, dur=5.0, wobble=1.0 + 2.5 * frac), pan=pan, gain=gain * (1 - 0.25 * frac))
+            if k < len(steps):
+                t += steps[k]
+
+    phrase(5.0, ["D5", "F5", "A5", "G5", "F5", "E5", "D5"], [0.8, 0.8, 0.85, 0.9, 1.05, 1.4], 0.012, -0.45, 1.0)
+    phrase(36.0, ["A4", "D5", "F5", "E5", "D5", "C#5", "D5", "G#4"], [0.8, 0.8, 0.85, 0.9, 1.0, 1.25, 2.0], 0.03, -0.3, 0.9)
+    phrase(62.0, ["F5", "E5", "D5"], [1.1, 1.7], 0.02, 0.5, 0.55)
+    b = box.wrapped()
+    # klein en blikkerig, door een muur heen, in een grote stenen ruimte
+    b = spectrum_filter(b, chain(hp(380, 1), lp(3200, 2)))
+    return reverb(b, impulse(7.0, 6.0, rng, bright_rt=0.3, predelay=0.06), wet=1.1, dry=0.35)
+
+
 def rust() -> np.ndarray:
-    """Rust: geen melodie, alleen een leeg gebouw dat ademt. Vlak, laag en zacht, met een
-    wrijvende kleine secunde diep in het bed en hier en daar iets dat je niet thuis kunt brengen."""
+    """Rust: een leeg gebouw dat ademt. Vlak, laag en zacht, met een wrijvende kleine secunde
+    diep in het bed. Ver weg iets dat er niet hoort: een speeldoos die afloopt, een kinderkoor,
+    een klok die achterstevoren klinkt. Zacht genoeg om eronder te blijven, hoog genoeg om op
+    gewone speakers te horen."""
     rng = np.random.default_rng(1907)
     L = 72.0
     tr = Track(L)
@@ -404,10 +444,21 @@ def rust() -> np.ndarray:
     for t0, f in ((27.0, 98.0), (61.0, 92.5)):
         tr.add(t0, spectrum_filter(bowed_metal(f, 9.0, rng), lp(900, 2)), pan=rng.uniform(-0.6, 0.6), gain=0.035)
     tr.add(40.0, spectrum_filter(boom(rng), lp(160, 2)), pan=-0.5, gain=0.14)
+    # hoog kinderkoor zonder woorden op d en es tegelijk: zwelt aan en is weer weg
+    for t0, pan in ((19.0, 0.55), (49.0, -0.2)):
+        c = choir(hz("D5"), 13.0, rng, "oo", attack=5.5, release=5.5) + choir(hz("Eb5"), 13.0, rng, "oo", attack=6.5, release=5.0)
+        tr.add(t0, c * 0.5, gain=0.05)
+    # een klok die achterstevoren aanzwelt en afbreekt, en dan een doffe slag
+    tr.add(53.0, reverse_swell(bell(hz("A3"), rng, 6.0), 3.0), pan=0.35, gain=0.05)
+    tr.add(56.0, spectrum_filter(bell(hz("D2"), rng, 7.0), lp(700, 2)), pan=0.35, gain=0.06)
     dry = tr.wrapped()
     dry = spectrum_filter(dry, chain(lp(2600, 1), hp(25, 1)))
     wet = reverb(dry, impulse(6.0, 5.5, rng), wet=0.6, dry=0.6)
-    return master(wet, -27.0)
+    # de speeldoos net hoorbaar boven het bed (op het gehoor gemeten zo'n 8 dB erboven, het bed
+    # zelf is grotendeels zo laag dat je het meer voelt): eronder, niet op de voorgrond
+    box = music_box_layer(L, rng)
+    box *= 0.32 * rms_active(wet) / max(rms_active(box), 1e-9)
+    return master(wet + box, -24.0)
 
 
 def spanning() -> np.ndarray:
