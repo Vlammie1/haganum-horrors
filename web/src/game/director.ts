@@ -9,7 +9,7 @@ import { mat as stdMat, gcolor, sphereGeo } from "./enemies/shapes";
 import { MonsterBody } from "./enemies/monster_body";
 import { MonsterVoice } from "./enemies/monster_voice";
 import { HumanoidModel } from "./enemies/humanoid_model";
-import { State, Teacher, cam_pos, gp } from "./enemies/teacher";
+import { LEAVE_DIST, State, Teacher, cam_pos, gp, path_crosses } from "./enemies/teacher";
 import { BodySounds } from "./body_sounds";
 import { Sfx } from "./sfx";
 import { PhonePickup, Pickup, ToolPickup, get_nodes_in_group } from "./world";
@@ -51,8 +51,11 @@ const PATROL_BUDGET_MS = 3;
 /** Vanaf deze afstand (m) begint je hart te bonzen; op FEAR_NEAR is de angst vol. */
 export const FEAR_FAR = 45.0;
 export const FEAR_NEAR = 5.0;
+/** Zo lang (s) moet het monster verder dan CLOSET_FAR (m) van je kast zijn voor het weer eens langskomt. */
+export const CLOSET_AWAY = 45.0;
+export const CLOSET_FAR = 12.0;
 /** Ruimtes waar het monster vrij doorheen loopt: deuren daartussen opent het zelf. */
-export const MONSTER_ROUTE_TYPES = ["corridor", "hall", "stairwell", "lockers", "commons", "aula", "canteen", "outdoor", "garden", "exam_attic", ""];
+export const MONSTER_ROUTE_TYPES = ["corridor", "hall", "stairwell", "lockers", "commons", "aula", "canteen", "outdoor", "garden", "exam_attic", "library", ""];
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -200,7 +203,9 @@ export class Director {
   _light_t = 10.0;
   /** Langs je kast: na hoe lang verstoppen, en niet vaker dan om de zoveel seconden. */
   _hidden_t = 0.0;
-  _visit_t = 20.0;
+  _visit_t = 30.0;
+  /** Hoe lang het monster al uit de buurt is van de kast waar je in zit. */
+  _away_t = 0.0;
   _tension = 0.0;
   _music: Record<string, AudioStreamPlayer> = {};
   _chase = 0.0;
@@ -626,22 +631,33 @@ export class Director {
     const route = this.route_guarded(t) ? this._route_points() : [];
     const options: THREE.Vector3[] = [];
     const own: THREE.Vector3[] = [];
+    // net ergens gezocht: alleen punten die daar echt vandaan liggen
+    const leaving = t.monster && t._leave_t > 0.0;
     for (const pt of pts) {
       const p: THREE.Vector3 = pt.pos;
       if (p.distanceTo(t.global_position) < 6.0) continue;
+      if (leaving && p.distanceTo(t._leave_from) < LEAVE_DIST) continue;
       if (route.length && this._near_route(p, route, ROUTE_KEEP)) continue;
       options.push(p);
       if (Math.abs(p.y - t.home.y) < 1.5) own.push(p);
     }
     shuffle(options);
     shuffle(own);
+    // het monster komt een dichte kamer niet in: eerst de gangen, hallen en zalen proberen, dan de
+    // kamers (waarvan de deur misschien openstaat). Anders vond het vaak niets en bleef het staan.
+    if (t.monster) {
+      const halls = options.filter((p) => MONSTER_ROUTE_TYPES.includes(this.room_type_at(p)));
+      const rooms = options.filter((p) => !halls.includes(p));
+      const few = rooms.splice(0, randf() < 0.4 ? 4 : 0);
+      options.splice(0, options.length, ...few, ...halls, ...rooms);
+    }
     const first = !t.monster && own.length && randf() < 0.7 ? own : options;
     for (const list of [first, options]) {
       let tried = 0;
       for (const p of list) {
         if (this._reachable(t.global_position, p, route, t.monster)) return p;
         tried += 1;
-        if (tried >= 8) break;
+        if (tried >= (t.monster ? 14 : 8)) break;
       }
     }
     return null;
@@ -669,7 +685,7 @@ export class Director {
     for (const p of [...options, ...others]) {
       if (this._reachable(t.global_position, p, route, t.monster)) return p;
       tried += 1;
-      if (tried >= 10) break;
+      if (tried >= 14) break;
     }
     // geen patrouillepunt bereikbaar: een willekeurige plek op het net, of gewoon van de speler af
     const n = nav();
@@ -745,44 +761,71 @@ export class Director {
    * opent het monster zelf; een deur naar een lokaal of kamer niet (zie Teacher._monster_at_door).
    */
   classify_doors(): void {
+    const sides: { d: any; a: any; b: any }[] = [];
+    // per kamer: welke looproutes liggen er aan de andere kant van de deuren (niet op slot)?
+    const through = new Map<any, Set<any>>();
+    const is_route = (r: any) => MONSTER_ROUTE_TYPES.includes(String(r?.type ?? ""));
     for (const d of this.builder.doors) {
       if (!is_instance_valid(d)) continue;
       const n = basis_z(d);
       const p = gp(d).addScaledVector(UP, 0.5);
-      const a = this.room_type_at(p.clone().addScaledVector(n, 0.8));
-      const b = this.room_type_at(p.clone().addScaledVector(n, -0.8));
-      d.monster_route = MONSTER_ROUTE_TYPES.includes(a) && MONSTER_ROUTE_TYPES.includes(b);
+      const a = this.room_at(p.clone().addScaledVector(n, 0.8));
+      const b = this.room_at(p.clone().addScaledVector(n, -0.8));
+      sides.push({ d, a, b });
+      if (d.locked) continue;
+      for (const [room, other] of [[a, b], [b, a]]) {
+        if (!room || !other || is_route(room) || !is_route(other)) continue;
+        if (!through.has(room)) through.set(room, new Set());
+        through.get(room)!.add(other);
+      }
     }
+    // een kamer waar je doorheen loopt van de ene looproute naar de andere telt ook als route:
+    // anders zat het monster de hele ronde opgesloten in een hoek van de begane grond
+    const ok = (r: any) => is_route(r) || (through.get(r)?.size ?? 0) >= 2;
+    for (const { d, a, b } of sides) d.monster_route = ok(a) && ok(b);
   }
 
   /** Soort ruimte op dit punt ("" buiten het gebouw). */
   room_type_at(p: THREE.Vector3): string {
+    return String(this.room_at(p)?.type ?? "");
+  }
+
+  /** De ruimte (uit data/building.json) op dit punt, of null. */
+  room_at(p: THREE.Vector3): any {
     for (const level of this.builder.data.levels ?? []) {
       const e = Number(level.elevation ?? 0.0);
       const h = Number(level.height ?? 4.0);
       if (p.y < e - 0.3 || p.y > e + h) continue;
       for (const r of level.rooms ?? []) {
         const rc = r.rect ?? [0, 0, 0, 0];
-        if (p.x > Number(rc[0]) && p.x < Number(rc[0]) + Number(rc[2]) && p.z > Number(rc[1]) && p.z < Number(rc[1]) + Number(rc[3])) return String(r.type ?? "");
+        if (p.x > Number(rc[0]) && p.x < Number(rc[0]) + Number(rc[2]) && p.z > Number(rc[1]) && p.z < Number(rc[1]) + Number(rc[3])) return r;
       }
     }
-    return "";
+    return null;
+  }
+
+  /**
+   * Staat iemand op from in een lokaal of kamer waar deze deur de uitgang van is? Een kamer uit
+   * mag het monster altijd: anders zat het opgesloten bij jou (en je kast) zodra de deur dichtviel.
+   * Een deur die jij op slot deed telt niet mee.
+   */
+  door_out(from: THREE.Vector3, d: any): boolean {
+    if (d.locked_by_player || d.locked) return false;
+    const room = this.room_at(from.clone().addScaledVector(UP, 0.5));
+    if (!room || MONSTER_ROUTE_TYPES.includes(String(room.type ?? ""))) return false;
+    const n = basis_z(d);
+    const p = gp(d).addScaledVector(UP, 0.5);
+    return this.room_at(p.clone().addScaledVector(n, 0.8)) === room || this.room_at(p.addScaledVector(n, -0.8)) === room;
   }
 
   /** De eerste dichte deur op dit pad die het monster niet zelf opent (of null). */
   path_door(path: THREE.Vector3[]): any {
     if (path.length < 2) return null;
     const box = new THREE.Box3().setFromPoints(path).expandByScalar(1.0);
-    const seg = new THREE.Line3();
-    const cp = new THREE.Vector3();
     for (const d of this.builder.doors) {
-      if (!is_instance_valid(d) || d.is_open || d.broken || d.monster_route) continue;
-      const c = gp(d).addScaledVector(UP, 0.3);
-      if (!box.containsPoint(c)) continue;
-      for (let i = 1; i < path.length; i++) {
-        seg.set(path[i - 1], path[i]).closestPointToPoint(c, true, cp);
-        if (Math.hypot(cp.x - c.x, cp.z - c.z) < 0.6 && Math.abs(cp.y - c.y) < 1.5) return d;
-      }
+      if (!is_instance_valid(d) || d.is_open || d.broken || (d.monster_route && !d.locked)) continue;
+      if (!box.containsPoint(gp(d).addScaledVector(UP, 0.3)) || !path_crosses(path, d)) continue;
+      if (!this.door_out(path[0], d)) return d;
     }
     return null;
   }
@@ -793,25 +836,29 @@ export class Director {
   }
 
   /**
-   * Zit je een tijdje in een kast, dan komt het monster soms langs: niet omdat het weet dat je
-   * er bent, maar omdat het rondzwerft. Het snuift wat en loopt verder; houd je stil.
+   * Zit je lang in een kast, dan komt het monster heel soms langs: niet omdat het weet dat je er
+   * bent, maar omdat het rondzwerft. Het snuift even en loopt verder; houd je stil. Pas als het
+   * al een tijd (CLOSET_AWAY) echt uit de buurt was: vlak na een jacht ging het anders meteen
+   * weer terug naar je kast en leek het daar te blijven hangen.
    */
   _closet_visits(delta: number): void {
     const player = this.player;
     if (this.over || this.explore || player.hidden_in == null) {
       this._hidden_t = 0.0;
+      this._away_t = 0.0;
       return;
     }
     this._hidden_t += delta;
     this._visit_t -= delta;
-    if (this._visit_t > 0.0 || this._hidden_t < 6.0) return;
     const m = this._monster();
-    if (!m || m.state !== State.PATROL) return;
-    this._visit_t = randf_range(45.0, 90.0);
+    if (!m) return;
+    this._away_t = m.global_position.distanceTo(gp(player)) > CLOSET_FAR ? this._away_t + delta : 0.0;
+    if (this._visit_t > 0.0 || this._away_t < CLOSET_AWAY || m.state !== State.PATROL) return;
+    this._visit_t = randf_range(80.0, 140.0);
     const spot = player.hidden_in;
     const ang = randf() * TAU;
-    const p = nav().map_get_closest_point(spot.exit_position().add(V(Math.cos(ang), 0, Math.sin(ang)).multiplyScalar(randf_range(1.5, 3.0))));
-    if (p.lengthSq() === 0 || !this._reachable(m.global_position, p, [])) return;
+    const p = nav().map_get_closest_point(spot.exit_position().add(V(Math.cos(ang), 0, Math.sin(ang)).multiplyScalar(randf_range(2.0, 3.5))));
+    if (p.lengthSq() === 0 || !this._reachable(m.global_position, p, [], true)) return;
     console.log("REGIE: het monster komt langs de kast");
     m.visit(p);
   }
@@ -1041,7 +1088,11 @@ export class Director {
     if (attic && a.distanceTo(gp(attic)) < b.distanceTo(gp(attic))) behind = b;
     const t = this._spawn(def, behind);
     t.set_meta("achterdeur", true);
+    // de achterdeur zit op slot; alleen voor deze docent gaat hij even open
+    const was_locked = door.locked;
+    door.locked = false;
     door.teacher_pass?.(t);
+    door.locked = was_locked;
     Sfx.play_at(door, "creak", dp.clone().add(UP), 2.0, 0.6, 40.0);
     await G.timer(0.8);
     if (is_instance_valid(t)) {
@@ -1204,7 +1255,10 @@ export class Director {
       const y = hit.point.y;
       if (y > elev + 0.55 && y < elev + 1.2) {
         // tafelblad: vlak genoeg, en er staat niets bovenop vlak naast de plek
-        if (Math.abs(hit.normal.y) > 0.9) return hit.point.clone().addScaledVector(UP, 0.005);
+        if (Math.abs(hit.normal.y) > 0.9) {
+          const p = hit.point.clone().addScaledVector(UP, 0.005);
+          if (this._within_reach(p, elev)) return p;
+        }
         continue;
       }
       if (Math.abs(y - elev) < 0.1 && !floor_hit) {
@@ -1213,10 +1267,34 @@ export class Director {
           const cp = n.map_get_closest_point(p.clone().addScaledVector(UP, 0.1));
           if (Math.hypot(cp.x - p.x, cp.z - p.z) > 0.35 || Math.abs(cp.y - p.y) > 0.3) continue;
         }
-        floor_hit = p.clone().addScaledVector(UP, 0.005);
+        const q = p.clone().addScaledVector(UP, 0.005);
+        if (this._within_reach(q, elev)) floor_hit = q;
       }
     }
     return floor_hit;
+  }
+
+  /**
+   * Kun je hier echt bij? Er moet een plek op het looppad vlakbij zijn (te bereiken vanaf waar je
+   * nu bent) vanwaar je het ziet liggen en kunt pakken. Zonder deze toets lag een op de acht
+   * dingen op een tafel midden in een vol lokaal, waar je alleen over de meubels heen bij kon.
+   */
+  _within_reach(p: THREE.Vector3, elev: number): boolean {
+    const n = nav();
+    if (n.iteration === 0) return true;
+    const from = gp(this.player);
+    for (const r of [0.6, 0.9, 1.2]) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * TAU) / 8;
+        const q = n.map_get_closest_point(V(p.x + Math.cos(a) * r, elev + 0.1, p.z + Math.sin(a) * r));
+        if (Math.abs(q.y - elev) > 0.3 || Math.hypot(q.x - p.x, q.z - p.z) > 1.35) continue;
+        const eye = V(q.x, elev + 1.6, q.z);
+        if (G.physics.raycast(eye, p.clone().addScaledVector(UP, 0.03), 1 | 2)) continue;
+        const path = n.map_get_path(from, q, true);
+        if (path.length && path[path.length - 1].distanceTo(q) < 0.4) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1608,7 +1686,9 @@ export class Director {
         target = Math.max(target, f);
       }
     }
-    this.fear = move_toward(this.fear, target, delta * (target > this.fear ? 0.12 : 0.045));
+    // zakken gaat trager dan stijgen, maar niet zo traag dat je hart nog bonst als het al weg is:
+    // in een kast is je hartslag het enige waaraan je merkt dat het vertrekt
+    this.fear = move_toward(this.fear, target, delta * (target > this.fear ? 0.2 : 0.09));
     let ex = 0.0;
     if (!this.explore) {
       ex = 1.0 - clampf(Number(player.stamina) / Math.max(1.0, Number(player.stamina_max)), 0.0, 1.0);

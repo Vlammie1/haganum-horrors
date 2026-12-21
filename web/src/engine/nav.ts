@@ -588,6 +588,11 @@ export class NavigationAgent3D {
     return this.path;
   }
 
+  /** Het stuk pad dat nog gelopen moet worden. */
+  remaining_path(): THREE.Vector3[] {
+    return this.path.slice(this.idx);
+  }
+
   private repath(): boolean {
     const n = nav();
     if (n.spentMs > PATH_BUDGET_MS) return false;

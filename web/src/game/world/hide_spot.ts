@@ -23,6 +23,8 @@ export class HideSpot implements Processor {
   /** Kleiner dan dit hoort het monster niet uit de kast (zie Teacher.CLOSET_MIN). */
   static readonly DOOR_CLICK = 1.6;
 
+  static _light_said = false;
+
   yaw = 0.0;
   occupied = false;
   /** Is de deur er net door het monster af gerukt? */
@@ -73,6 +75,11 @@ export class HideSpot implements Processor {
     } else if (!this.occupied) {
       this.occupied = true;
       player.enter_hide(this);
+      // je kunt niet weten dat je lamp je verraadt als niemand het zegt (eenmaal per ronde)
+      if (!HideSpot._light_said && player.light_visible?.()) {
+        HideSpot._light_said = true;
+        Events.say("Je licht schijnt door de spleten. Doe het uit met F.", 3.5);
+      }
     }
     const up = this.global_position.add(new THREE.Vector3(0, 1, 0));
     Sfx.play_at(this, "latch", up, -8.0);

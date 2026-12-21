@@ -60,6 +60,20 @@ export const PEEK_SEEN_LIGHT = 11.0;
  */
 export const DOOR_LISTEN_RANGE = 10.0;
 export const DOOR_LISTEN_LOUD = 2.5;
+/**
+ * Klaar met zoeken: zo lang (s) blijft het monster weg van de plek waar het net zocht. Het kiest
+ * dan alleen punten die minstens LEAVE_DIST meter verderop liggen, en stapt even steviger door,
+ * zodat je vanuit een kast hoort dat het echt vertrekt.
+ */
+export const LEAVE_TIME = 45.0;
+export const LEAVE_DIST = 20.0;
+/**
+ * Over tafels en stoelen heen: sta je op een plek waar geen looppad heen gaat (achter een rij
+ * tafels, op een tafel) en ziet het monster je van dichterbij dan CLIMB_RANGE, dan klimt het er
+ * recht op af, tot CLIMB_HEIGHT hoog. Daarna gaat het dezelfde weg terug.
+ */
+export const CLIMB_RANGE = 8.0;
+export const CLIMB_HEIGHT = 1.15;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -99,6 +113,28 @@ export function cam_pos(player: any, out = new THREE.Vector3()): THREE.Vector3 {
 /** Godot: is_instance_valid voor een object van een andere vertaling (deur). */
 function is_valid(o: any): boolean {
   return !!o && !o.freed && !(typeof o.is_queued_for_deletion === "function" && o.is_queued_for_deletion());
+}
+
+/**
+ * Kruist dit pad de opening van deur d: van de ene naar de andere kant van het deurvlak, binnen
+ * de breedte van het kozijn?
+ */
+export function path_crosses(path: THREE.Vector3[], d: any): boolean {
+  const e = (d.global_transform as THREE.Matrix4).elements;
+  const ox = e[12], oy = e[13], oz = e[14];
+  const nl = Math.hypot(e[8], e[10]) || 1.0;
+  const nx = e[8] / nl, nz = e[10] / nl;
+  const half = Number(d.width ?? 1.0) * 0.5 + 0.35;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const da = (a.x - ox) * nx + (a.z - oz) * nz;
+    const db = (b.x - ox) * nx + (b.z - oz) * nz;
+    if (da >= 0.0 === db >= 0.0) continue;
+    const t = da / (da - db);
+    const side = (a.x + (b.x - a.x) * t - ox) * nz - (a.z + (b.z - a.z) * t - oz) * nx;
+    if (Math.abs(side) < half && Math.abs(a.y + (b.y - a.y) * t - oy) < 1.8) return true;
+  }
+  return false;
 }
 
 export class Teacher {
@@ -171,6 +207,16 @@ export class Teacher {
   /** De dichte deur waar het monster voor staat te luisteren, en hoe lang nog. */
   _listen_door: any = null;
   _listen_t = 0.0;
+  /** Hier heeft het net gezocht; zolang _leave_t loopt, blijft het daar weg. */
+  _leave_from = new THREE.Vector3();
+  _leave_t = 0.0;
+  /** Klimt nu over het meubilair, en de plek op het looppad waar het straks naar terug moet. */
+  _climbing = false;
+  _climb_back: THREE.Vector3 | null = null;
+  _climb_t = 0.0;
+  /** Zo lang mag het teruggaan duren, en hoe vaak het achter elkaar geen stap verder kwam. */
+  _back_t = 0.0;
+  _stuck_n = 0;
   /** Komt langs bij de kast waar je in zit (de regie stuurt het), zonder te weten dat je er bent. */
   _visiting = false;
 
@@ -462,6 +508,8 @@ export class Teacher {
     const sp = gp(spot);
     const flat = Math.hypot(pos.x - sp.x, pos.z - sp.z);
     if (flat > 1.5 || Math.abs(pos.y - sp.y) > 2.5 || loudness < CLOSET_MIN) return false;
+    // zijn eigen gebeuk op een deur naast de kast is geen geluid uit de kast
+    if (this._own_door_noise(pos)) return false;
     const floors_apart = Math.abs(this.position.y - pos.y) > 3.0;
     if (this.position.distanceTo(pos) > loudness * this.hearing * (floors_apart ? 0.45 : 1.0)) return false;
     this._closet_target = spot;
@@ -526,6 +574,7 @@ export class Teacher {
     this._catch_cd = Math.max(0.0, this._catch_cd - delta);
     this.ignore_player = Math.max(0.0, this.ignore_player - delta);
     this._hunt_t = Math.max(0.0, this._hunt_t - delta);
+    this._leave_t = Math.max(0.0, this._leave_t - delta);
     if (this._passing_player && this.ignore_player <= 0.0 && this.player) {
       this.remove_collision_exception_with(this.player);
       this._passing_player = false;
@@ -557,6 +606,9 @@ export class Teacher {
       case State.COOLDOWN:
         speed = this.walk_speed * 1.2;
         break;
+      case State.PATROL:
+        if (this.leaving()) speed = this.walk_speed * 1.35;
+        break;
     }
     let accel = 8.0;
     if (this.monster) {
@@ -587,6 +639,7 @@ export class Teacher {
         hv.copy(to).normalize().multiplyScalar(speed);
       }
     }
+    if (this.monster) this._climb_tick(delta, hv, speed);
     const k = clampf(accel * delta, 0.0, 1.0);
     this.velocity.x = lerpf(this.velocity.x, hv.x, k);
     this.velocity.z = lerpf(this.velocity.z, hv.z, k);
@@ -611,6 +664,49 @@ export class Teacher {
   }
 
   /**
+   * Bepaalt of het monster over het meubilair moet, en geeft dan de richting (hv) recht op jou
+   * af, of terug naar het looppad als het je kwijt is.
+   */
+  _climb_tick(delta: number, hv: THREE.Vector3, speed: number): void {
+    const pl = this.player;
+    this._climb_t = Math.max(0.0, this._climb_t - delta);
+    let to: THREE.Vector3 | null = null;
+    if (this.state === State.CHASE && pl && !pl.hidden_in) {
+      if (this._climb_t <= 0.0) {
+        this._climb_t = 0.2;
+        this._climbing = this._must_climb(gp(pl));
+        if (this._climbing && !this._climb_back) this._climb_back = this.position.clone();
+        this._back_t = 8.0;
+      }
+      if (this._climbing) to = gp(pl).sub(this.position);
+    } else this._climbing = false;
+    if (!to && this._climb_back) {
+      // terug naar waar het van het looppad af ging
+      to = this._climb_back.clone().sub(this.position);
+      to.y = 0.0;
+      this._back_t -= delta;
+      if (to.length() < 0.4 || this._back_t <= 0.0) {
+        this._climb_back = null;
+        this._agent.target_position = this._target;
+        return;
+      }
+    }
+    if (!to) return;
+    to.y = 0.0;
+    hv.copy(to).normalize().multiplyScalar(speed * 0.8);
+  }
+
+  /** Geen looppad naar p, maar wel dichtbij en vrij zicht boven de tafels langs? */
+  _must_climb(p: THREE.Vector3): boolean {
+    if (this.position.distanceTo(p) > CLIMB_RANGE || Math.abs(this.position.y - p.y) > 1.8) return false;
+    const path = this._agent.get_current_navigation_path();
+    const end = path.length ? path[path.length - 1] : this.position;
+    if (!this._climb_back && Math.hypot(end.x - p.x, end.z - p.z) < 1.0) return false;
+    const y = Math.max(this.position.y, p.y) + 1.35;
+    return !G.physics.raycast(_v.set(this.position.x, y, this.position.z), _w.set(p.x, y, p.z), 1);
+  }
+
+  /**
    * Godot: move_and_slide met floor_snap. Horizontaal: een staande capsule uit muren en dichte
    * deuren duwen en langs ze glijden; het onderste stuk telt niet, want traptreden en drempels
    * neemt de straal omlaag mee (zie _step_up). Verticaal: vallen, of op de vloer blijven staan.
@@ -626,8 +722,10 @@ export class Teacher {
     p.x += vel.x * dt;
     p.z += vel.z * dt;
     const r = 0.32;
-    _bot.set(p.x, p.y + 0.4 + r, p.z);
-    _top.set(p.x, p.y + 1.9 - r, p.z);
+    const climb = this._climbing || this._climb_back != null;
+    const lift = climb ? CLIMB_HEIGHT : 0.4;
+    _bot.set(p.x, p.y + lift + r, p.z);
+    _top.set(p.x, p.y + Math.max(1.9 - r, lift + r + 0.05), p.z);
     _normals.length = 0;
     const push = G.physics.pushCapsule(_bot, _top, r, this.collision_mask, true, _normals);
     if (push.lengthSq() > 0) {
@@ -641,13 +739,13 @@ export class Teacher {
       }
     }
     // vloer: een straal van kniehoogte omlaag (opstappen tot 0,4 m, vastklikken tot floor_snap_length)
-    const snap = this._on_floor ? this.floor_snap_length : 0.0;
+    const snap = climb ? CLIMB_HEIGHT : this._on_floor ? this.floor_snap_length : 0.0;
     const fall = Math.max(0, -vel.y * dt);
-    _bot.set(p.x, p.y + 0.4, p.z);
+    _bot.set(p.x, p.y + lift, p.z);
     _top.set(p.x, p.y - Math.max(snap, fall) - 0.01, p.z);
     const hit = vel.y <= 0.01 ? G.physics.raycast(_bot, _top, this.collision_mask) : null;
     if (hit && Math.abs(hit.normal.y) >= Math.cos(this.floor_max_angle)) {
-      p.y = hit.point.y;
+      p.y = climb ? move_toward(p.y, hit.point.y, 4.5 * dt) : hit.point.y;
       vel.y = 0;
       this._on_floor = true;
     } else {
@@ -669,7 +767,7 @@ export class Teacher {
       if (this._visiting) {
         // langs de kast: snuiven, rondkijken, en weer verder
         this._visiting = false;
-        this._wait = randf_range(3.5, 6.0);
+        this._wait = randf_range(2.0, 3.5);
         this._voice?.sniff();
         return;
       }
@@ -707,6 +805,7 @@ export class Teacher {
             this.state = State.PATROL;
             this._closet_target = null;
             this._visiting = false;
+            this._leave_here();
           }
         }
         break;
@@ -715,7 +814,7 @@ export class Teacher {
         this.go_to(this.last_seen);
         // in een kast pakt niemand je zomaar; het monster trekt hem alleen open als het je hoorde
         const can_reach = !this.player.hidden_in;
-        if (can_reach && this.position.distanceTo(gp(this.player)) < (this.giant ? 1.5 : 1.25) && this._catch_cd <= 0.0 && this.awareness > 0.5) this._catch();
+        if (can_reach && this.position.distanceTo(gp(this.player)) < (this.giant ? 1.5 : 1.25) && this._catch_cd <= 0.0 && this.awareness > 0.5 && this._can_grab()) this._catch();
         else if (this.monster && this.chase_time > 22.0) {
           // het monster geeft de jacht op en zwerft een tijd ergens anders heen
           this.give_up(14.0);
@@ -735,6 +834,19 @@ export class Teacher {
     }
   }
 
+  /** Het zoeken is klaar: hier is niets, dus een tijd ergens ver weg verder. */
+  _leave_here(): void {
+    if (!this.monster) return;
+    this._leave_from.copy(this.position);
+    this._leave_t = LEAVE_TIME;
+    this._wait = 0.0;
+  }
+
+  /** Loopt het monster nu weg van de plek waar het net zocht? */
+  leaving(): boolean {
+    return this._leave_t > 0.0 && this.position.distanceTo(this._leave_from) < LEAVE_DIST;
+  }
+
   _pick_patrol_point(): void {
     const dir = this._director();
     if (dir) {
@@ -750,6 +862,8 @@ export class Teacher {
       const p = n.map_get_random_point(1, false);
       const inside = !builder || builder.is_indoor(p);
       if (p.lengthSq() > 0 && inside && Math.abs(p.y - this.home.y) < 1.5 && p.distanceTo(this.home) < 40.0) {
+        // niet naar een plek waar het toch niet bij kan (dan bleef het voor een dichte deur hangen)
+        if (this.monster && dir && !dir._reachable(this.position, p, [], true)) continue;
         this.go_to(p);
         return;
       }
@@ -787,6 +901,12 @@ export class Teacher {
   /** Jacht opgeven en een tijd ergens anders gaan zoeken. */
   give_up(seconds: number): void {
     this.walk_away(seconds);
+  }
+
+  /** Niet door een muur of een dichte deur heen grijpen. */
+  _can_grab(): boolean {
+    const from = new THREE.Vector3(this.position.x, this.position.y + 1.5, this.position.z);
+    return !G.physics.raycast(from, cam_pos(this.player), 1);
   }
 
   /** Zien: binnen het zichtveld, vrije zichtlijn, en afhankelijk van licht, bukken en verstoppen. */
@@ -831,10 +951,12 @@ export class Teacher {
     }
     // schijn je het monster aan, dan merkt het dat ook als het de andere kant op kijkt
     const lit = this.monster && !pl.hidden_in && this._lit_by_flashlight(dist);
-    if (dist < reach || (dist < 1.6 && !peek_seen) || lit) {
+    // zit je in een kast, dan telt vlak naast je staan niet: alleen de kier of licht verraadt je
+    const close = !pl.hidden_in;
+    if (dist < reach || (dist < 1.6 && close) || lit) {
       const fwd = this.global_transform.basis.z.negate();
       const facing = fwd.dot(to.clone().normalize());
-      if (facing > (peek_seen ? 0.6 : 0.35) || (dist < 2.0 && !peek_seen) || lit) {
+      if (facing > (peek_seen ? 0.6 : 0.35) || (dist < 2.0 && close) || lit) {
         // de kast zelf houdt de blik niet tegen: je oog zit achter de kier
         const exclude = peek_seen ? [pl.hidden_in.body_rid()] : [];
         if (!G.physics.raycast(eye, target, 1 | 2, exclude)) seen = true;
@@ -949,6 +1071,7 @@ export class Teacher {
     if (this._listen_t <= 0.0) {
       this._listen_door = null;
       this.state = State.PATROL;
+      this._leave_here();
       this._wait = 0.5;
     }
   }
@@ -1034,12 +1157,12 @@ export class Teacher {
     for (const d of builder.doors) {
       if (!d || d.freed || typeof d.teacher_pass !== "function") continue;
       if (!d.is_open && gp(d, _v).distanceTo(this.position) < 1.4) {
-        if (this.monster && !d.monster_route && !d.broken) {
+        if (this.monster && !d.monster_route && !d.broken && !this._director()?.door_out(this.position, d)) {
           if (this._monster_at_door(d)) return;
           continue;
         }
-        d.teacher_pass(this);
         Teacher._passed_doors.set(d, { pos: gp(d), t: Teacher._now() });
+        d.teacher_pass(this);
       }
     }
   }
@@ -1050,10 +1173,11 @@ export class Teacher {
    * Geeft false als het pad niet door deze deur gaat (het loopt er alleen langs).
    */
   _monster_at_door(d: any): boolean {
-    if (!this._behind_door(d, this._target)) return false;
+    if (!this._behind_door(d, this._target) || !this._path_through(d)) return false;
     if (this.wants_in()) {
-      void d.monster_force(this);
+      // eerst onthouden dat het deze deur zelf was: het gebeuk telt dan niet als spoor
       Teacher._passed_doors.set(d, { pos: gp(d), t: Teacher._now() });
+      void d.monster_force(this);
       return true;
     }
     if (this._listen_door === d) return true;
@@ -1063,6 +1187,15 @@ export class Teacher {
     this._has_target = false;
     this._voice?.sniff();
     return true;
+  }
+
+  /**
+   * Gaat de rest van het pad echt door deze deuropening? Alleen kijken aan welke kant het doel
+   * ligt is te weinig: in een gang bleef het monster dan bij elke lokaaldeur staan waar het
+   * langsliep, en bij de deur waar het net zelf uit kwam.
+   */
+  _path_through(d: any): boolean {
+    return path_crosses([this.position, ...this._agent.remaining_path()], d);
   }
 
   /**
@@ -1081,9 +1214,16 @@ export class Teacher {
     this._stuck_t += delta;
     if (this._stuck_t > 3.0) {
       if (this.position.distanceTo(this._last_pos) < 0.5 && this.state !== State.SCRIPTED) {
+        this._stuck_n += 1;
+        if (this.monster && this._stuck_n >= 2) {
+          // klem tussen de meubels: een ander doel kiezen helpt dan niet, eroverheen klimmen wel
+          this._stuck_n = 0;
+          this._climb_back = this._agent.get_next_path_position().clone();
+          this._back_t = 4.0;
+        }
         this._has_target = false;
         if (this.state === State.CHASE) this.state = State.INVESTIGATE;
-      }
+      } else this._stuck_n = 0;
       this._stuck_t = 0.0;
       this._last_pos.copy(this.position);
     }

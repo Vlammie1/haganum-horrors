@@ -287,7 +287,9 @@ export class Door implements Processor {
    * Zit hij op slot (door de speler), dan rammelt een docent aan de klink en ramt het monster.
    */
   async teacher_pass(teacher: any): Promise<void> {
-    if (this.broken || this._busy || this.is_open) return;
+    // een deur die echt op slot zit (de uitgangen) gaat voor niemand open: anders zwaaide hij open
+    // zodra het monster erlangs liep, en was je zonder sleutels buiten
+    if (this.broken || this._busy || this.is_open || this.locked) return;
     if (this.locked_by_player) {
       const is_monster = teacher != null ? teacher.monster : null;
       if (is_monster != null && Boolean(is_monster)) {
@@ -306,7 +308,7 @@ export class Door implements Processor {
    * de deur, dan vliegt hij open. Een deur die je op slot deed, ramt het eruit (bash).
    */
   async monster_force(monster: any): Promise<void> {
-    if (this.broken || this.is_open || this._busy || this._forcing) return;
+    if (this.broken || this.is_open || this._busy || this._forcing || this.locked) return;
     if (this.locked_by_player) {
       this._basher = monster;
       this.bash(0.25);
