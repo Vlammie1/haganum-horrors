@@ -4,7 +4,7 @@ Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke 
 
 ## Stand (ronde 12): licht vooraf uitgerekend, monster gaat weg bij de kast
 
-- **Webversie, licht**: `web/tools/bake_light.mjs` rekent lampen, maan en weerkaatsing vooraf uit (`web/src/render/lightmap.ts`). Mooier en 2 tot 4 keer minder werk per beeld. Na een nieuwe export van de wereld opnieuw draaien (`npm run wereld` doet het vanzelf). Zelfde programma maakt nu ook `pvs.bin`; de oude miste plafonds van gangen.
+- **Webversie, licht**: `web/tools/bake_light.mjs` rekent lampen, maan en weerkaatsing vooraf uit (`web/src/render/lightmap.ts`). Mooier, en minder werk per beeld (hoogste stand 2,3 tot 3,5 keer, laagste 1,4 tot 1,9 keer, gemeten zonder videokaart). Na een nieuwe export van de wereld opnieuw draaien (`npm run wereld` doet het vanzelf). Zelfde programma maakt nu ook `pvs.bin`; de oude miste plafonds van gangen.
 - **Webversie, stijl**: start in "Realistisch" (`web_style` in `data/settings.json`); Godot blijft "eng".
 - **Snelheid**: de kwaliteit is een bovengrens, `PostChain.updateScale` regelt vanzelf bij. Niet gemeten op een echte chromebook.
 - **Monster bij de kast** (Godot en web gelijk): na het zoeken loopt het minstens 20 m weg (`Teacher._leave_here`, `LEAVE_TIME`, `LEAVE_DIST`); langskomen (`Director._closet_visits`) kan pas als het 45 s verder dan 12 m weg was, en dan om de 80 tot 140 s. Gemeten over 25 kasten: weg na ongeveer 9 s, was 9 s tot nooit.
