@@ -487,7 +487,9 @@ func is_passable_for(_teacher: Node) -> bool:
 ## Een docent loopt erdoor: de deur zwaait open en valt later weer dicht.
 ## Zit hij op slot (door de speler), dan rammelt een docent aan de klink en ramt het monster.
 func teacher_pass(teacher: Node3D) -> void:
-	if broken or _busy or is_open:
+	# een deur die echt op slot zit (de uitgangen) gaat voor niemand open: anders zwaaide hij open
+	# zodra het monster erlangs liep, en was je zonder sleutels buiten
+	if broken or _busy or is_open or locked:
 		return
 	if locked_by_player:
 		var is_monster: Variant = teacher.get("monster") if teacher != null else null
@@ -506,7 +508,7 @@ func teacher_pass(teacher: Node3D) -> void:
 ## Het monster wil erdoor (het zit je achterna of hoort je erachter): een paar klappen tegen
 ## de deur, dan vliegt hij open. Een deur die je op slot deed, ramt het eruit (bash).
 func monster_force(monster: Node3D) -> void:
-	if broken or is_open or _busy or _forcing:
+	if broken or is_open or _busy or _forcing or locked:
 		return
 	if locked_by_player:
 		_basher = monster

@@ -33,13 +33,26 @@ export interface Quality {
   startScale: number;
   /** zachte schaduwrand (17 keer uitlezen per licht per pixel) in plaats van 4 keer (src/render/shadows.ts) */
   softShadows: boolean;
+  /** textures scherp onder een schuine hoek (anisotroop; traag op Intel- en telefoonchips) */
+  fine: boolean;
+  /** met de lichtkaart: van zoveel lampen de glans op gladde vloeren en tegels */
+  glans: number;
+}
+
+/**
+ * Met het vooraf uitgerekende licht (render/lightmap.ts) hoeven er geen lampen, maanschaduw en SSAO
+ * per pixel meer bij: die zitten in de kaart, op elke kwaliteit. De pool is dan alleen nog voor het
+ * monster, posters en glas.
+ */
+export function withLightmap(q: Quality): Quality {
+  return { ...q, pool: 3, lampShadows: 0, moonShadow: 0, ssao: false, volShadow: Math.min(1, q.volShadow), softShadows: false, textures: true, bump: q.name !== "laag", minScale: Math.min(q.minScale, 0.5), maxScale: Math.max(1, q.maxScale), startScale: Math.max(0.6, q.startScale), bloom: true, flashShadowSize: Math.min(1024, q.flashShadowSize), volSteps: Math.min(12, q.volSteps) };
 }
 
 export const QUALITIES: Record<string, Quality> = {
-  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, ssao: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5, softShadows: false },
-  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, ssao: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7, softShadows: false },
-  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, ssao: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85, softShadows: true },
-  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, ssao: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0, softShadows: true },
+  laag: { name: "laag", pool: 4, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 512, moonShadow: 0, volSteps: 5, volShadow: 1, bloom: false, ssao: false, minScale: 0.35, maxScale: 0.8, textures: false, bump: false, fogLamps: 4, startScale: 0.5, softShadows: false, fine: false, glans: 0 },
+  midden: { name: "midden", pool: 6, lampShadows: 0, lampShadowSize: 256, flashShadowSize: 1024, moonShadow: 1024, volSteps: 8, volShadow: 2, bloom: true, ssao: true, minScale: 0.5, maxScale: 1.0, textures: true, bump: true, fogLamps: 6, startScale: 0.7, softShadows: false, fine: false, glans: 1 },
+  hoog: { name: "hoog", pool: 8, lampShadows: 1, lampShadowSize: 512, flashShadowSize: 1024, moonShadow: 2048, volSteps: 12, volShadow: 2, bloom: true, ssao: true, minScale: 0.6, maxScale: 1.0, textures: true, bump: true, fogLamps: 10, startScale: 0.85, softShadows: true, fine: true, glans: 2 },
+  ultra: { name: "ultra", pool: 10, lampShadows: 2, lampShadowSize: 1024, flashShadowSize: 2048, moonShadow: 2048, volSteps: 20, volShadow: 2, bloom: true, ssao: true, minScale: 0.75, maxScale: 1.5, textures: true, bump: true, fogLamps: 12, startScale: 1.0, softShadows: true, fine: true, glans: 3 },
 };
 
 export const QUALITY_ORDER = ["laag", "midden", "hoog", "ultra"];

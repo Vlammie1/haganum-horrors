@@ -10,7 +10,34 @@ zit en waar wat staat: [ARCHITECTUUR.md](ARCHITECTUUR.md).
 Het doel: snel laden en soepel draaien op desktop en chromebook, met de effecten erin.
 Druk in het spel op **F1** voor de cijfers.
 
-## Gemeten
+## Licht vooraf uitgerekend (nieuwste versie)
+
+Het gebouw en de lampen staan vast, dus hun licht hoeft niet elk beeld opnieuw. `tools/bake_light.mjs`
+volgt één keer honderden miljoenen lichtstralen en legt vast hoeveel licht er op elke plek valt: van de
+lampen en de maan, met zachte schaduw, en wat muren, vloeren en meubels terugkaatsen. Dat is mooier
+dan wat een laptop per beeld kan uitrekenen, en het kost bijna niets: een pixel leest één keer uit een
+plaat in plaats van vier tot tien lampen, een maanschaduw en SSAO uit te rekenen. Op elke kwaliteit
+hetzelfde licht.
+
+Gemeten zonder videokaart (SwiftShader, 683 x 384, na de stroomstoring met de zaklamp aan; alleen de
+verhouding telt, op een echte GPU nog niet gemeten), vier plekken:
+
+| | vorige versie | nu |
+|---|---|---|
+| hoogste stand (ultra), tijd per beeld | 735 tot 1134 ms | 262 tot 489 ms |
+| laagste stand (chromebook), tijd per beeld | 189 tot 332 ms, zonder textures | 130 tot 194 ms, met textures |
+| driehoeken per beeld, ultra | 0,7 tot 3,1 miljoen | 0,07 tot 0,3 miljoen |
+| extra download | | 4,8 MB (licht), samen 9 MB |
+
+- **De regelaar** (`PostChain.updateScale`): de gekozen kwaliteit is een bovengrens. Haalt de computer
+  geen 55 beelden per seconde, dan gaan resolutie (tot 50%) en fijn werk vanzelf stap voor stap omlaag,
+  zonder iets opnieuw te compileren, en later weer omhoog.
+- **Lagere resolutie valt minder op**: randen worden gladgestreken (FXAA) en het beeld verscherpt.
+- **Een derde van de driehoeken** zie je nooit, vanaf geen enkele plek; die worden niet meer getekend.
+- De webversie start in de **realistische stijl** (`web_style` in `data/settings.json`); "Eng" (grove
+  pixels) staat nog in het menu en op F4. Godot start zoals altijd in "Eng".
+
+## Gemeten (de versie daarvoor)
 
 Intel Iris Xe (laptop-GPU), Chrome, 1280x720, standaardstand (enge stijl, kwaliteit "midden"),
 productiebuild, de vorige versie en deze om en om gemeten (`tools/laden.mjs`, `tools/ab.mjs`,
@@ -101,7 +128,6 @@ waar het ook is.
 
 ## Wat (nog) niet is overgezet
 
-- geen SSAO en geen lichtweerkaatsing (GI). Die zouden vooraf gebakken moeten worden;
 - het gebouw opnieuw inlezen tijdens het spelen kan alleen in Godot. Een wijziging aan de school
   gaat via opnieuw exporteren en inpakken (zie ARCHITECTUUR.md).
 

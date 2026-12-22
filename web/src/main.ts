@@ -7,12 +7,13 @@ import { World } from "./engine/world";
 import { Visibility } from "./engine/visibility";
 import { LampSystem } from "./render/lights";
 import { PostChain } from "./render/post";
-import { detectQuality } from "./render/quality";
+import { detectQuality, withLightmap } from "./render/quality";
 import { renderConfig, syncShadowUniforms, volumeDefines, volumeUniforms } from "./render/volumetric";
 import { Audio } from "./engine/audio";
 import { patchShadowChunks } from "./render/shadows";
 import { warmUp } from "./render/warm";
 import { loadTexturesFor } from "./render/apply_quality";
+import { bakedConfig, loadLight } from "./render/lightmap";
 import { Loader } from "./ui/loader";
 
 patchShadowChunks();
@@ -41,12 +42,7 @@ renderer.xr.enabled = WITH_VR;
 renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
 
-const { quality, gpu } = detectQuality(renderer.getContext(), false);
-renderConfig.poolSize = quality.pool;
-renderConfig.fogLamps = quality.fogLamps;
-volumeDefines.VOL_STEPS = quality.volSteps;
-volumeDefines.VOL_SHADOW = quality.volShadow;
-volumeDefines.HH_BUMP = quality.bump ? 1 : 0;
+const { quality: detected, gpu } = detectQuality(renderer.getContext(), false);
 
 G.renderer = renderer;
 G.settings = settings;
@@ -55,12 +51,23 @@ G.building = building;
 // ------------------------------------------------------------------ wereld laden
 
 setStatus("School downloaden", 0.02);
-const [pack] = await Promise.all([loadWorld("world/world.pack", (f) => setStatus("School downloaden", 0.02 + f * 0.53)), loadFonts("fonts/")]);
+const packing = loadWorld("world/world.pack", (f) => setStatus("School downloaden", 0.02 + f * 0.53));
+// het licht is vooraf uitgerekend (?lamp=1: de oude manier, alle lampen per beeld; VR kan niet anders)
+const lighting = WITH_VR || new URLSearchParams(location.search).get("lamp") === "1" ? Promise.resolve(null) : loadLight("world/", packing);
+const [pack, light] = await Promise.all([packing, lighting, loadFonts("fonts/")]);
+const quality = light ? withLightmap(detected) : detected;
+renderConfig.poolSize = quality.pool;
+renderConfig.fogLamps = quality.fogLamps;
+volumeDefines.VOL_STEPS = quality.volSteps;
+volumeDefines.VOL_SHADOW = quality.volShadow;
+volumeDefines.HH_BUMP = quality.bump ? 1 : 0;
+volumeDefines.HH_FINE = quality.fine ? 1 : 0;
+bakedConfig.spec = quality.glans;
 timings.push(["download", performance.now() - t0]);
 setStatus("Gebouw opbouwen", 0.58);
 await nextFrame();
 const tb = performance.now();
-const world = new World(pack, "world/");
+const world = new World(pack, "world/", light);
 G.world = world;
 G.scene = world.scene;
 G.physics = world.physics;
@@ -99,7 +106,7 @@ G.camera = camera;
 world.scene.add(camera);
 
 const post = new PostChain(renderer);
-post.prepass = G.args.get("prepass") !== "0";
+post.prepass = light ? G.args.get("prepass") === "1" : G.args.get("prepass") !== "0";
 post.setQuality(quality);
 G.post = post;
 G.quality = quality;
@@ -157,6 +164,7 @@ addEventListener("resize", () => {
 });
 
 const clock = new THREE.Clock();
+const titleSet = light?.titel ? Uint8Array.from(atob(light.titel), (c) => c.charCodeAt(0)) : null;
 const _eye = new THREE.Vector3();
 let lastT = performance.now();
 const step = (fixed?: number) => {
@@ -175,13 +183,15 @@ const step = (fixed?: number) => {
   G.tick(dt);
   // de plek van de camera in de wereld (hij hangt onder het hoofd van de speler, in VR onder de
   // oorsprong van de bril; position alleen is de plek ten opzichte daarvan)
-  vis.update(G.camera.getWorldPosition(_eye));
+  vis.fixed = game.current_camera() === G.camera ? null : titleSet;
+  vis.update(game.current_camera().getWorldPosition(_eye));
   game.frame(dt);
   world.update();
   Audio.update(game.current_camera());
   // zon of maan in de mist zet Look zelf (Look._process)
   syncShadowUniforms(G.player?.flashlight?.light ?? null);
   volumeUniforms.uTime.value = G.realTime;
+  post.cpuMs += (performance.now() - now - post.cpuMs) * 0.1;
   cpuTimes.push(performance.now() - now);
   if (cpuTimes.length > 120) cpuTimes.shift();
 };

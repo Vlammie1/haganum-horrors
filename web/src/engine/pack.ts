@@ -39,6 +39,8 @@ export interface MeshData {
   att: Int16Array; // materiaal, vloerhoogte x 100, lamp + 1, vlaggen
   col: Uint8Array | null;
   uv: Float32Array | null;
+  /** plek in de lichtkaart, in achtste texels (alleen met licht.pack) */
+  lm: Uint16Array | null;
   idx: Uint16Array | Uint32Array;
 }
 
@@ -160,7 +162,7 @@ export async function loadWorld(url: string, onProgress: (f: number) => void): P
 }
 
 /** Pakt de hoekpunten van één mesh uit (meshopt, een paar ms voor de hele school). */
-export function decodeMesh(pack: WorldPack, rec: MeshRec): MeshData {
+export function decodeMesh(pack: WorldPack, rec: MeshRec, light?: { blob: Uint8Array; uv: [number, number]; icount?: number; idx?: [number, number] }): MeshData {
   const n = rec.count;
   const dec = (s: [number, number], stride: number): Uint8Array => {
     const out = new Uint8Array(n * stride);
@@ -172,8 +174,21 @@ export function decodeMesh(pack: WorldPack, rec: MeshRec): MeshData {
   const att = dec(rec.att, 8);
   const col = rec.col ? dec(rec.col, 4) : null;
   const uv = rec.uv ? dec(rec.uv, 8) : null;
-  const ib = new Uint8Array(rec.icount * (rec.i32 ? 4 : 2));
-  MeshoptDecoder.decodeIndexBuffer(ib, rec.icount, rec.i32 ? 4 : 2, pack.blob.subarray(rec.idx[0], rec.idx[0] + rec.idx[1]));
+  // met een lichtkaart: de plek in de plaat per hoekpunt, en zonder de driehoeken die je nooit ziet
+  let lm: Uint16Array | null = null;
+  let icount = rec.icount;
+  let ix = pack.blob.subarray(rec.idx[0], rec.idx[0] + rec.idx[1]);
+  if (light) {
+    const o = new Uint8Array(n * 4);
+    MeshoptDecoder.decodeVertexBuffer(o, n, 4, light.blob.subarray(light.uv[0], light.uv[0] + light.uv[1]));
+    lm = new Uint16Array(o.buffer);
+    if (light.idx) {
+      icount = light.icount!;
+      ix = light.blob.subarray(light.idx[0], light.idx[0] + light.idx[1]);
+    }
+  }
+  const ib = new Uint8Array(icount * (rec.i32 ? 4 : 2));
+  if (icount) MeshoptDecoder.decodeIndexBuffer(ib, icount, rec.i32 ? 4 : 2, ix);
   return {
     rec,
     pos: new Int16Array(pos.buffer),
@@ -181,6 +196,7 @@ export function decodeMesh(pack: WorldPack, rec: MeshRec): MeshData {
     att: new Int16Array(att.buffer),
     col,
     uv: uv ? new Float32Array(uv.buffer) : null,
+    lm,
     idx: rec.i32 ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer),
   };
 }

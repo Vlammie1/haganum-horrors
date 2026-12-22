@@ -159,27 +159,31 @@ export function buildStaticLabels(labels: LabelRec[]): THREE.Object3D {
     t.generateMipmaps = true;
     pages.push(t);
   }
-  // samenvoegen per blad + materiaal (kleur, shaded, dubbelzijdig)
-  const groups = new Map<string, { pos: number[]; nrm: number[]; uv: number[]; idx: number[]; l: LabelRec; page: number }>();
+  // samenvoegen per blad + materiaal (shaded, dubbelzijdig, dekking); de kleur zit per hoekpunt, dat
+  // scheelt een tiental losse tekenopdrachten per beeld
+  const col = new THREE.Color();
+  const groups = new Map<string, { pos: number[]; col: number[]; nrm: number[]; uv: number[]; idx: number[]; l: LabelRec; page: number }>();
   const m4 = new THREE.Matrix4();
   const nm = new THREE.Matrix3();
   const v = new THREE.Vector3();
   for (const it of items) {
-    const key = `${it.page}|${it.l.color.join(",")}|${it.l.shaded}|${it.l.double}`;
+    const key = `${it.page}|${it.l.color[3].toFixed(2)}|${it.l.shaded}|${it.l.double}`;
     let g = groups.get(key);
     if (!g) {
-      g = { pos: [], nrm: [], uv: [], idx: [], l: it.l, page: it.page };
+      g = { pos: [], col: [], nrm: [], uv: [], idx: [], l: it.l, page: it.page };
       groups.set(key, g);
     }
     xfToMatrix(it.l.xf, m4);
     nm.getNormalMatrix(m4);
     const [x0, y0, x1, y1] = quad(it.l, it.lay);
+    col.setRGB(it.l.color[0], it.l.color[1], it.l.color[2], THREE.SRGBColorSpace);
     const u0 = it.x / S, u1 = (it.x + it.lay.w) / S;
     const v1 = 1 - it.y / S, v0 = 1 - (it.y + it.lay.h) / S;
     const base = g.pos.length / 3;
     for (const [px, py, uu, vv] of [[x0, y0, u0, v0], [x1, y0, u1, v0], [x1, y1, u1, v1], [x0, y1, u0, v1]]) {
       v.set(px, py, 0).applyMatrix4(m4);
       g.pos.push(v.x, v.y, v.z);
+      g.col.push(col.r, col.g, col.b);
       v.set(0, 0, 1).applyMatrix3(nm).normalize();
       g.nrm.push(v.x, v.y, v.z);
       g.uv.push(uu, vv);
@@ -189,10 +193,14 @@ export function buildStaticLabels(labels: LabelRec[]): THREE.Object3D {
   for (const g of groups.values()) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(g.col, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(g.nrm, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(g.uv, 2));
     geo.setIndex(g.idx);
-    const mesh = new THREE.Mesh(geo, labelMaterial(g.l, pages[g.page]));
+    const mat = labelMaterial(g.l, pages[g.page]) as THREE.MeshStandardMaterial;
+    mat.color.setRGB(1, 1, 1);
+    mat.vertexColors = true;
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 1;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);

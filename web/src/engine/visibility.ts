@@ -75,9 +75,12 @@ export class Visibility {
     return acc;
   }
 
+  /** Vaste verzameling vakken in plaats van die van de plek (het titelscherm kijkt van buiten). */
+  fixed: Uint8Array | null = null;
+
   update(eye: THREE.Vector3): void {
     if (!this.cells.size) return;
-    const set = this.enabled ? this.lookup(eye) : null;
+    const set = this.enabled ? this.fixed ?? this.lookup(eye) : null;
     if (set === this.current && !(set === null && !this.allShown)) return;
     this.current = set;
     const n = this.world.chunkInstances.length;

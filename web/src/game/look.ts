@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, clampf } from "../engine/core";
 import type { Dict } from "../engine/pack";
 import { srgb, surfaceUniforms } from "../render/materials";
+import { ambientConfig } from "../render/lightmap";
 import { lightBoxUniforms, volumeUniforms } from "../render/volumetric";
 import type { PostChain } from "../render/post";
 
@@ -66,7 +67,7 @@ export class Look {
     volumetric_fog_albedo: 0.85,
   };
   /** Godot: CameraAttributesPractical.auto_exposure_* */
-  cam_attr = { auto_exposure_enabled: true, auto_exposure_scale: 0.35, auto_exposure_speed: 1.2 };
+  cam_attr = { auto_exposure_enabled: true, auto_exposure_scale: 0.35, auto_exposure_speed: 1.2, auto_exposure_min: undefined as number | undefined };
 
   sun!: THREE.DirectionalLight;
   moon!: THREE.DirectionalLight;
@@ -90,6 +91,8 @@ export class Look {
   /** globale belichting benaderd: vulling per lamp en wat er van het omgevingslicht overblijft */
   static GI_FILL = 0.45;
   static GI_AMBIENT = 0.15;
+  /** Lichtkaart: net genoeg om 's nachts vormen te zien waar geen lamp of maan komt. */
+  static NIGHT_AMBIENT = 0.012;
 
   constructor() {
     G.look = this;
@@ -186,10 +189,22 @@ export class Look {
     env.glow_hdr_threshold = real ? 1.0 : 1.4;
     env.adjustment_saturation = 1.0;
     env.adjustment_contrast = real ? 1.0 : 1.1;
+    this.cam_attr.auto_exposure_scale = 0.35;
+    this.cam_attr.auto_exposure_min = undefined;
+    if (real && G.world?.light) {
+      // het licht klopt nu zelf: minder bijregelen, zodat donker ook echt donker blijft
+      this.cam_attr.auto_exposure_scale = 0.25;
+      this.cam_attr.auto_exposure_min = 0.11;
+      env.adjustment_contrast = 1.07;
+      env.adjustment_saturation = 1.08;
+    }
     this.cam_attr.auto_exposure_enabled = real;
 
-    this.sun.visible = day;
-    this.moon.visible = !day;
+    // met de lichtkaart zit de maan al in het licht van elke plek; de zon (alleen om rond te kijken)
+    // is dan licht van alle kanten
+    const baked = !!G.world?.light;
+    this.sun.visible = day && !baked;
+    this.moon.visible = !day && !baked;
     let ambEnergy: number;
     if (day) {
       // Godot: omgevingslicht uit de lucht (ProceduralSkyMaterial): boven vooral de blauwe top,
@@ -218,6 +233,11 @@ export class Look {
     lightBoxUniforms.uGIFill.value = gi ? Look.GI_FILL : 0;
     // Godot: omgevingslicht = albedo x kleur x energie (three deelt het nog door pi)
     this.ambient.intensity = ambEnergy * Math.PI * (gi ? Look.GI_AMBIENT : 1);
+
+    const amb = ambientConfig.night;
+    if (this.worklight) amb.set(1.1, 1.1, 1.1);
+    else if (day) amb.set(0.55, 0.62, 0.72);
+    else amb.set(0.45, 0.52, 0.7).multiplyScalar(real ? Look.NIGHT_AMBIENT : Look.NIGHT_AMBIENT * 1.4);
 
     env.fog_enabled = !this.worklight;
     env.fog_light_color.copy(day ? srgb([0.7, 0.72, 0.75]) : srgb([0.015, 0.015, 0.02]));
@@ -248,6 +268,8 @@ export class Look {
         auto_exposure: this.cam_attr.auto_exposure_enabled,
         auto_exposure_scale: this.cam_attr.auto_exposure_scale,
         auto_exposure_speed: this.cam_attr.auto_exposure_speed,
+        auto_exposure_min: this.cam_attr.auto_exposure_min,
+        sky: !day && real && G.world?.light ? this.moonDir.clone().negate() : null,
         glow: env.glow_enabled,
         glow_intensity: env.glow_intensity,
         glow_bloom: env.glow_bloom,
@@ -333,7 +355,7 @@ export class Look {
       l.position.copy(dir).multiplyScalar(-80);
     }
     const u = volumeUniforms;
-    if (l.castShadow && l.shadow.map) {
+    if (l.castShadow && l.visible && l.shadow.map) {
       u.uMoonShadow.value = l.shadow.map.texture;
       u.uMoonShadowMat.value.copy(l.shadow.matrix);
       u.uMoonOn.value = 1;

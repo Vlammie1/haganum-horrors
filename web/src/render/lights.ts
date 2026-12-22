@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { building } from "../data";
+import { G } from "../engine/core";
 import { Dict, LampRec } from "../engine/pack";
 import { MaterialRegistry, srgb } from "./materials";
+import { updateBaked } from "./lightmap";
 import { MAX_FOG_LAMPS, lightBoxUniforms, renderConfig, volumeUniforms } from "./volumetric";
 
 /**
@@ -113,6 +115,8 @@ export class LampSystem {
   /** extra lichtjes van objecten (glans van een sleutel, scherm van de telefoon) */
   extras: { pos: THREE.Vector3; color: THREE.Color; energy: number; range: number; on: boolean }[] = [];
   private assigned: (Lamp | null)[] = [];
+  /** lampen en lichtjes in de buurt, ook die nu uit zijn (voor de lichtkaart) */
+  active: Lamp[] = [];
   private timer = 0;
   private fogLamps: Lamp[] = [];
   /** Godot: Sfx.play_at(self, "pop", ...) als een lamp sterft, aanspringt of weer uitvalt */
@@ -324,11 +328,14 @@ export class LampSystem {
     this.timer -= dt;
     if (this.timer > 0) {
       this.applyPool();
+      if (G.world?.light) updateBaked(this, dt, eye);
       return;
     }
+    this.active.length = 0;
     this.timer = 0.15;
     const cand: [number, Lamp][] = [];
     for (const l of this.lamps) {
+      if (l.pos.distanceToSquared(eye) < 26 * 26) this.active.push(l);
       // ook lampen die nu sputteren (sterven, even aanspringen of even uitvallen)
       if (!l.is_lit() && l.dying <= 0 && l._flare <= 0 && l._out <= 0) continue;
       const d2 = l.pos.distanceToSquared(eye);
@@ -341,7 +348,9 @@ export class LampSystem {
       if (!e.on || e.energy <= 0) continue;
       const d2 = e.pos.distanceToSquared(eye);
       if (d2 > (e.range + 2.5) * (e.range + 2.5)) continue;
-      cand.push([e.energy / (1 + d2), this.extraLamp(e)]);
+      const x = this.extraLamp(e);
+      this.active.push(x);
+      cand.push([e.energy / (1 + d2), x]);
     }
     cand.sort((a, b) => b[0] - a[0]);
     const picks = cand.slice(0, Math.max(this.poolSize, MAX_FOG_LAMPS)).map((c) => c[1]);
@@ -362,6 +371,7 @@ export class LampSystem {
     });
     this.fogLamps = fog;
     this.applyPool();
+    if (G.world?.light) updateBaked(this, dt, eye);
   }
 
   private applyPool(): void {

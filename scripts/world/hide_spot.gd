@@ -9,6 +9,7 @@ extends Node3D
 ## zitten is veilig, ook als het monster je net achterna zat; het zachte klikken van de deur
 ## als je erin kruipt hoort het niet. Zie Teacher._closet_heard en Player._hide_tick.
 
+static var _light_said := false
 var yaw := 0.0
 var occupied := false
 ## Is de deur er net door het monster af gerukt?
@@ -105,6 +106,10 @@ func interact(player: Node) -> void:
 	elif not occupied:
 		occupied = true
 		player.enter_hide(self)
+		# je kunt niet weten dat je lamp je verraadt als niemand het zegt (eenmaal per ronde)
+		if not _light_said and player.light_visible():
+			_light_said = true
+			Events.say("Je licht schijnt door de spleten. Doe het uit met F.", 3.5)
 	Sfx.play_at(self, "latch", global_position + Vector3.UP, -8.0)
 	# het zachte klikken van de deur: een docent vlakbij hoort het, het monster niet (onder
 	# CLOSET_MIN), zodat je je ook tijdens een jacht nog kunt verstoppen

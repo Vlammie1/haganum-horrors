@@ -92,8 +92,8 @@ export class MonsterBody extends THREE.Object3D {
     this._built = true;
     this._s = this.height / 2.3;
     const s = this._s;
-    const m_skin = mat(this.skin, { rough: 0.22, specular: 0.7, clearcoat: 1.0, clearcoatRough: 0.08 });
-    const m_bone = mat(lightened(this.skin, 0.12), { rough: 0.3, clearcoat: 0.8 });
+    const m_skin = mat(this.skin, { rough: 0.48, specular: 0.5, clearcoat: 0.45, clearcoatRough: 0.28 });
+    const m_bone = mat(lightened(this.skin, 0.12), { rough: 0.55, clearcoat: 0.25 });
     const m_dark = mat(gcolor([0.09, 0.0, 0.01]), { rough: 0.1, clearcoat: 1.0 });
     const m_teeth = mat(gcolor([0.72, 0.68, 0.56]), { rough: 0.25 });
     const m_claw = mat(gcolor([0.16, 0.14, 0.12]), { rough: 0.15, specular: 0.9 });

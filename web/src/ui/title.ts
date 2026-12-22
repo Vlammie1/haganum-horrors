@@ -227,7 +227,7 @@ export class TitleScreen {
         this._menu.selected = 0;
         this._menu.set_items([
           { id: "mouse", text: "Muisgevoeligheid", kind: "slider", value: TitleScreen._sens_to_slider(Number(this.prefs.mouse_sensitivity ?? this.main.settings.mouse_sensitivity ?? 0.0025)) },
-          { id: "style", text: "Stijl", kind: "choice", options: ["Eng", "Realistisch"], index: String(this.prefs.style ?? this.main.settings.style ?? "eng") === "realistisch" ? 1 : 0 },
+          { id: "style", text: "Stijl", kind: "choice", options: ["Eng", "Realistisch"], index: String(this.prefs.style ?? this.main.settings.web_style ?? this.main.settings.style ?? "eng") === "realistisch" ? 1 : 0 },
           { id: "quality", text: "Kwaliteit", kind: "choice", options: QUALITY_ORDER.map((q) => q.charAt(0).toUpperCase() + q.slice(1)), index: Math.max(0, QUALITY_ORDER.indexOf(String(G.quality?.name))) },
           { id: "volume", text: "Volume", kind: "slider", value: Number(this.prefs.volume ?? 0.8) },
           { id: "back", text: "Terug" },

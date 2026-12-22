@@ -201,7 +201,7 @@ export class MainGame {
     const prefs = UiKit.load_prefs();
     if ("mouse_sensitivity" in prefs) this.player.mouse_sensitivity = Number(prefs.mouse_sensitivity);
     if ("volume" in prefs) UiKit.apply_volume(Number(prefs.volume));
-    const st = String(this._args.get("style") ?? prefs.style ?? this.settings.style ?? "eng");
+    const st = String(this._args.get("style") ?? prefs.style ?? this.settings.web_style ?? this.settings.style ?? "eng");
     look.style = ({ psx: "eng", clean: "realistisch" } as Record<string, string>)[st] ?? st;
     look.time = String(this._args.get("time") ?? this.settings.time ?? "nacht");
     look.bril = this._args.has("bril");

@@ -2,6 +2,19 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 12): licht vooraf uitgerekend, monster gaat weg bij de kast
+
+- **Webversie, licht**: `web/tools/bake_light.mjs` rekent lampen, maan en weerkaatsing vooraf uit (`web/src/render/lightmap.ts`). Mooier en 2 tot 4 keer minder werk per beeld. Na een nieuwe export van de wereld opnieuw draaien (`npm run wereld` doet het vanzelf). Zelfde programma maakt nu ook `pvs.bin`; de oude miste plafonds van gangen.
+- **Webversie, stijl**: start in "Realistisch" (`web_style` in `data/settings.json`); Godot blijft "eng".
+- **Snelheid**: de kwaliteit is een bovengrens, `PostChain.updateScale` regelt vanzelf bij. Niet gemeten op een echte chromebook.
+- **Monster bij de kast** (Godot en web gelijk): na het zoeken loopt het minstens 20 m weg (`Teacher._leave_here`, `LEAVE_TIME`, `LEAVE_DIST`); langskomen (`Director._closet_visits`) kan pas als het 45 s verder dan 12 m weg was, en dan om de 80 tot 140 s. Gemeten over 25 kasten: weg na ongeveer 9 s, was 9 s tot nooit.
+- **Fouten die dat veroorzaakten**: het gebeuk van het monster op een deur telde als geluid uit de kast ernaast; het bleef luisteren bij elke deur waar het langsliep (nu kijkt `path_crosses` of het pad er echt door gaat); het kon een kamer niet meer uit als de deur dichtviel (`Director.door_out`); en het zat soms de hele ronde opgesloten in een hoek van de begane grond (`classify_doors` telt doorloopkamers en de mediatheek nu mee).
+- **Uitgangen**: het monster deed deuren op slot open als het erlangs liep; dat kan niet meer (`Door.teacher_pass`). Het grijpt ook niet meer door een muur heen (`_can_grab`).
+- **Sleutels en hulpmiddelen**: alleen nog waar je er lopend bij kunt (`Director._within_reach`); een op de acht lag op een onbereikbare tafel.
+- **Hoe dichtbij is het**: de hartslag zakt nu in 9 tot 12 s als het monster weg is (was ruim 20 s), en in de webversie kloppen de randen van het beeld mee, ook zonder geluid.
+- **Alleen web**: het monster klimt over tafels als je daarachter staat (`Teacher._climb_tick`). Nog niet in Godot.
+- **Test**: `node web/tools/speltest.mjs` (web), `tools/check.sh` (Godot).
+
 ## Stand (ronde 11): spanning, deuren, monster, aulatrap
 
 - **Hartslag en adem** (`scripts/game/body_sounds.gd`, geluiden uit `tools/make_spanning.py`): elke slag en ademteug is een losse opname, de regie stuurt tempo en volume met `Director.fear` (vanaf `FEAR_FAR` 45 m, door een vloer telt afstand x1,5; jagen = bijna vol) en inspanning (stamina). Het monster zelf is pas vanaf ongeveer 35 m te horen (`MonsterVoice`, stappen in `Teacher._ready`), dus je hart waarschuwt eerst.

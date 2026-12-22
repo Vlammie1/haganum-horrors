@@ -111,7 +111,18 @@ export class MaterialRegistry {
     this.put(id, 4, rail.r, rail.g, rail.b, f(d.roughness, 0.85));
     this.put(id, 5, f(d.grime, 0.35), f(d.emission, 0), f(d.bump, 1), this.layer(d.pbr));
     this.put(id, 6, this.layer(d.pbr2), f(d.pbr_scale, 1), d.pbr_mode === "full" ? 1 : 0, f(d.pbr_strength, 1));
-    this.put(id, 7, f(d.normal_strength, 1), motif, 0, 0);
+    this.put(id, 7, f(d.normal_strength, 1), motif, 0.5, 0);
+  }
+
+  /** Gemiddelde helderheid van de textuur van elk materiaal (na het laden van de textures). */
+  setTextureMeans(mean: Map<number, number>): void {
+    this.names.forEach((n, id) => {
+      if (!n) return;
+      const o = id * TEXELS_PER_MAT * 4;
+      const m = mean.get(this.table[o + 5 * 4 + 3]);
+      if (m !== undefined) this.table[o + 7 * 4 + 2] = Math.max(0.05, m);
+    });
+    this.tableTex.needsUpdate = true;
   }
 
   /** Ramen en glas-in-lood: overdag licht, 's nachts donker (BuildingBuilder.set_daylight). */
@@ -207,6 +218,7 @@ export const surfaceUniforms = {
   uTexAlbedo: { value: emptyArray() as THREE.Texture },
   uTexNormal: { value: emptyArray() as THREE.Texture },
   uTexReady: { value: 0 },
+  uFine: { value: 1 },
   /** Godot: global uniform psx_snap (texels per meter in de enge stijl, anders 0) */
   uPsxSnap: { value: 0 },
   /** Godot: global uniform psx_vertex (schermraster voor de hoekpunten, anders 0) */
@@ -215,7 +227,7 @@ export const surfaceUniforms = {
   uAspect: { value: 16 / 9 },
 };
 
-const SURFACE_VERTEX_PARS = /* glsl */ `
+export const SURFACE_VERTEX_PARS = /* glsl */ `
 attribute vec4 aMat;
 attribute vec4 aCol;
 varying vec3 vWPos;
@@ -229,7 +241,7 @@ uniform float uAspect;
 `;
 
 // aMat: materiaal, vloerhoogte x 100, lampnummer + 1 (uit world.pack, zie web_export.gd)
-const SURFACE_VERTEX = /* glsl */ `
+export const SURFACE_VERTEX = /* glsl */ `
 	vec4 hhL = vec4(transformed, 1.0);
 	vec3 hhN = objectNormal;
 #ifdef USE_BATCHING
@@ -254,7 +266,7 @@ const SURFACE_VERTEX = /* glsl */ `
 	}
 `;
 
-const SURFACE_FRAGMENT_PARS = /* glsl */ `
+export const SURFACE_FRAGMENT_PARS = /* glsl */ `
 precision highp sampler2DArray;
 varying vec3 vWPos;
 varying vec3 vWNrm;
@@ -281,7 +293,16 @@ float hhNoise(vec2 p) {
 // fbm van Godot (vier octaven waardenruis, bereik 0..0.9375) uit één tegelbare textuur.
 // Met vooraf berekende afgeleiden: zo mag de opzoeking binnen een tak per materiaal staan
 // (de D3D-compiler maakt van een tak met afgeleiden anders een vlakke reeks: alle takken altijd).
-float hhFbm(vec2 p, vec2 dx, vec2 dy) { return textureGrad(uNoise, p / 32.0, dx / 32.0, dy / 32.0).r * 0.9375; }
+// Zelf het mipniveau uitrekenen en textureLod: op Intel- en telefoonchips is textureGrad twee tot
+// vier keer zo traag, en ruis heeft geen anisotropie nodig.
+float hhFbm(vec2 p, vec2 dx, vec2 dy) { return textureLod(uNoise, p / 32.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * 64.0 + 1e-8)).r * 0.9375; }
+#if HH_FINE
+// scherp onder een schuine hoek (anisotroop)
+uniform float uFine; // de regelaar (post.ts) kan het uitzetten als het beeld te traag is
+#define hhTex(t, p, dx, dy) (uFine > 0.5 ? textureGrad(t, p, dx, dy) : textureLod(t, p, hhLod))
+#else
+#define hhTex(t, p, dx, dy) textureLod(t, p, hhLod)
+#endif
 float hhFbmL(vec2 p) { return textureLod(uNoise, p / 32.0, 0.0).r * 0.9375; }
 float hhGrout(vec2 cell, float width) {
 	vec2 f = fract(cell);
@@ -293,8 +314,8 @@ float hhGrout(vec2 cell, float width) {
 // shaders/surface.gdshader van het Godot-spel, regel voor regel (zelfde patronen en getallen).
 // Alle afgeleiden (dFdx/dFdy) staan buiten de takken per materiaal; in de takken alleen
 // textureGrad en textureLod.
-const SURFACE_FRAGMENT = /* glsl */ `
-	vec4 m0 = hhM(0), m1 = hhM(1), m2 = hhM(2), m3 = hhM(3), m4 = hhM(4), m5 = hhM(5), m6 = hhM(6), m7 = hhM(7);
+export const SURFACE_FRAGMENT = /* glsl */ `
+	vec4 m0 = hhM(0), m1 = hhM(1), m2 = hhM(2), m4 = hhM(4);
 	int pattern = int(m0.w + 0.5);
 	float metal = 0.0;
 	float rough = m4.w;
@@ -326,6 +347,7 @@ const SURFACE_FRAGMENT = /* glsl */ `
 		diffuseColor.rgb = c;
 		hhEmission = em;
 	} else {
+	vec4 m3 = hhM(3), m5 = hhM(5), m6 = hhM(6), m7 = hhM(7);
 	vec3 base_color = m0.rgb, accent_color = m1.rgb, grout_color = m2.rgb, motif_color = m3.rgb, rail_color = m4.rgb;
 	float tile_size = m1.w, wainscot_height = m2.w, motif_strength = m3.w;
 	float grime = m5.x, emission_strength = m5.y;
@@ -337,8 +359,10 @@ const SURFACE_FRAGMENT = /* glsl */ `
 
 	vec3 col = base_color;
 	float dark_tile = 0.0;
-	float big = hhFbm(uv * 1.3, dux * 1.3, duy * 1.3);
-	float fine = hhFbm(uv * 9.0, dux * 9.0, duy * 9.0);
+	float big = hhFbm(uv * 0.9, dux * 0.9, duy * 0.9);
+	// met een echte textuur eroverheen zie je de fijne korrel niet
+	bool photo = uTexReady > 0.5 && m5.w >= 0.0;
+	float fine = photo ? 0.5 : hhFbm(uv * 9.0, dux * 9.0, duy * 9.0);
 
 	if (pattern == 0 || pattern == 7) {
 		float k = pattern == 0 ? 0.12 : 0.05;
@@ -558,11 +582,13 @@ const SURFACE_FRAGMENT = /* glsl */ `
 	// echte (CC0) textuur erover, zodra die geladen is
 	vec3 tex_n = vec3(0.0, 0.0, 1.0);
 	float layer = m5.w;
-	if (uTexReady > 0.5 && layer >= 0.0) {
+	if (photo) {
 		float tex_strength = m6.w;
 		vec2 dtx = dux / m6.y, dty = duy / m6.y;
-		vec4 ta = textureGrad(uTexAlbedo, vec3(tuv, layer), dtx, dty);
-		if (m6.x >= 0.0 && dark_tile > 0.5) ta.rgb = textureGrad(uTexAlbedo, vec3(tuv, m6.x), dtx, dty).rgb;
+		// de geometrisch gemiddelde rek: iets scherper dan de langste kant, zonder te flikkeren
+		float hhLod = 0.25 * log2(dot(dtx, dtx) * dot(dty, dty) * 68719476736.0 + 1e-8);
+		vec4 ta = hhTex(uTexAlbedo, vec3(tuv, layer), dtx, dty);
+		if (m6.x >= 0.0 && dark_tile > 0.5) ta.rgb = hhTex(uTexAlbedo, vec3(tuv, m6.x), dtx, dty).rgb;
 		if (m6.z > 0.5) {
 			// volledige kleur uit de textuur, behalve in voegen
 			vec3 full = m6.x >= 0.0 ? ta.rgb : ta.rgb * base_color / max(0.0001, dot(base_color, vec3(0.333)));
@@ -570,17 +596,19 @@ const SURFACE_FRAGMENT = /* glsl */ `
 			col = mix(col, full, tex_strength * in_tile);
 		} else {
 			float lum = dot(ta.rgb, vec3(0.299, 0.587, 0.114));
-			float avg = dot(textureLod(uTexAlbedo, vec3(0.5, 0.5, layer), 10.0).rgb, vec3(0.299, 0.587, 0.114));
+			float avg = m7.z;
 			col *= mix(1.0, lum / max(avg, 0.05), tex_strength);
 		}
 		rough = mix(rough, ta.a, 0.6 * tex_strength);
-		vec2 nxy = textureGrad(uTexNormal, vec3(tuv, layer), dtx, dty).rg * 2.0 - 1.0;
+#if HH_BUMP
+		vec2 nxy = hhTex(uTexNormal, vec3(tuv, layer), dtx, dty).rg * 2.0 - 1.0;
 		tex_n = vec3(nxy * m7.x, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
+#endif
 	}
 
 	// vuil: donkerder onderaan de muur en in vlekken
 	if (!is_floor) col *= 1.0 - grime * 0.45 * (1.0 - smoothstep(0.0, 0.5, local_y));
-	float blotch = smoothstep(0.55, 0.85, hhFbm(uv * 0.6 + 7.0, dux * 0.6, duy * 0.6));
+	float blotch = smoothstep(0.55, 0.85, big);
 	col *= 1.0 - grime * 0.35 * blotch;
 	rough = clamp(rough + blotch * 0.15, 0.0, 1.0);
 
@@ -631,7 +659,7 @@ export function makeSurfaceMaterial(reg: MaterialRegistry, noise: THREE.Texture,
     injectVolume(shader, "vWPos");
   };
   // reliëf (HH_BUMP) hoort bij de kwaliteit en kan tijdens het spel wisselen
-  m.customProgramCacheKey = () => "hh-surface" + side + "|b" + volumeDefines.HH_BUMP;
+  m.customProgramCacheKey = () => "hh-surface" + side + "|b" + volumeDefines.HH_BUMP + volumeDefines.HH_FINE;
   return m;
 }
 
@@ -685,13 +713,26 @@ export async function loadTextureArrays(reg: MaterialRegistry, onDone: () => voi
       normal[o + i * 4 + 3] = 255;
     }
   }
+  // gemiddelde helderheid per textuur (lineair) in de tabel: scheelt een opzoeking per pixel
+  const lin = new Float32Array(256).map((_, i) => (i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
+  const mean = layers.map(([, l]) => {
+    const o = l * S * S * 4;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < S * S; i += 13, n++) {
+      r += lin[albedo[o + i * 4]];
+      g += lin[albedo[o + i * 4 + 1]];
+      b += lin[albedo[o + i * 4 + 2]];
+    }
+    return (r * 0.299 + g * 0.587 + b * 0.114) / n;
+  });
+  reg.setTextureMeans(new Map(layers.map(([, l], i) => [l, mean[i]])));
   const make = (data: Uint8Array, srgb: boolean) => {
     const t = new THREE.DataArrayTexture(data, S, S, layers.length);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
-    t.anisotropy = 4;
+    t.anisotropy = volumeDefines.HH_FINE ? 4 : 1;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     return t;

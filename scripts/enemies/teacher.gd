@@ -35,6 +35,11 @@ const PEEK_SEEN_LIGHT := 11.0
 ## hard) en het ramt de deur open.
 const DOOR_LISTEN_RANGE := 10.0
 const DOOR_LISTEN_LOUD := 2.5
+## Klaar met zoeken: zo lang (s) blijft het monster weg van de plek waar het net zocht. Het kiest
+## dan alleen punten die minstens LEAVE_DIST meter verderop liggen, en stapt even steviger door,
+## zodat je vanuit een kast hoort dat het echt vertrekt.
+const LEAVE_TIME := 45.0
+const LEAVE_DIST := 20.0
 
 var id := "vos"
 var display_name := "Meneer Vos"
@@ -96,6 +101,9 @@ var _hunt_t := 0.0
 ## De dichte deur waar het monster voor staat te luisteren, en hoe lang nog.
 var _listen_door: Door = null
 var _listen_t := 0.0
+## Hier heeft het net gezocht; zolang _leave_t loopt, blijft het daar weg.
+var _leave_from := Vector3.ZERO
+var _leave_t := 0.0
 ## Komt langs bij de kast waar je in zit (de regie stuurt het), zonder te weten dat je er bent.
 var _visiting := false
 
@@ -274,6 +282,9 @@ func _closet_heard(pos: Vector3, loudness: float) -> bool:
 	var flat := Vector2(pos.x - spot.global_position.x, pos.z - spot.global_position.z).length()
 	if flat > 1.5 or absf(pos.y - spot.global_position.y) > 2.5 or loudness < CLOSET_MIN:
 		return false
+	# zijn eigen gebeuk op een deur naast de kast is geen geluid uit de kast
+	if _own_door_noise(pos):
+		return false
 	var floors_apart := absf(global_position.y - pos.y) > 3.0
 	if global_position.distance_to(pos) > loudness * hearing * (0.45 if floors_apart else 1.0):
 		return false
@@ -343,6 +354,7 @@ func _physics_process(delta: float) -> void:
 	_catch_cd = maxf(0.0, _catch_cd - delta)
 	ignore_player = maxf(0.0, ignore_player - delta)
 	_hunt_t = maxf(0.0, _hunt_t - delta)
+	_leave_t = maxf(0.0, _leave_t - delta)
 	if _passing_player and ignore_player <= 0.0 and player != null:
 		remove_collision_exception_with(player)
 		_passing_player = false
@@ -369,6 +381,9 @@ func _physics_process(delta: float) -> void:
 				speed = chase_speed * 0.9
 		State.COOLDOWN:
 			speed = walk_speed * 1.2
+		State.PATROL:
+			if leaving():
+				speed = walk_speed * 1.35
 	var accel := 8.0
 	if monster:
 		# schokkerig: rukken en stiltes, gemiddeld even snel
@@ -429,7 +444,7 @@ func _arrived() -> void:
 		if _visiting:
 			# langs de kast: snuiven, rondkijken, en weer verder
 			_visiting = false
-			_wait = randf_range(3.5, 6.0)
+			_wait = randf_range(2.0, 3.5)
 			if _voice != null:
 				_voice.sniff()
 			return
@@ -463,12 +478,13 @@ func _think(delta: float) -> void:
 					state = State.PATROL
 					_closet_target = null
 					_visiting = false
+					_leave_here()
 		State.CHASE:
 			chase_time += delta
 			go_to(last_seen)
 			# in een kast pakt niemand je zomaar; het monster trekt hem alleen open als het je hoorde
 			var can_reach := player.hidden_in == null
-			if can_reach and global_position.distance_to(player.global_position) < (1.5 if giant else 1.25) and _catch_cd <= 0.0 and awareness > 0.5:
+			if can_reach and global_position.distance_to(player.global_position) < (1.5 if giant else 1.25) and _catch_cd <= 0.0 and awareness > 0.5 and _can_grab():
 				_catch()
 			elif monster and chase_time > 22.0:
 				# het monster geeft de jacht op en zwerft een tijd ergens anders heen
@@ -484,6 +500,20 @@ func _think(delta: float) -> void:
 						state = State.PATROL
 
 
+## Het zoeken is klaar: hier is niets, dus een tijd ergens ver weg verder.
+func _leave_here() -> void:
+	if not monster:
+		return
+	_leave_from = global_position
+	_leave_t = LEAVE_TIME
+	_wait = 0.0
+
+
+## Loopt het monster nu weg van de plek waar het net zocht?
+func leaving() -> bool:
+	return _leave_t > 0.0 and global_position.distance_to(_leave_from) < LEAVE_DIST
+
+
 func _pick_patrol_point() -> void:
 	var dir := _director()
 	if dir != null:
@@ -497,6 +527,9 @@ func _pick_patrol_point() -> void:
 		var builder: BuildingBuilder = get_tree().current_scene.get("builder")
 		var inside := builder == null or builder.is_indoor(p)
 		if p != Vector3.ZERO and inside and absf(p.y - home.y) < 1.5 and p.distance_to(home) < 40.0:
+			# niet naar een plek waar het toch niet bij kan (dan bleef het voor een dichte deur hangen)
+			if monster and dir != null and not dir._reachable(global_position, p, [], true):
+				continue
 			go_to(p)
 			return
 	go_to(home)
@@ -536,6 +569,13 @@ func _walk_far() -> void:
 ## Jacht opgeven en een tijd ergens anders gaan zoeken.
 func give_up(seconds: float) -> void:
 	walk_away(seconds)
+
+
+## Niet door een muur of een dichte deur heen grijpen.
+func _can_grab() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.5, player.camera.global_position, 1)
+	q.exclude = [get_rid(), player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## Zien: binnen het zichtveld, vrije zichtlijn, en afhankelijk van licht, bukken en verstoppen.
@@ -578,10 +618,12 @@ func _perceive(delta: float) -> void:
 			peek_seen = true
 	# schijn je het monster aan, dan merkt het dat ook als het de andere kant op kijkt
 	var lit := monster and player.hidden_in == null and _lit_by_flashlight(dist)
-	if dist < reach or (dist < 1.6 and not peek_seen) or lit:
+	# zit je in een kast, dan telt vlak naast je staan niet: alleen de kier of licht verraadt je
+	var close := player.hidden_in == null
+	if dist < reach or (dist < 1.6 and close) or lit:
 		var fwd := -global_transform.basis.z
 		var facing := fwd.dot(to.normalized())
-		if facing > (0.6 if peek_seen else 0.35) or (dist < 2.0 and not peek_seen) or lit:
+		if facing > (0.6 if peek_seen else 0.35) or (dist < 2.0 and close) or lit:
 			var q := PhysicsRayQueryParameters3D.create(eye, target, 1 | 2)
 			q.exclude = [get_rid(), player.get_rid()]
 			if peek_seen:
@@ -685,6 +727,7 @@ func _listen_tick(delta: float) -> void:
 	if _listen_t <= 0.0:
 		_listen_door = null
 		state = State.PATROL
+		_leave_here()
 		_wait = 0.5
 
 
@@ -771,23 +814,25 @@ func _doors() -> void:
 		return
 	for d in builder.doors:
 		if is_instance_valid(d) and not d.is_open and d.global_position.distance_to(global_position) < 1.4:
-			if monster and not d.monster_route and not d.broken:
+			var dir := _director()
+			if monster and not d.monster_route and not d.broken and not (dir != null and dir.door_out(global_position, d)):
 				if _monster_at_door(d):
 					return
 				continue
-			d.teacher_pass(self)
 			_passed_doors[d.get_instance_id()] = {"pos": d.global_position, "t": _now()}
+			d.teacher_pass(self)
 
 
 ## Het monster staat voor een dichte deur naar een kamer. Wil het erdoor (jacht, kast), dan
 ## ramt het hem open; anders blijft het even staan luisteren en gaat dan ergens anders heen.
 ## Geeft false als het pad niet door deze deur gaat (het loopt er alleen langs).
 func _monster_at_door(d: Door) -> bool:
-	if not _behind_door(d, _target):
+	if not _behind_door(d, _target) or not _path_through(d):
 		return false
 	if wants_in():
-		d.monster_force(self)
+		# eerst onthouden dat het deze deur zelf was: het gebeuk telt dan niet als spoor
 		_passed_doors[d.get_instance_id()] = {"pos": d.global_position, "t": _now()}
+		d.monster_force(self)
 		return true
 	if _listen_door == d:
 		return true
@@ -798,6 +843,34 @@ func _monster_at_door(d: Door) -> bool:
 	if _voice != null:
 		_voice.sniff()
 	return true
+
+
+## Gaat de rest van het pad echt door deze deuropening? Alleen kijken aan welke kant het doel ligt
+## is te weinig: in een gang bleef het monster dan bij elke lokaaldeur staan waar het langsliep,
+## en bij de deur waar het net zelf uit kwam.
+func _path_through(d: Door) -> bool:
+	var path := PackedVector3Array([global_position])
+	path.append_array(_agent.get_current_navigation_path().slice(_agent.get_current_navigation_path_index()))
+	return path_crosses(path, d)
+
+
+## Kruist dit pad de opening van deur d: van de ene naar de andere kant van het deurvlak, binnen de
+## breedte van het kozijn?
+static func path_crosses(path: PackedVector3Array, d: Door) -> bool:
+	var o := d.global_position
+	var n := d.global_transform.basis.z
+	n.y = 0.0
+	n = n.normalized()
+	var half := d.width * 0.5 + 0.35
+	for i in range(1, path.size()):
+		var da := (path[i - 1] - o).dot(n)
+		var db := (path[i] - o).dot(n)
+		if (da >= 0.0) == (db >= 0.0):
+			continue
+		var c := path[i - 1].lerp(path[i], da / (da - db)) - o
+		if absf(c.x * n.z - c.z * n.x) < half and absf(c.y) < 1.8:
+			return true
+	return false
 
 
 func _step_up(delta: float) -> void:

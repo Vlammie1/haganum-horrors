@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { MaterialRegistry, makeNoiseTexture, makeSurfaceMaterial, srgb, withVolume } from "../render/materials";
+import { makeBakedMaterial, type LightPack } from "../render/lightmap";
 import { DEPTH_LAYER } from "../render/post";
 import { Dict, MeshData, MeshRec, ObjNode, WorldPack, Xf, colliderBoxes, colliderTris, decodeMesh } from "./pack";
 import { Physics } from "./physics";
@@ -41,8 +42,8 @@ const LAYOUT_ATTRS = ["position", "normal", "aMat", "aCol"] as const;
 export class World {
   scene = new THREE.Scene();
   reg: MaterialRegistry;
-  surface: THREE.MeshStandardMaterial;
-  surface2: THREE.MeshStandardMaterial;
+  surface: THREE.Material;
+  surface2: THREE.Material;
   physics: Physics;
   /** vaste geometrie per soort: [schaduw, dubbelzijdig] */
   statics: THREE.BatchedMesh[] = [];
@@ -61,11 +62,12 @@ export class World {
   private dirty = new Set<ObjInstance>();
   stats = { tris: 0, verts: 0, staticDraws: 0, chunks: 0, objects: 0, decodeMs: 0 };
 
-  constructor(public pack: WorldPack, private texBase: string) {
+  constructor(public pack: WorldPack, private texBase: string, public light: LightPack | null = null) {
     this.reg = new MaterialRegistry(pack.json.materials);
     const noise = makeNoiseTexture();
-    this.surface = makeSurfaceMaterial(this.reg, noise, THREE.FrontSide);
-    this.surface2 = makeSurfaceMaterial(this.reg, noise, THREE.DoubleSide);
+    const make = light ? makeBakedMaterial : makeSurfaceMaterial;
+    this.surface = make(this.reg, noise, THREE.FrontSide);
+    this.surface2 = make(this.reg, noise, THREE.DoubleSide);
     this.physics = new Physics(colliderBoxes(pack), colliderTris(pack));
     this.loadTextures();
     this.buildStatic();
@@ -158,6 +160,7 @@ export class World {
       col.fill(255);
       g.setAttribute("aCol", new THREE.BufferAttribute(col, 4, true));
     }
+    if (forBatch && d.lm) g.setAttribute("aLm", new THREE.BufferAttribute(d.lm, 2));
     if (d.uv) g.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
     g.setIndex(new THREE.BufferAttribute(d.idx, 1));
     // grenzen in gekwantiseerde eenheden (de matrix van de mesh schaalt ze)
@@ -179,7 +182,10 @@ export class World {
     const t0 = performance.now();
     const chunks = this.pack.json.chunks;
     // eerst alles uitpakken en tellen, dan de batches precies zo groot maken als nodig
-    const decoded: MeshData[][] = chunks.map((c) => c.batches.map((b) => decodeMesh(this.pack, b)));
+    // licht.pack telt de ondoorzichtige meshes door: eerst de vakken, dan de objecten
+    let li = 0;
+    const lit = this.light;
+    const decoded: MeshData[][] = chunks.map((c) => c.batches.map((b) => decodeMesh(this.pack, b, lit && b.kind === "opaque" ? { ...lit.meshes[li++], blob: lit.blob } : undefined)));
     this.stats.decodeMs = performance.now() - t0;
     const groups = new Map<string, { verts: number; idx: number; n: number }>();
     const keyOf = (r: MeshRec) => `${r.shadow ? 1 : 0}${r.double ? 1 : 0}`;
@@ -189,7 +195,7 @@ export class World {
         const k = keyOf(d.rec);
         const g = groups.get(k) || { verts: 0, idx: 0, n: 0 };
         g.verts += d.rec.count;
-        g.idx += d.rec.icount;
+        g.idx += d.idx.length;
         g.n++;
         groups.set(k, g);
       }
@@ -214,9 +220,10 @@ export class World {
       const inst: { batch: THREE.BatchedMesh; id: number }[] = [];
       const extra: THREE.Mesh[] = [];
       for (const d of decoded[ci]) {
-        this.stats.tris += d.rec.icount / 3;
+        this.stats.tris += d.idx.length / 3;
         this.stats.verts += d.rec.count;
         if (d.rec.kind === "opaque") {
+          if (!d.idx.length) continue;
           const bm = batches.get(keyOf(d.rec))!;
           const geo = this.geometry(d, true);
           const gid = bm.addGeometry(geo);
@@ -279,6 +286,7 @@ export class World {
         }
       }
     }
+    let li = this.light?.static ?? 0;
     this.dynOpaque = new THREE.BatchedMesh(Math.max(1, n), Math.max(3, verts), Math.max(3, idx), this.surface2);
     this.dynOpaque.name = "objecten";
     this.dynOpaque.castShadow = true;
@@ -319,7 +327,11 @@ export class World {
         for (const d of meshData.get(nd.mesh)!) {
           if (d.rec.kind === "opaque") {
             let gid = geomIds.get(d);
-            if (gid === undefined) {
+            if (this.light) {
+              // elk object heeft zijn eigen plek in de lichtkaart, dus ook zijn eigen geometrie
+              const own = decodeMesh(this.pack, d.rec, { ...this.light.meshes[li++], blob: this.light.blob });
+              gid = this.dynOpaque.addGeometry(this.geometry(own, true));
+            } else if (gid === undefined) {
               gid = this.dynOpaque.addGeometry(this.geometry(d, true));
               geomIds.set(d, gid);
             }

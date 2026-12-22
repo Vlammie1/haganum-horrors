@@ -28,8 +28,21 @@ en weggeschreven, en de spellogica is een regel-voor-regel vertaling van de GDSc
   `get_prompt`/`interact` vindt).
 - `src/engine/labels.ts`: Label3D (vaste teksten op atlasbladen, `DynamicLabel` voor teksten die veranderen).
 - `src/render/lights.ts`: de 314 lampen (FlickerLight) en een pool van echte lichtbronnen.
+- `src/render/lightmap.ts`: het licht dat vooraf is uitgerekend door `tools/bake_light.mjs`
+  (straalberekening op de processor, geen videokaart nodig):
+  - elk plat vlak heeft een kaartje in een plaat van 2048 pixels breed; elk hoekpunt weet zijn plek
+    daarin (`aLm`). Twee toestanden: A alle lampen aan, B na de stroomstoring, plus hoe vrij een plek
+    ligt (donkere hoeken). `updateBaked` mengt A en B en zet de lampen die nu anders branden dan in
+    de kaart (flikkeren, aanspringen, uitvallen) er als losse lichten bij;
+  - de zaklamp blijft echt licht, met schaduw en met het licht dat de verlichte plek terugkaatst
+    (`updateTorch`);
+  - `licht.pack` bevat ook per mesh de driehoeken die je ooit kunt zien; de rest (een derde) tekent
+    de webversie nooit. Een derde persoon of een vliegende camera (F3) kan dus gaten zien;
+  - het bestand kent een vingerafdruk van de wereld. Klopt die niet (nieuwe export), dan staat er een
+    waarschuwing in de console en rekent het spel de lampen per beeld uit, zoals vroeger
+    (`materials.ts`, `volumetric.ts`; ook met `?lamp=1`, en altijd in VR).
 
-Een wijziging aan het gebouw in Godot: opnieuw exporteren en inpakken (zie README), verder niets.
+Een wijziging aan het gebouw in Godot: `npm run wereld` (exporteren, inpakken, zichtbaarheid, licht).
 Extra gegevens nodig uit Godot? Voeg ze toe in `web_export.gd` (klein en los van de rest) en exporteer opnieuw.
 
 ## 2. Spellogica: één op één vertaald
@@ -72,6 +85,10 @@ Extra gegevens nodig uit Godot? Voeg ze toe in `web_export.gd` (klein en los van
 
 ## 4. Testen
 
+- `node tools/speltest.mjs` speelt het spel na zonder beeld (dev-server aan): liggen alle sleutels en
+  hulpmiddelen waar je erbij kunt, gaan de uitgangen pas open met vier sleutels, volgt je hartslag de
+  afstand tot het monster, komt het op de wekker af, zwerft het rond, en is het na een jacht binnen
+  25 seconden weg bij elke kast. Draai dit na elke wijziging aan de regie of het monster.
 - `npm run dev` (vite). Screenshots en metingen met de echte GPU: `node tools/shot.mjs <naam> "<query>"`
   en `node tools/bench.mjs "<query>"` (gebruiken de headless shell van Playwright; een gewone
   chrome.exe wordt op deze pc door een blokkeerprogramma afgesloten).

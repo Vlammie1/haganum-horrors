@@ -28,6 +28,8 @@ export const volumeUniforms = {
   uFogMax: { value: 40.0 },
   uTime: { value: 0 },
   uFrame: { value: 0 },
+  /** stappen door de mist die nu gelden (nooit meer dan VOL_STEPS; de regelaar in post.ts) */
+  uVolSteps: { value: 64 },
   uLampCount: { value: 0 },
   uLampPos: { value: Array.from({ length: MAX_FOG_LAMPS }, () => new THREE.Vector4()) },
   uLampCol: { value: Array.from({ length: MAX_FOG_LAMPS }, () => new THREE.Vector3()) },
@@ -51,7 +53,7 @@ export const volumeUniforms = {
 };
 
 /** Aantal stappen door de mist per pixel: hangt af van de kwaliteit (0 = alleen de formules). */
-export const volumeDefines = { VOL_STEPS: 8, VOL_SHADOW: 1, HH_BUMP: 1 };
+export const volumeDefines = { VOL_STEPS: 8, VOL_SHADOW: 1, HH_BUMP: 1, HH_FINE: 1 };
 
 export const VOLUME_PARS = /* glsl */ `
 uniform vec3 uFogColor;
@@ -61,6 +63,7 @@ uniform float uVolAlbedo;
 uniform float uFogMax;
 uniform float uTime;
 uniform float uFrame;
+uniform int uVolSteps;
 uniform int uLampCount;
 uniform vec4 uLampPos[${MAX_FOG_LAMPS}];
 uniform vec3 uLampCol[${MAX_FOG_LAMPS}];
@@ -131,9 +134,11 @@ vec3 hhVolume(vec3 col, vec3 wpos, float sky) {
 #if VOL_STEPS > 0
 	// zaklamp en zon/maan uit: geen stappen (de meeste pixels hebben dan niets te doen)
 	if (uFlashOn > 0.5 || uMoonOn > 0.5) {
-	float dt = tm / float(VOL_STEPS);
+	int steps = min(VOL_STEPS, uVolSteps);
+	float dt = tm / float(steps);
 	float j = hhIgn(gl_FragCoord.xy);
 	for (int k = 0; k < VOL_STEPS; k++) {
+		if (k >= steps) break;
 		vec3 p = ro + rd * ((float(k) + j) * dt);
 		if (uFlashOn > 0.5) {
 			vec3 d = p - uFlashPos;
@@ -224,7 +229,7 @@ export function injectVolume(shader: THREE.WebGLProgramParametersWithUniforms, w
   );
   // de stappen door de mist alleen als de mist in het materiaal zit (VR): anders zou elke andere
   // kwaliteit andere shaders geven voor iets dat ze niet gebruiken
-  shader.defines = { ...(shader.defines || {}), HH_BUMP: volumeDefines.HH_BUMP };
+  shader.defines = { ...(shader.defines || {}), HH_BUMP: volumeDefines.HH_BUMP, HH_FINE: volumeDefines.HH_FINE };
   if (!renderConfig.fogInMaterial) return;
   shader.defines = { ...shader.defines, ...volumeDefines };
   Object.assign(shader.uniforms, volumeUniforms);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { VOLUME_PARS, volumeDefines, volumeUniforms } from "./volumetric";
 import { surfaceUniforms } from "./materials";
+import { bakedConfig, flashConfig } from "./lightmap";
 import type { Quality } from "./quality";
 
 /**
@@ -152,66 +153,15 @@ void main() {
 }
 `;
 
-/**
- * SSAO, mist en volumetrische mist op de 3D-resolutie (niet per schermpixel: in de enge stijl is
- * het 3D-beeld maar 200 lijnen hoog, en met de VHS-kleurrand las de eindpass het beeld drie keer).
- */
-const FOG_FRAG = /* glsl */ `
-uniform sampler2D tScene;
-uniform sampler2D tDepth;
-uniform sampler2D tAO;
-uniform mat4 uInvViewProj;
-uniform float uFogPost;
-uniform float uAO;        // hoeveel de SSAO het licht dempt (0 = uit)
-varying vec2 vUv;
-void main() {
-	vec3 col = texture2D(tScene, vUv).rgb;
-	if (uAO > 0.0) col *= mix(1.0, texture2D(tAO, vUv).r, uAO);
-	if (uFogPost > 0.5) {
-		float z = texture2D(tDepth, vUv).r;
-		vec4 w = uInvViewProj * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
-		col = hhVolume(col, w.xyz / w.w, step(1.0, z));
-	}
-	gl_FragColor = vec4(col, 1.0);
-}
-`;
-
-const FINAL_FRAG = /* glsl */ `
-uniform sampler2D tFogged;
+/** Van licht naar beeld: tonemapping, sRGB en glow. */
+const TONE = /* glsl */ `
 uniform sampler2D tBloom;
 uniform sampler2D tExposure;
-uniform float uTime;
-uniform float uBw;
 uniform float uGlow;      // glow_intensity (0 = uit)
 uniform float uExposure;  // tonemap_exposure
 uniform float uAutoExp;
 uniform float uFilmic;    // 1 = Filmic (enge stijl), 0 = AgX
-uniform vec2 uAdjust;     // contrast, verzadiging (Environment.adjustment_*)
-// shaders/post.gdshader
-uniform float uScary;
-uniform vec2 uPixelRes;
-uniform float uLevels;
-uniform float uSaturation;
-uniform vec3 uTint;
-uniform float uGrain;
-uniform float uVignette;
-uniform float uVhs;
-// shaders/overlay.gdshader (de HUD)
-uniform vec2 uOverlay;    // vignet, korrel
-uniform float uExhaust;
-uniform float uBlack;
-uniform float uEyelids;
-uniform vec2 uScreen;     // schermgrootte in pixels
-varying vec2 vUv;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float bayer4(vec2 p) {
-	int x = int(mod(p.x, 4.0));
-	int y = int(mod(p.y, 4.0));
-	int i = x + y * 4;
-	float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	return m[i] / 16.0 - 0.5;
-}
+${THREE.ShaderChunk.tonemapping_pars_fragment}
 vec3 toSrgb(vec3 c) {
 	c = max(c, 0.0);
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -234,8 +184,121 @@ vec3 hhSoftlight(vec3 c, vec3 g) {
 	vec3 hi = c + g * (sqrt(c) - c);
 	return mix(hi, lo, step(c, vec3(0.25)));
 }
+`;
+
+/**
+ * SSAO, mist en volumetrische mist op de 3D-resolutie (niet per schermpixel: in de enge stijl is
+ * het 3D-beeld maar 200 lijnen hoog, en met de VHS-kleurrand las de eindpass het beeld drie keer).
+ * Hier ook meteen de tonemapping: de eindpass (op schermresolutie) leest dan een klein 8-bits beeld,
+ * met in alfa de helderheid om randen mee glad te strijken.
+ */
+const FOG_FRAG = /* glsl */ `
+uniform sampler2D tScene;
+uniform sampler2D tDepth;
+uniform sampler2D tAO;
+uniform mat4 uInvViewProj;
+uniform float uFogPost;
+uniform vec2 uTexel;
+HH_TONE
+uniform float uSky;       // 1 = nachtlucht met maan
+uniform vec3 uMoonAt;
+uniform float uAO;        // hoeveel de SSAO het licht dempt (0 = uit)
+varying vec2 vUv;
+void main() {
+	vec3 col = texture2D(tScene, vUv).rgb;
+	if (uAO > 0.0) col *= mix(1.0, texture2D(tAO, vUv).r, uAO);
+	if (uFogPost > 0.5) {
+		float z = texture2D(tDepth, vUv).r;
+		// een kier van een pixel tussen twee vlakken (daar zie je wat erachter ligt): dichten met de buren
+		float dz = 1.0 - z;
+		for (int i = 0; i < 2; i++) {
+			vec2 o = i == 0 ? vec2(uTexel.x, 0.0) : vec2(0.0, uTexel.y);
+			float a = 1.0 - texture2D(tDepth, vUv + o).r, b = 1.0 - texture2D(tDepth, vUv - o).r;
+			// (1 - z) is ongeveer omgekeerd evenredig met de afstand
+			if (min(a, b) > dz * 1.015 + 1e-6 && abs(a - b) < 0.12 * a) {
+				z = 1.0 - min(a, b);
+				col = 0.5 * (texture2D(tScene, vUv + o).rgb + texture2D(tScene, vUv - o).rgb);
+				break;
+			}
+		}
+		vec4 w = uInvViewProj * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+		vec3 wp = w.xyz / w.w;
+		if (z >= 1.0 && uSky > 0.0) {
+			// nacht: donkerblauw naar boven, een zweem stadslicht aan de horizon, en de maan met een krans
+			vec3 rd = normalize(wp - uCamPos);
+			float h = clamp(rd.y, 0.0, 1.0);
+			col = mix(vec3(0.035, 0.030, 0.034), vec3(0.006, 0.009, 0.020), sqrt(h));
+			float m = max(dot(rd, uMoonAt), 0.0);
+			col += vec3(0.9, 0.95, 1.0) * (smoothstep(0.99955, 0.99975, m) * 2.2 + 0.05 * pow(m, 180.0) + 0.012 * pow(m, 12.0));
+		} else col = hhVolume(col, wp, step(1.0, z));
+	}
+	float e = uExposure;
+	if (uAutoExp > 0.5) e *= texture2D(tExposure, vec2(0.5)).r;
+	col = toSrgb(hhTonemap(col * e));
+	if (uGlow > 0.0) col = hhSoftlight(col, toSrgb(hhTonemap(texture2D(tBloom, vUv).rgb * uGlow)));
+	// een halve stap ruis: anders geven 8 bits strepen in het donker
+	col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+	gl_FragColor = vec4(col, dot(col, vec3(0.299, 0.587, 0.114)));
+}
+`;
+
+const FINAL_FRAG = /* glsl */ `
+uniform sampler2D tFogged;
+uniform float uTime;
+uniform float uBw;
+uniform vec2 uSrc;        // een pixel van het 3D-beeld
+uniform vec2 uSmooth;     // randen gladstrijken (0 of 1), verscherpen
+uniform vec2 uAdjust;     // contrast, verzadiging (Environment.adjustment_*)
+// shaders/post.gdshader
+uniform float uScary;
+uniform vec2 uPixelRes;
+uniform float uLevels;
+uniform float uSaturation;
+uniform vec3 uTint;
+uniform float uGrain;
+uniform float uVignette;
+uniform float uVhs;
+// shaders/overlay.gdshader (de HUD)
+uniform vec2 uOverlay;    // vignet, korrel
+uniform float uExhaust;
+uniform float uFear;      // 0..1: hoe dichtbij het monster is, klopt met je hart mee
+uniform float uBlack;
+uniform float uEyelids;
+uniform vec2 uScreen;     // schermgrootte in pixels
+varying vec2 vUv;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float bayer4(vec2 p) {
+	int x = int(mod(p.x, 4.0));
+	int y = int(mod(p.y, 4.0));
+	int i = x + y * 4;
+	float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	return m[i] / 16.0 - 0.5;
+}
 vec3 hhScene(vec2 uv) {
 	return texture2D(tFogged, uv).rgb;
+}
+/**
+ * Realistische stijl: trapjes langs randen gladstrijken (FXAA, de korte versie) en het beeld iets
+ * verscherpen, zodat een lagere 3D-resolutie niet wazig oogt.
+ */
+vec3 hhSmooth(vec2 uv) {
+	vec4 m = texture2D(tFogged, uv);
+	float nw = texture2D(tFogged, uv + vec2(-0.5, -0.5) * uSrc).a, ne = texture2D(tFogged, uv + vec2(0.5, -0.5) * uSrc).a;
+	float sw = texture2D(tFogged, uv + vec2(-0.5, 0.5) * uSrc).a, se = texture2D(tFogged, uv + vec2(0.5, 0.5) * uSrc).a;
+	float lo = min(m.a, min(min(nw, ne), min(sw, se))), hi = max(m.a, max(max(nw, ne), max(sw, se)));
+	if (hi - lo > max(0.035, hi * 0.11)) {
+		vec2 d = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+		float r = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+		d = clamp(d / (min(abs(d.x), abs(d.y)) + r), -6.0, 6.0) * uSrc;
+		vec3 a = 0.5 * (texture2D(tFogged, uv - d / 6.0).rgb + texture2D(tFogged, uv + d / 6.0).rgb);
+		vec4 b = 0.25 * (texture2D(tFogged, uv - d * 0.5) + texture2D(tFogged, uv + d * 0.5));
+		b.rgb += 0.5 * a;
+		float lb = dot(b.rgb, vec3(0.299, 0.587, 0.114));
+		return lb < lo || lb > hi ? a : b.rgb;
+	}
+	float avg = 0.25 * (nw + ne + sw + se);
+	return m.rgb * clamp(1.0 + uSmooth.y * (m.a - avg) / max(m.a, 0.04), 0.8, 1.25);
 }
 
 void main() {
@@ -257,12 +320,8 @@ void main() {
 		col.b = mix(col.b, hhScene(puv - vec2(ca, 0.0)).b, step(1e-5, ca));
 		uv = puv;
 	} else {
-		col = hhScene(uv);
+		col = uSmooth.x > 0.5 ? hhSmooth(uv) : hhScene(uv);
 	}
-	float e = uExposure;
-	if (uAutoExp > 0.5) e *= texture2D(tExposure, vec2(0.5)).r;
-	col = toSrgb(hhTonemap(col * e));
-	if (uGlow > 0.0) col = hhSoftlight(col, toSrgb(hhTonemap(texture2D(tBloom, uv).rgb * uGlow)));
 	col = mix(vec3(0.5), col, uAdjust.x);
 	col = mix(vec3(dot(col, vec3(1.0 / 3.0))), col, uAdjust.y);
 	uv = vUv;
@@ -277,6 +336,12 @@ void main() {
 	col *= uTint;
 	col += (hash(uv * 731.0 + fract(uTime) * 97.0) - 0.5) * uGrain;
 	col *= 1.0 - smoothstep(0.35, 0.95, length((vUv - 0.5) * vec2(1.25, 1.0))) * uVignette;
+
+	// je hart: de randen worden donker en trekken weg naar rood, slag voor slag
+	if (uFear > 0.0) {
+		float ring = smoothstep(0.22, 0.78, length((vUv - 0.5) * vec2(1.1, 0.95))) * uFear;
+		col = mix(col, vec3(dot(col, vec3(0.45, 0.4, 0.15))) * vec3(0.5, 0.06, 0.05), ring * 0.75);
+	}
 
 	// overlay.gdshader: een laag erover met alfa
 	vec2 ou = vUv - 0.5;
@@ -306,6 +371,10 @@ export interface PostEnv {
   auto_exposure: boolean;
   auto_exposure_scale: number;
   auto_exposure_speed: number;
+  /** kleinste gemiddelde helderheid waar de belichting naar toe regelt: hoger = het donker blijft donker */
+  auto_exposure_min?: number;
+  /** nachtlucht tekenen: richting naar de maan */
+  sky?: THREE.Vector3 | null;
   glow: boolean;
   glow_intensity: number;
   glow_bloom: number;
@@ -364,6 +433,8 @@ export class PostChain {
   final: THREE.ShaderMaterial;
   /** glow (bloom) mag: hangt af van de kwaliteit */
   bloomOn = true;
+  /** randen gladstrijken en verscherpen (realistische stijl) */
+  smooth = true;
   /** SSAO mag: hangt af van de kwaliteit (vanaf "midden") */
   ssaoOn = true;
   /**
@@ -403,7 +474,7 @@ export class PostChain {
     const opts = { type: THREE.HalfFloatType, depthBuffer: true, samples: 0 };
     this.scene = new THREE.WebGLRenderTarget(1, 1, opts);
     this.scene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-    this.fogged = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.fogged = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
     for (let i = 0; i < 5; i++) {
       const t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
       t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
@@ -427,7 +498,7 @@ export class PostChain {
     this.lum = fs(LUM_FRAG, { tSrc: { value: this.lumSmall.texture }, tPrev: { value: null }, uExp: { value: new THREE.Vector4(0.35, 0.05, 0.1, 8) } });
     // de pass zelf tekent met een eigen camera: de mist rekent vanaf de echte camera (uCamPos)
     const volume = "uniform vec3 uCamPos;\n#define cameraPosition uCamPos\n" + VOLUME_PARS;
-    this.fog = fs(FOG_FRAG.replace("varying vec2 vUv;", "varying vec2 vUv;\n" + volume), {
+    this.fog = fs(FOG_FRAG.replace("HH_TONE", TONE).replace("varying vec2 vUv;", "varying vec2 vUv;\n" + volume), {
       ...volumeUniforms,
       tScene: { value: this.scene.texture },
       tDepth: { value: this.scene.depthTexture },
@@ -435,21 +506,28 @@ export class PostChain {
       uInvViewProj: { value: new THREE.Matrix4() },
       uCamPos: { value: new THREE.Vector3() },
       uFogPost: { value: 1 },
+      uTexel: { value: new THREE.Vector2() },
+      uSky: { value: 0 },
+      uMoonAt: { value: new THREE.Vector3(0, 1, 0) },
       uAO: { value: 0 },
-    });
-    this.fog.defines = { ...volumeDefines };
-    this.final = fs(FINAL_FRAG, {
-      tFogged: { value: this.fogged.texture },
+      tBloom: { value: this.mips[2].texture },
       tExposure: { value: this.expTargets[0].texture },
       uGlow: { value: 0 },
       uExposure: { value: 1.15 },
       uAutoExp: { value: 0 },
       uFilmic: { value: 0 },
+      toneMappingExposure: { value: 1 },
+    });
+    this.fog.defines = { ...volumeDefines };
+    this.fog.toneMapped = false;
+    this.final = fs(FINAL_FRAG, {
+      tFogged: { value: this.fogged.texture },
+      uSrc: { value: new THREE.Vector2() },
+      uSmooth: { value: new THREE.Vector2(1, 0.6) },
       uAdjust: { value: new THREE.Vector2(1, 1) },
-      tBloom: { value: this.mips[2].texture }, toneMappingExposure: { value: 1 },
       uScary: { value: 0 }, uPixelRes: { value: new THREE.Vector2(356, 200) }, uLevels: { value: 18 }, uTime: { value: 0 }, uBw: { value: 0 },
       uSaturation: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uVignette: { value: 0.25 }, uGrain: { value: 0.015 }, uVhs: { value: 0 },
-      uOverlay: { value: new THREE.Vector2(0.2, 0) }, uBlack: { value: 0 }, uExhaust: { value: 0 }, uEyelids: { value: 1 }, uScreen: { value: new THREE.Vector2(1, 1) },
+      uOverlay: { value: new THREE.Vector2(0.2, 0) }, uBlack: { value: 0 }, uExhaust: { value: 0 }, uFear: { value: 0 }, uEyelids: { value: 1 }, uScreen: { value: new THREE.Vector2(1, 1) },
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
     this.quad.frustumCulled = false;
@@ -459,8 +537,8 @@ export class PostChain {
   setQuality(q: Quality): void {
     this.quality = q;
     this.scale = this.fixedScale || q.startScale;
-    this.bloomOn = q.bloom;
     this.ssaoOn = q.ssao;
+    this.setDetail(3);
     // stappen door de mist (volumeDefines) kunnen per kwaliteit anders zijn
     const d = this.fog.defines as Record<string, number>;
     if (d.VOL_STEPS !== volumeDefines.VOL_STEPS || d.VOL_SHADOW !== volumeDefines.VOL_SHADOW) {
@@ -478,31 +556,71 @@ export class PostChain {
   }
 
   /**
-   * Dynamische resolutie (realistische stijl): zakt het beeld onder 55 fps, dan omlaag; ruim
-   * boven 58 fps een tijd lang, dan voorzichtig omhoog.
+   * De regelaar: het spel moet op elke stand soepel lopen. De gekozen kwaliteit is een bovengrens.
+   * Zakt het beeld onder 55 fps, dan om en om de 3D-resolutie omlaag (realistische stijl) en het
+   * fijne werk (detail 3 tot 0: textures onder een schuine hoek, glans van lampen, stappen door de
+   * mist, glow en gladde randen, hoe vaak de schaduw van de zaklamp ververst). Dat zijn allemaal
+   * getallen voor de shader: er wordt niets opnieuw gecompileerd, dus het hapert niet. Loopt het een
+   * tijd ruim boven 58 fps, dan voorzichtig weer omhoog. Is de processor de rem en niet de
+   * videokaart, dan helpt minder resolutie niet en blijft het beeld scherp.
    */
+  detail = 3;
+  /** JavaScript-tijd per beeld (ms, gemiddeld; main.ts) */
+  cpuMs = 0;
   private updateScale(dtMs: number): void {
     const q = this.quality;
-    if (!q || this.fixedScale || this.params.scary) return;
+    if (!q || this.fixedScale) return;
+    const scary = this.params.scary;
     const dt = Math.min(dtMs, 100) / 1000;
     this.frameMs += (Math.min(dtMs, 100) - this.frameMs) * 0.1;
     if (this.frameMs > 18.5) {
       this.slowT += dt;
-      this.fastT = 0;
+      this.fastT = Math.min(this.fastT, 0);
     } else if (this.frameMs < 17.4) {
       this.fastT += dt;
       this.slowT = 0;
     }
     // veel te traag: sneller en grover omlaag; daarna een tijd niet meer omhoog (geen heen-en-weer)
     const crawling = this.frameMs > 30;
-    if (this.slowT > (crawling ? 0.15 : 0.35) && this.scale > q.minScale) {
-      this.scale = Math.max(q.minScale, this.scale - (crawling ? 0.1 : 0.05));
+    if (this.slowT > (crawling ? 0.15 : 0.35)) {
       this.slowT = 0;
+      // eerst wat je nauwelijks ziet, dan resolutie tot 70%, dan het fijne werk, dan de rest
+      const lower = (min: number) => {
+        if (scary || this.scale <= min || this.cpuMs > this.frameMs * 0.75) return false;
+        this.scale = Math.max(min, this.scale - (crawling ? 0.1 : 0.05));
+        this.fastT = -8;
+        return true;
+      };
+      if (this.detail === 3) this.setDetail(2);
+      else if (lower(Math.max(q.minScale, 0.7))) return;
+      else if (this.detail === 2) this.setDetail(1);
+      else if (lower(q.minScale)) return;
+      else if (this.detail === 1) this.setDetail(0);
       this.fastT = -8;
-    } else if (this.fastT > 2.5 && this.scale < q.maxScale) {
-      this.scale = Math.min(q.maxScale, this.scale + 0.05);
+    } else if (this.fastT > 2.5) {
       this.fastT = 0;
+      const higher = (max: number) => {
+        if (scary || this.scale >= max) return false;
+        this.scale = Math.min(max, this.scale + 0.05);
+        return true;
+      };
+      if (this.detail === 0) this.setDetail(1);
+      else if (this.detail === 1 && !higher(Math.min(q.maxScale, 0.7))) this.setDetail(2);
+      else if (this.detail === 2 && !higher(q.maxScale)) this.setDetail(3);
+      else if (this.detail === 3) higher(q.maxScale);
     }
+  }
+
+  private setDetail(d: number): void {
+    this.detail = d;
+    const q = this.quality;
+    if (!q) return;
+    bakedConfig.spec = Math.min(q.glans, [0, 0, 1, 3][d]);
+    volumeUniforms.uVolSteps.value = Math.max(2, Math.round(q.volSteps * [0.4, 0.6, 0.8, 1][d]));
+    surfaceUniforms.uFine.value = d === 3 ? 1 : 0;
+    this.bloomOn = q.bloom && d > 0;
+    this.smooth = q.name !== "laag" || d > 1;
+    flashConfig.every = d > 1 ? 1 : d === 1 ? 2 : 3;
   }
 
   /** 3D-resolutie: in de enge stijl precies het pixelraster (zoals Look._eng_scale in Godot), anders schaal x scherm. */
@@ -520,6 +638,7 @@ export class PostChain {
       w = Math.max(1, Math.round(sw * scale));
       h = Math.max(1, Math.round(sh * scale));
     }
+    this.fog.uniforms.uTexel.value.set(1 / w, 1 / h);
     const filter = scary ? THREE.NearestFilter : THREE.LinearFilter;
     this.scene.texture.minFilter = this.scene.texture.magFilter = filter;
     this.fogged.texture.minFilter = this.fogged.texture.magFilter = filter;
@@ -538,6 +657,8 @@ export class PostChain {
     }
     const u = this.final.uniforms;
     u.uScary.value = scary ? 1 : 0;
+    u.uSrc.value.set(1 / w, 1 / h);
+    u.uSmooth.value.set(scary || !this.smooth ? 0 : 1, w < sw ? 0.7 : 0.35);
     // Godot: pixelraster van de nabewerking op pixel_h lijnen over het hele scherm
     u.uPixelRes.value.set((pixelH * sw) / sh, pixelH);
     u.uScreen.value.set(sw, sh);
@@ -551,13 +672,15 @@ export class PostChain {
   }
 
   private syncUniforms(dtS: number): void {
-    const u = this.final.uniforms, e = this.env, p = this.params, o = this.overlay;
-    u.uExposure.value = e.exposure;
-    u.uFilmic.value = e.tonemap === "filmic" ? 1 : 0;
+    const u = this.final.uniforms, e = this.env, p = this.params, o = this.overlay, f = this.fog.uniforms;
+    f.uExposure.value = e.exposure;
+    f.uSky.value = e.sky ? 1 : 0;
+    if (e.sky) f.uMoonAt.value.copy(e.sky);
+    f.uFilmic.value = e.tonemap === "filmic" ? 1 : 0;
     u.uAdjust.value.set(e.contrast, e.saturation);
-    u.uGlow.value = this.bloomOn && e.glow ? e.glow_intensity : 0;
-    this.fog.uniforms.uAO.value = this.ssaoOn && e.ssao ? Math.min(1, e.ssao_light_affect + (1 - e.ssao_light_affect) * e.ssao_ambient_share) : 0;
-    u.uAutoExp.value = e.auto_exposure ? 1 : 0;
+    f.uGlow.value = this.bloomOn && e.glow ? e.glow_intensity : 0;
+    f.uAO.value = this.ssaoOn && e.ssao ? Math.min(1, e.ssao_light_affect + (1 - e.ssao_light_affect) * e.ssao_ambient_share) : 0;
+    f.uAutoExp.value = e.auto_exposure ? 1 : 0;
     u.uLevels.value = p.levels;
     u.uSaturation.value = p.saturation;
     u.uTint.value.set(p.tint[0], p.tint[1], p.tint[2]);
@@ -567,12 +690,12 @@ export class PostChain {
     u.uBw.value = p.bw;
     u.uOverlay.value.set(o.vignette, o.grain);
     this.glowIn.uniforms.uGlow.value.set(e.glow_hdr_threshold, e.glow_bloom, e.exposure);
-    this.glowIn.uniforms.uAutoExp.value = u.uAutoExp.value;
+    this.glowIn.uniforms.uAutoExp.value = f.uAutoExp.value;
     this.ssao.uniforms.uParams.value.set(e.ssao_radius, e.ssao_intensity);
     // Godot: belichting = schaal / gemiddelde helderheid; die helderheid ligt tussen
     // min_sensitivity en max_sensitivity x 12,5 / 100 / 100 (0 en 800 ISO: 0 en 1). Een ondergrens
     // van 0 kan hier niet (oneindig fel in het donker); MIN_LUM is gekozen op de Godot-beelden.
-    this.lum.uniforms.uExp.value.set(e.auto_exposure_scale, 1 - Math.exp(-e.auto_exposure_speed * dtS), PostChain.MIN_LUM, 1);
+    this.lum.uniforms.uExp.value.set(e.auto_exposure_scale, 1 - Math.exp(-e.auto_exposure_speed * dtS), e.auto_exposure_min ?? PostChain.MIN_LUM, 1);
   }
 
   /**
@@ -641,7 +764,7 @@ export class PostChain {
       this.pass(this.ssao, this.aoTarget);
     }
 
-    if (u.uAutoExp.value > 0) {
+    if (f.uAutoExp.value > 0) {
       // gemiddelde helderheid: eerst naar 8x8 (via de glowketen niet: die heeft een drempel)
       this.copy.uniforms.tSrc.value = this.scene.texture;
       this.copy.uniforms.uTexel.value.set(0.5 / 8, 0.5 / 8);
@@ -651,11 +774,11 @@ export class PostChain {
       const next = this.expTargets[this.expIndex];
       this.lum.uniforms.tPrev.value = prev.texture;
       this.pass(this.lum, next);
-      u.tExposure.value = next.texture;
+      f.tExposure.value = next.texture;
       this.glowIn.uniforms.tExposure.value = next.texture;
     }
 
-    if (u.uGlow.value > 0) {
+    if (f.uGlow.value > 0) {
       // Godot: glow_levels 3 en 5 (1/8 en 1/32 van het beeld), elk met gewicht 1
       let src: THREE.Texture = this.scene.texture;
       for (let i = 0; i < this.mips.length; i++) {

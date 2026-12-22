@@ -1,5 +1,6 @@
 {
   "style": "eng",
+  "web_style": "realistisch",
   "mouse_sensitivity": 0.0025,
   "fov": 75,
   "volumetric_fog": true,

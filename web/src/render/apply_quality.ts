@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { G } from "../engine/core";
 import { UiKit } from "../ui/ui_kit";
-import { loadTextureArrays } from "./materials";
-import { QUALITIES, QUALITY_ORDER, type Quality } from "./quality";
+import { loadTextureArrays, surfaceUniforms } from "./materials";
+import { QUALITIES, QUALITY_ORDER, withLightmap, type Quality } from "./quality";
+import { bakedConfig } from "./lightmap";
 import { renderConfig, volumeDefines } from "./volumetric";
 import { warmUp } from "./warm";
 
@@ -29,7 +30,8 @@ export function nextQuality(name: string, dir = 1): string {
 let busy: Promise<void> | null = null;
 
 export async function applyQuality(name: string): Promise<void> {
-  const q = QUALITIES[name];
+  let q = QUALITIES[name];
+  if (q && G.world?.light) q = withLightmap(q);
   if (!q || G.quality?.name === name) return;
   // twee keer snel achter elkaar: eerst de vorige afmaken
   while (busy) await busy;
@@ -40,6 +42,13 @@ export async function applyQuality(name: string): Promise<void> {
     volumeDefines.VOL_STEPS = q.volSteps;
     volumeDefines.VOL_SHADOW = q.volShadow;
     volumeDefines.HH_BUMP = q.bump ? 1 : 0;
+    volumeDefines.HH_FINE = q.fine ? 1 : 0;
+    for (const t of [surfaceUniforms.uTexAlbedo.value, surfaceUniforms.uTexNormal.value]) {
+      t.anisotropy = q.fine ? 4 : 1;
+      if (surfaceUniforms.uTexReady.value) t.needsUpdate = true;
+    }
+    bakedConfig.spec = q.glans;
+    for (const m of [G.world.surface, G.world.surface2]) if ("HH_BUMP" in (m.defines ?? {})) Object.assign(m.defines!, { HH_BUMP: volumeDefines.HH_BUMP, HH_FINE: volumeDefines.HH_FINE });
     G.post.setQuality(q);
     G.lamps.resize(q.pool, q.lampShadows, q.lampShadowSize, q.softShadows);
     G.player?.flashlight?.set_quality?.(q.flashShadowSize, q.softShadows);

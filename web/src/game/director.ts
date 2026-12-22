@@ -1700,6 +1700,8 @@ export class Director {
       return;
     }
     this._body_sounds.update(delta, this.fear, this._exertion, player.hidden_in != null);
+    // ook zonder geluid (in de klas) merk je dat het dichterbij komt: de randen kloppen mee
+    if (G.post) G.post.final.uniforms.uFear.value = clampf((this.fear - 0.25) / 0.75, 0.0, 1.0) * (0.45 + 0.55 * this._body_sounds.pulse);
   }
 
   _set_music(layer: string, db: number): void {

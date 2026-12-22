@@ -3,6 +3,7 @@ import { Events, G, Signal, clampf, deg_to_rad, isInteractable, lerpf, move_towa
 import type { Hit } from "../engine/physics";
 import { AudioStreamPlayer, AudioStreamPlayer3D } from "../engine/audio";
 import { volumeUniforms } from "../render/volumetric";
+import { flashConfig, updateTorch } from "../render/lightmap";
 import { Input, InputEvent, MOUSE_MODE_CAPTURED, is_action_pressed } from "./input";
 import { Sfx } from "./sfx";
 import { AlarmClock, Door, SeatSet } from "./world/index";
@@ -74,6 +75,9 @@ export class Flashlight {
   spot_attenuation = 0.7;
   light_volumetric_fog_energy = 0.35;
   private _on = false;
+  private _n = 99;
+  private _last_dir = new THREE.Vector3();
+  private _last_pos = new THREE.Vector3();
 
   constructor() {
     this.light = new THREE.SpotLight(0xffffff, 0, 30, deg_to_rad(26), 0.5, 0.7);
@@ -106,7 +110,6 @@ export class Flashlight {
   }
   set visible(on: boolean) {
     this._on = on;
-    this.light.shadow.autoUpdate = on;
     if (on) this.light.shadow.needsUpdate = true;
   }
 
@@ -127,9 +130,18 @@ export class Flashlight {
     l.distance = this.spot_range;
     l.angle = deg_to_rad(this.spot_angle);
     l.decay = this.spot_attenuation;
-    const u = volumeUniforms;
-    u.uFlashOn.value = this._on ? 1 : 0;
+    volumeUniforms.uFlashOn.value = this._on ? 1 : 0;
     if (!this._on) return;
+    // de schaduw volgt elk beeld, of op een trage computer om de paar beelden
+    // (flashConfig), maar altijd meteen als je je snel omdraait
+    const u = volumeUniforms;
+    this._n++;
+    if (this._n >= flashConfig.every || u.uFlashDir.value.dot(this._last_dir) < 0.9995 || u.uFlashPos.value.distanceToSquared(this._last_pos) > 0.01) {
+      this._n = 0;
+      l.shadow.needsUpdate = true;
+      this._last_dir.copy(u.uFlashDir.value);
+      this._last_pos.copy(u.uFlashPos.value);
+    }
     l.updateWorldMatrix(true, false);
     l.target.updateWorldMatrix(true, false);
     l.getWorldPosition(u.uFlashPos.value);
@@ -993,6 +1005,8 @@ export class Player extends THREE.Object3D {
     this._flash_pivot.quaternion.slerp(_q, clampf(14.0 * delta, 0.0, 1.0));
     this._flash_pivot.updateMatrixWorld(true);
     this.flashlight.sync();
+    const f = this.flashlight;
+    if (f.visible && G.world?.light) updateTorch(delta, f.light_energy, f.light.color, f.spot_range, f.spot_attenuation, f.light.angle, f.light.shadow.mapSize.x);
   }
 
   render_end(): void {

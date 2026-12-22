@@ -31,11 +31,16 @@ var _exertion := 0.0
 ## Vanaf deze afstand (m) begint je hart te bonzen; op FEAR_NEAR is de angst vol.
 const FEAR_FAR := 45.0
 const FEAR_NEAR := 5.0
+## Zo lang (s) moet het monster verder dan CLOSET_FAR (m) van je kast zijn voor het weer eens langskomt.
+const CLOSET_AWAY := 45.0
+const CLOSET_FAR := 12.0
 var _blackout_done := false
 var _light_t := 10.0
 ## Langs je kast: na hoe lang verstoppen, en niet vaker dan om de zoveel seconden.
 var _hidden_t := 0.0
-var _visit_t := 20.0
+var _visit_t := 30.0
+## Hoe lang het monster al uit de buurt is van de kast waar je in zit.
+var _away_t := 0.0
 var _tension := 0.0
 var _music := {}
 var _chase := 0.0
@@ -526,9 +531,13 @@ func patrol_target(t: Teacher) -> Vector3:
 	var route: Array = _route_points() if route_guarded(t) else []
 	var options: Array = []
 	var own: Array = []
+	# net ergens gezocht: alleen punten die daar echt vandaan liggen
+	var leaving := t.monster and t._leave_t > 0.0
 	for pt: Dictionary in pts:
 		var p: Vector3 = pt.pos
 		if p.distance_to(t.global_position) < 6.0:
+			continue
+		if leaving and p.distance_to(t._leave_from) < Teacher.LEAVE_DIST:
 			continue
 		if not route.is_empty() and _near_route(p, route, ROUTE_KEEP):
 			continue
@@ -537,6 +546,13 @@ func patrol_target(t: Teacher) -> Vector3:
 			own.append(p)
 	options.shuffle()
 	own.shuffle()
+	# het monster komt een dichte kamer niet in: eerst de gangen, hallen en zalen proberen, dan de
+	# kamers (waarvan de deur misschien openstaat). Anders vond het vaak niets en bleef het staan.
+	if t.monster:
+		var halls: Array = options.filter(func(p: Vector3): return room_type_at(p) in MONSTER_ROUTE_TYPES)
+		var rooms: Array = options.filter(func(p: Vector3): return not (p in halls))
+		var few := 4 if randf() < 0.4 else 0
+		options = rooms.slice(0, few) + halls + rooms.slice(few)
 	var first: Array = own if (not t.monster and not own.is_empty() and randf() < 0.7) else options
 	for list: Array in [first, options]:
 		var tried := 0
@@ -544,7 +560,7 @@ func patrol_target(t: Teacher) -> Vector3:
 			if _reachable(t.global_position, p, route, t.monster):
 				return p
 			tried += 1
-			if tried >= 8:
+			if tried >= (14 if t.monster else 8):
 				break
 	return Vector3.INF
 
@@ -575,7 +591,7 @@ func far_point(t: Teacher, min_dist: float) -> Vector3:
 		if _reachable(t.global_position, p, route, t.monster):
 			return p
 		tried += 1
-		if tried >= 10:
+		if tried >= 14:
 			break
 	# geen patrouillepunt bereikbaar: een willekeurige plek op het net, of gewoon van de speler af
 	var map := player.get_world_3d().navigation_map
@@ -644,24 +660,53 @@ func _enforce_route() -> void:
 # ---------------------------------------------------------------- deuren voor het monster
 
 ## Ruimtes waar het monster vrij doorheen loopt: deuren daartussen opent het zelf.
-const MONSTER_ROUTE_TYPES := ["corridor", "hall", "stairwell", "lockers", "commons", "aula", "canteen", "outdoor", "garden", "exam_attic", ""]
+const MONSTER_ROUTE_TYPES := ["corridor", "hall", "stairwell", "lockers", "commons", "aula", "canteen", "outdoor", "garden", "exam_attic", "library", ""]
 
 
 ## Bepaalt per deur of hij tussen twee looproutes zit (gang, hal, trappenhuis). Zo'n deur
 ## opent het monster zelf; een deur naar een lokaal of kamer niet (zie Teacher._monster_at_door).
 func classify_doors() -> void:
+	var sides: Array = []
+	# per kamer: welke looproutes liggen er aan de andere kant van de deuren (niet op slot)?
+	var through := {}
 	for d in builder.doors:
 		if not is_instance_valid(d):
 			continue
 		var n := d.global_transform.basis.z
 		var p := d.global_position + Vector3.UP * 0.5
-		var a := room_type_at(p + n * 0.8)
-		var b := room_type_at(p - n * 0.8)
-		d.monster_route = a in MONSTER_ROUTE_TYPES and b in MONSTER_ROUTE_TYPES
+		var a := room_at(p + n * 0.8)
+		var b := room_at(p - n * 0.8)
+		sides.append([d, a, b])
+		if d.locked:
+			continue
+		for pair: Array in [[a, b], [b, a]]:
+			if pair[0].is_empty() or pair[1].is_empty() or _is_route(pair[0]) or not _is_route(pair[1]):
+				continue
+			var key := String(pair[0].get("id", ""))
+			if not through.has(key):
+				through[key] = {}
+			through[key][String(pair[1].get("id", ""))] = true
+	# een kamer waar je doorheen loopt van de ene looproute naar de andere telt ook als route:
+	# anders zat het monster de hele ronde opgesloten in een hoek van de begane grond
+	for s: Array in sides:
+		var ok := true
+		for r: Dictionary in [s[1], s[2]]:
+			if not _is_route(r) and through.get(String(r.get("id", "")), {}).size() < 2:
+				ok = false
+		s[0].monster_route = ok
+
+
+func _is_route(room: Dictionary) -> bool:
+	return String(room.get("type", "")) in MONSTER_ROUTE_TYPES
 
 
 ## Soort ruimte op dit punt ("" buiten het gebouw).
 func room_type_at(p: Vector3) -> String:
+	return String(room_at(p).get("type", ""))
+
+
+## De ruimte (uit data/building.json) op dit punt, of een lege Dictionary.
+func room_at(p: Vector3) -> Dictionary:
 	for level in builder.data.get("levels", []):
 		var e := float(level.get("elevation", 0.0))
 		var h := float(level.get("height", 4.0))
@@ -670,8 +715,23 @@ func room_type_at(p: Vector3) -> String:
 		for r in level.get("rooms", []):
 			var rc: Array = r.get("rect", [0, 0, 0, 0])
 			if p.x > float(rc[0]) and p.x < float(rc[0]) + float(rc[2]) and p.z > float(rc[1]) and p.z < float(rc[1]) + float(rc[3]):
-				return String(r.get("type", ""))
-	return ""
+				return r
+	return {}
+
+
+## Staat iemand op from in een lokaal of kamer waar deze deur de uitgang van is? Een kamer uit mag
+## het monster altijd: anders zat het opgesloten bij jou (en je kast) zodra de deur dichtviel.
+## Een deur die jij op slot deed telt niet mee.
+func door_out(from: Vector3, d: Door) -> bool:
+	if d.locked_by_player or d.locked:
+		return false
+	var room := room_at(from + Vector3.UP * 0.5)
+	if room.is_empty() or _is_route(room):
+		return false
+	var n := d.global_transform.basis.z
+	var p := d.global_position + Vector3.UP * 0.5
+	var id := String(room.get("id", ""))
+	return String(room_at(p + n * 0.8).get("id", "-")) == id or String(room_at(p - n * 0.8).get("id", "-")) == id
 
 
 ## De eerste dichte deur op dit pad die het monster niet zelf opent (of null).
@@ -685,15 +745,12 @@ func path_door(path: PackedVector3Array) -> Door:
 		hi = Vector3(maxf(hi.x, q.x), maxf(hi.y, q.y), maxf(hi.z, q.z))
 	var box := AABB(lo, hi - lo).grow(1.0)
 	for d in builder.doors:
-		if not is_instance_valid(d) or d.is_open or d.broken or d.monster_route:
+		if not is_instance_valid(d) or d.is_open or d.broken or (d.monster_route and not d.locked):
 			continue
-		var c := d.global_position + Vector3.UP * 0.3
-		if not box.has_point(c):
+		if not box.has_point(d.global_position + Vector3.UP * 0.3) or not Teacher.path_crosses(path, d):
 			continue
-		for i in range(1, path.size()):
-			var cp := Geometry3D.get_closest_point_to_segment(c, path[i - 1], path[i])
-			if Vector2(cp.x - c.x, cp.z - c.z).length() < 0.6 and absf(cp.y - c.y) < 1.5:
-				return d
+		if not door_out(path[0], d):
+			return d
 	return null
 
 
@@ -704,25 +761,29 @@ func _monster() -> Teacher:
 	return null
 
 
-## Zit je een tijdje in een kast, dan komt het monster soms langs: niet omdat het weet dat je
-## er bent, maar omdat het rondzwerft. Het snuift wat en loopt verder; houd je stil.
+## Zit je lang in een kast, dan komt het monster heel soms langs: niet omdat het weet dat je er
+## bent, maar omdat het rondzwerft. Het snuift even en loopt verder; houd je stil. Pas als het al
+## een tijd (CLOSET_AWAY) echt uit de buurt was: vlak na een jacht ging het anders meteen weer
+## terug naar je kast en leek het daar te blijven hangen.
 func _closet_visits(delta: float) -> void:
 	if over or explore or player.hidden_in == null:
 		_hidden_t = 0.0
+		_away_t = 0.0
 		return
 	_hidden_t += delta
 	_visit_t -= delta
-	if _visit_t > 0.0 or _hidden_t < 6.0:
-		return
 	var m := _monster()
-	if m == null or m.state != Teacher.State.PATROL:
+	if m == null:
 		return
-	_visit_t = randf_range(45.0, 90.0)
+	_away_t = _away_t + delta if m.global_position.distance_to(player.global_position) > CLOSET_FAR else 0.0
+	if _visit_t > 0.0 or _away_t < CLOSET_AWAY or m.state != Teacher.State.PATROL:
+		return
+	_visit_t = randf_range(80.0, 140.0)
 	var spot := player.hidden_in
 	var map := player.get_world_3d().navigation_map
 	var ang := randf() * TAU
-	var p := NavigationServer3D.map_get_closest_point(map, spot.exit_position() + Vector3(cos(ang), 0, sin(ang)) * randf_range(1.5, 3.0))
-	if p == Vector3.ZERO or not _reachable(m.global_position, p, []):
+	var p := NavigationServer3D.map_get_closest_point(map, spot.exit_position() + Vector3(cos(ang), 0, sin(ang)) * randf_range(2.0, 3.5))
+	if p == Vector3.ZERO or not _reachable(m.global_position, p, [], true):
 		return
 	print("REGIE: het monster komt langs de kast")
 	m.visit(p)
@@ -955,7 +1016,11 @@ func _back_door_teacher() -> void:
 		behind = b
 	var t := _spawn(def, behind)
 	t.set_meta("achterdeur", true)
+	# de achterdeur zit op slot; alleen voor deze docent gaat hij even open
+	var was_locked: bool = door.locked
+	door.locked = false
 	door.teacher_pass(t)
+	door.locked = was_locked
 	Sfx.play_at(door, "creak", door.global_position + Vector3.UP, 2.0, 0.6, 40.0)
 	await get_tree().create_timer(0.8).timeout
 	if is_instance_valid(t):
@@ -1123,7 +1188,9 @@ func _surface_in_room(room: Dictionary, elev: float) -> Vector3:
 		if y > elev + 0.55 and y < elev + 1.2:
 			# tafelblad: vlak genoeg, en er staat niets bovenop vlak naast de plek
 			if (hit.normal as Vector3).y > 0.9:
-				return hit.position + Vector3.UP * 0.005
+				var t: Vector3 = hit.position + Vector3.UP * 0.005
+				if _within_reach(t, elev):
+					return t
 			continue
 		if absf(y - elev) < 0.1 and floor_hit == Vector3.INF:
 			var p: Vector3 = hit.position
@@ -1131,8 +1198,33 @@ func _surface_in_room(room: Dictionary, elev: float) -> Vector3:
 				var cp := NavigationServer3D.map_get_closest_point(map, p + Vector3.UP * 0.1)
 				if Vector2(cp.x - p.x, cp.z - p.z).length() > 0.35 or absf(cp.y - p.y) > 0.3:
 					continue
-			floor_hit = p + Vector3.UP * 0.005
+			if _within_reach(p + Vector3.UP * 0.005, elev):
+				floor_hit = p + Vector3.UP * 0.005
 	return floor_hit
+
+
+## Kun je hier echt bij? Er moet een plek op het looppad vlakbij zijn (te bereiken vanaf waar je nu
+## bent) vanwaar je het ziet liggen en kunt pakken. Zonder deze toets lag een op de acht dingen op
+## een tafel midden in een vol lokaal, waar je alleen over de meubels heen bij kon.
+func _within_reach(p: Vector3, elev: float) -> bool:
+	var map := player.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		return true
+	var space := player.get_world_3d().direct_space_state
+	for r: float in [0.6, 0.9, 1.2]:
+		for k in 8:
+			var a := k * TAU / 8.0
+			var q := NavigationServer3D.map_get_closest_point(map, Vector3(p.x + cos(a) * r, elev + 0.1, p.z + sin(a) * r))
+			if absf(q.y - elev) > 0.3 or Vector2(q.x - p.x, q.z - p.z).length() > 1.35:
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, elev + 1.6, q.z), p + Vector3.UP * 0.03, 1 | 2)
+			ray.exclude = [player.get_rid()]
+			if not space.intersect_ray(ray).is_empty():
+				continue
+			var path := NavigationServer3D.map_get_path(map, player.global_position, q, true)
+			if not path.is_empty() and path[path.size() - 1].distance_to(q) < 0.4:
+				return true
+	return false
 
 
 ## Sleutels voor de uitgangen: elke ronde ergens anders, één per verdieping (sleutel_<verdieping>),
@@ -1551,7 +1643,9 @@ func _update_fear(delta: float) -> void:
 			elif t.state == Teacher.State.INVESTIGATE:
 				f = minf(1.0, f + 0.12 * near)
 			target = maxf(target, f)
-	fear = move_toward(fear, target, delta * (0.12 if target > fear else 0.045))
+	# zakken gaat trager dan stijgen, maar niet zo traag dat je hart nog bonst als het al weg is: in
+	# een kast is je hartslag het enige waaraan je merkt dat het vertrekt
+	fear = move_toward(fear, target, delta * (0.2 if target > fear else 0.09))
 	var ex := 0.0
 	if not explore:
 		ex = 1.0 - clampf(player.stamina / maxf(1.0, player.stamina_max), 0.0, 1.0)
