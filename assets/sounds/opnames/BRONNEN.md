@@ -56,6 +56,10 @@ Wikimedia Commons answered every file download with HTTP 429 (rate limit) after 
 - Yellowstone sound library, Grizzly Bears Roar 001 and Grizzly Bear vocalizations 001, public domain (NPS): https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bears_Roar_-_001.mp3 and https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Grizzly_Bear_vocalizations_-_001.mp3
 - Alligatorhiss.ogg and Alligatorbellowedit.ogg, public domain: https://commons.wikimedia.org/wiki/File:Alligatorhiss.ogg and https://commons.wikimedia.org/wiki/File:Alligatorbellowedit.ogg
 
+## Synthetic voice
+
+- `nablijver_tellen.mp3` and `nablijver_zinnen.mp3`: text to speech made with ElevenLabs (model eleven_v4, library voice "Daantje", an adult voice). Not CC0: use follows the ElevenLabs terms of the account that generated them (paid plan). Pitched up and given a corridor echo in `tools/make_nablijver_stem.py`. No child was recorded.
+
 ## Found but not used (license not CC0 or unclear)
 
 - UncleSigmund, "ahhh" (male scream): Commons copy says CC0, but the freesound page https://freesound.org/people/UncleSigmund/sounds/30988/ now states Attribution 4.0. Left out because of the conflict.

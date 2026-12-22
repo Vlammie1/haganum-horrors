@@ -248,7 +248,10 @@ func spawn_late() -> void:
 		var p := _spawn_spot(c, used)
 		if p != Vector3.INF:
 			used.append(p)
-			_spawn(c, p)
+			var t := _spawn(c, p)
+			if t.monster:
+				# de eerste keer dat je het vindt, is het een kind bij de muur
+				t._hide_cd = 0.0
 
 
 ## Startplek: op de eigen verdieping, ver van de speler, de route naar beneden en andere docenten.
@@ -879,7 +882,8 @@ func spread_tools() -> void:
 			break
 
 
-## Het monster hoorde iets uit een kast en rukt hem open. Zit de speler erin: einde.
+## Het monster hoorde iets uit een kast. Het rukt hem niet meteen open: het fluistert, legt een hand
+## om de deur en duwt hem langzaam open. Zit de speler erin: einde.
 func monster_open_closet(m: Teacher, spot: HideSpot) -> void:
 	if over or eating or not is_instance_valid(m) or not is_instance_valid(spot):
 		return
@@ -892,13 +896,28 @@ func monster_open_closet(m: Teacher, spot: HideSpot) -> void:
 		m.rotation.y = atan2(-to.x, -to.z)
 	var body := m._body as MonsterBody
 	if body != null:
-		body.agitated = 1.0
-	# even stil: het luistert met de kop tegen de deur
-	await get_tree().create_timer(0.9).timeout
+		body.agitated = 0.0
+	if m._voice != null:
+		m._voice.may_mimic = false
+		m._voice.say("nablijver_gezien", 0.0, 24.0)
+	await get_tree().create_timer(1.7).timeout
 	if over or not is_instance_valid(m) or not is_instance_valid(spot):
+		return
+	if body != null:
+		create_tween().tween_property(body, "reach", 1.0, 0.8)
+		if player.hidden_in == spot:
+			body.face_target = player.camera.global_position
+	await spot.creep_open(2.4)
+	if not is_instance_valid(m) or not is_instance_valid(spot):
+		return
+	if body != null:
+		body.reach = 0.0
+		body.face_target = Vector3.INF
+	if over:
 		return
 	spot.rip_open()
 	if body != null:
+		body.agitated = 1.0
 		body.open_jaw(1.2)
 	if player.hidden_in == spot:
 		Events.caught.emit(m.display_name, "catch")
@@ -1329,7 +1348,12 @@ func jumpscare(t: Teacher, seconds := 1.15) -> void:
 	t.collision_mask = 0
 	t.set_physics_process(false)
 	var body := t._body as MonsterBody
+	t.hiding = false
+	t.unfolding = false
 	if body != null:
+		body.set_unfold(1.0)
+		body.counting = false
+		body.reach = 0.0
 		body.screaming = true
 		body.agitated = 1.0
 	var cam := player.camera
@@ -1344,7 +1368,7 @@ func jumpscare(t: Teacher, seconds := 1.15) -> void:
 	# koud licht vanaf de camera recht op de kop, zodat bek en tanden scherp te zien zijn
 	var lamp := SpotLight3D.new()
 	lamp.light_color = Color(0.8, 0.86, 1.0)
-	lamp.light_energy = 6.0
+	lamp.light_energy = 1.6
 	lamp.spot_range = 3.5
 	lamp.spot_angle = 28.0
 	lamp.shadow_enabled = true
@@ -1364,12 +1388,12 @@ func jumpscare(t: Teacher, seconds := 1.15) -> void:
 			body.face_target = cam.global_position
 			body.animate(dt, 0.0)
 			# de open bek midden in beeld, net ver genoeg voor de lens om scherp te blijven
-			# (niet de nek): eerst op 1,1 m, dan een korte ruk naar 0,75 m
+			# (niet de nek): eerst op 0,8 m, dan een korte ruk naar 0,36 m
 			var fwd := -cam.global_transform.basis.z
-			var dist := 0.75 if t_left < seconds - 0.12 else 1.1
+			var dist := 0.36 if t_left < seconds - 0.16 else 0.8
 			var want := cam.global_position + fwd * dist
 			t.global_position += (want - body.mouth_position()) * clampf(dt * 40.0, 0.0, 1.0)
-			lamp.look_at_from_position(cam.global_position + cam.global_transform.basis.y * 0.2, body.mouth_position(), Vector3.UP)
+			lamp.look_at_from_position(cam.global_position + cam.global_transform.basis.y * 0.05, body.mouth_position(), Vector3.UP)
 		player.shake(1.2)
 		await get_tree().process_frame
 	lamp.queue_free()
@@ -1642,6 +1666,13 @@ func _update_fear(delta: float) -> void:
 				f = maxf(f, 0.85)
 			elif t.state == Teacher.State.INVESTIGATE:
 				f = minf(1.0, f + 0.12 * near)
+			elif t.hiding:
+				# een kind dat staat te tellen: je hart slaat pas op hol als het zich openvouwt
+				f *= 0.4
+			elif t._voice != null and t._voice.hush > 0.0:
+				f *= 0.15
+			if t.unfolding:
+				f = 1.0
 			target = maxf(target, f)
 	# zakken gaat trager dan stijgen, maar niet zo traag dat je hart nog bonst als het al weg is: in
 	# een kast is je hartslag het enige waaraan je merkt dat het vertrekt

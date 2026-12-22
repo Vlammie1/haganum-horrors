@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { AudioStreamPlayer3D, Stream, loadStream } from "../../engine/audio";
-import { clampf, lerpf, move_toward, randf, randf_range } from "../../engine/core";
+import { Sfx } from "../sfx";
+import { Events, G, clampf, lerpf, move_toward, randf, randf_range } from "../../engine/core";
 
 /**
  * scripts/enemies/monster_voice.gd. Geluidslagen van het monster. Aan wat je hoort weet je hoe
@@ -12,6 +13,12 @@ import { clampf, lerpf, move_toward, randf, randf_range } from "../../engine/cor
  * Verder dan ongeveer 35 m hoor je het niet: dan waarschuwt alleen je eigen hartslag
  * (BodySounds), die al vanaf 45 m begint. Geluiden komen uit tools/make_sounds.py en
  * make_spanning.py (public/snd).
+ *
+ * Het bootst ook na. Alles wat je hoort en niet zelf doet, is het monster:
+ *   echo      een tijdje zet het een stap vlak na elke stap van jou, en nog een paar als je stopt
+ *   lokken    een kinderstem, een sleutelbos of een piepende deur, vanaf de plek waar het staat
+ *   stilte    soms vallen alle lagen (en je hartslag, zie Director) even weg terwijl het vlakbij is
+ *   tellen    ingevouwen telt het fluisterend af (Teacher.hiding); tools/make_nablijver_stem.py
  */
 export const FAR = 24.0;
 export const NEAR = 9.0;
@@ -29,6 +36,22 @@ export class MonsterVoice extends THREE.Object3D {
   _growl_t = 4.0;
   /** Afstand tot de speler bij de laatste update (voor tests en de regie). */
   distance = 999.0;
+  /** Mag het nu nabootsen en stil worden? (Teacher zet dit uit tijdens een jacht of een scène.) */
+  may_mimic = false;
+  /** Zolang dit loopt is het monster stil. */
+  hush = 0.0;
+  _hush_cd = 60.0;
+  _mimic_cd = 30.0;
+  _echo_left = 0.0;
+  _echo_cd = 25.0;
+  _echo_player!: AudioStreamPlayer3D;
+  _steps_heard = 0;
+  _since_step = 99.0;
+  _count_n = 0;
+  _count_t = 0.0;
+  private _high!: THREE.Object3D;
+  private _low!: THREE.Object3D;
+  private _on_step = (bank: string) => void this._on_player_step(bank);
   private _all: AudioStreamPlayer3D[] = [];
 
   _ready(): void {
@@ -39,8 +62,16 @@ export class MonsterVoice extends THREE.Object3D {
     this._oneshot = new AudioStreamPlayer3D();
     this._oneshot.unit_size = 8.0;
     this._oneshot.max_distance = 45.0;
-    this._oneshot.node = this._at(1.8);
+    this._high = this._at(1.8);
+    this._low = this._at(1.0);
+    this._oneshot.node = this._high;
     this._all.push(this._oneshot);
+    this._echo_player = new AudioStreamPlayer3D();
+    this._echo_player.unit_size = 3.5;
+    this._echo_player.max_distance = 26.0;
+    this._echo_player.node = this._at(0.1);
+    this._all.push(this._echo_player);
+    Events.player_step.connect(this._on_step);
   }
 
   /** Een knoop op hoogte y (Godot: position.y van de speler). */
@@ -75,6 +106,12 @@ export class MonsterVoice extends THREE.Object3D {
     const pp: THREE.Vector3 = this.player.global_position ?? this.player.position;
     this.distance = this.getWorldPosition(new THREE.Vector3()).distanceTo(pp);
     const d = this.distance;
+    this._mimic_tick(delta, d);
+    if (this.hush > 0.0) {
+      this.hush -= delta;
+      this._quiet(delta);
+      return;
+    }
     // zachte overgangen tussen de lagen, zodat je hoort dat het nadert
     const far_w = clampf((d - 6.0) / 18.0, 0.25, 1.0);
     const mid_w = d > NEAR ? clampf(1.0 - Math.abs(d - 15.0) / 13.0, 0.0, 1.0) : 0.75;
@@ -100,7 +137,108 @@ export class MonsterVoice extends THREE.Object3D {
     body?.open_jaw?.(amount);
   }
 
+  private _quiet(delta: number): void {
+    for (const p of [this._rumble, this._breath, this._rasp, this._clicks]) this._fade_to(p, -80.0, delta * 2.0);
+  }
+
+  /** Als kind is het stil, op het tellen na. Geeft true als het klaar is (tien). */
+  count_tick(delta: number): boolean {
+    if (this.player) this.distance = this.getWorldPosition(new THREE.Vector3()).distanceTo(this.player.global_position ?? this.player.position);
+    this._quiet(delta);
+    this._count_t -= delta;
+    if (this._count_t > 0.0) return false;
+    if (this._count_n >= 10) return true;
+    this._count_n += 1;
+    this._count_t = randf_range(2.6, 3.4) + (this._count_n === 10 ? 1.6 : 0.0);
+    this.say("nablijver_tel_" + this._count_n, 0.0, 24.0, true);
+    return false;
+  }
+
+  start_count(): void {
+    this._count_n = 0;
+    this._count_t = 1.5;
+  }
+
+  /** Een geluid vanaf de plek van het monster. low: op kinderhoogte. */
+  say(file_name: string, db = 0.0, max_d = 34.0, low = false): void {
+    this._oneshot.node = low ? this._low : this._high;
+    this._oneshot.stream = MonsterVoice.load_wav(file_name);
+    this._oneshot.pitch_scale = randf_range(0.97, 1.03);
+    this._oneshot.volume_db = db;
+    this._oneshot.max_distance = max_d;
+    this._oneshot.play();
+  }
+
+  /** Een gewricht verspringt (zie MonsterBody.on_crack). */
+  crack(part: number): void {
+    this.say("nablijver_knak_" + (Math.floor(Math.random() * 4) + 1), -3.0 + part, 36.0);
+  }
+
+  private _mimic_tick(delta: number, d: number): void {
+    this._since_step += delta;
+    if (!this.may_mimic) {
+      this._echo_left = 0.0;
+      this.hush = 0.0;
+      return;
+    }
+    this._hush_cd -= delta;
+    this._mimic_cd -= delta;
+    this._echo_cd -= delta;
+    this._echo_left = Math.max(0.0, this._echo_left - delta);
+    if (this._hush_cd <= 0.0 && d < 18.0) {
+      this._hush_cd = randf_range(75.0, 130.0);
+      this.hush = randf_range(8.0, 13.0);
+    }
+    if (this._echo_cd <= 0.0 && d > 4.0 && d < 20.0) {
+      this._echo_cd = randf_range(45.0, 85.0);
+      this._echo_left = randf_range(9.0, 15.0);
+      this._steps_heard = 0;
+    }
+    if (this._echo_left > 0.0 && this._steps_heard > 3 && this._since_step > 0.9 && this._since_step < 5.0) {
+      // je staat stil, maar er komen nog twee stappen
+      this._echo_left = 0.0;
+      this._steps_heard = 0;
+      void this._extra_steps();
+    }
+    if (this._mimic_cd <= 0.0 && d > 7.0 && d < 32.0 && this._echo_left <= 0.0) {
+      this._mimic_cd = randf_range(35.0, 70.0);
+      this.lure_sound();
+    }
+  }
+
+  /** Lokken: een kind dat roept, of iets waar je op afgaat. */
+  lure_sound(): void {
+    const k = Math.floor(Math.random() * 7);
+    if (k < 4) this.say("nablijver_" + ["hallo", "iemand", "juf", "huis"][k], 2.0);
+    else if (k === 4) this._echo("key", 2.0, 1.0);
+    else if (k === 5) this._echo("creak", 0.0, 0.8);
+    else this._echo("latch", 2.0, 0.9);
+  }
+
+  private _echo(bank: string, db: number, pitch: number): void {
+    this._echo_player.stream = Sfx.get_stream(bank);
+    this._echo_player.volume_db = db;
+    this._echo_player.pitch_scale = pitch * randf_range(0.95, 1.03);
+    this._echo_player.play();
+  }
+
+  private async _on_player_step(bank: string): Promise<void> {
+    this._since_step = 0.0;
+    if (this._echo_left <= 0.0) return;
+    this._steps_heard += 1;
+    await G.timer(randf_range(0.24, 0.3));
+    if (this.may_mimic) this._echo(bank, -5.0, 0.92);
+  }
+
+  private async _extra_steps(): Promise<void> {
+    for (let i = 0; i < 2; i++) {
+      this._echo("step_tile", -4.0 + i, 0.88);
+      await G.timer(0.52);
+    }
+  }
+
   growl(): void {
+    this._oneshot.node = this._high;
     const st = MonsterVoice.load_wav("monster_grom_" + (Math.floor(Math.random() * 3) + 1));
     this._oneshot.stream = st;
     this._oneshot.pitch_scale = randf_range(0.85, 1.05);
@@ -133,6 +271,8 @@ export class MonsterVoice extends THREE.Object3D {
 
   /** Godot: queue_free (alle lussen stoppen). */
   stop_all(): void {
+    this.may_mimic = false;
+    Events.player_step.disconnect(this._on_step);
     for (const p of this._all) p.stop();
   }
 }

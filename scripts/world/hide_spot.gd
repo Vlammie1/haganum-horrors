@@ -129,6 +129,20 @@ func _process(delta: float) -> void:
 	_door_hinge.rotation_degrees.y = 13.0 * crack
 
 
+## Het monster duwt de deur heel langzaam open (in seconds), met een piep. Daarna rip_open.
+func creep_open(seconds: float) -> void:
+	if ripped:
+		return
+	ripped = true
+	Sfx.play_at(self, "creak", global_position + Vector3.UP, 0.0, 0.55, 30.0)
+	var tw := create_tween()
+	tw.tween_property(_door_hinge, "rotation_degrees:y", 9.0, seconds * 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(seconds * 0.2)
+	tw.tween_property(_door_hinge, "rotation_degrees:y", 42.0, seconds * 0.45).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	ripped = false
+
+
 ## Het monster rukt de deur open.
 func rip_open() -> void:
 	if ripped:

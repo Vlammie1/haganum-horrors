@@ -2,6 +2,18 @@
 
 Dit bestand is de overdracht tussen sessies. Werk het bij aan het eind van elke stap.
 
+## Stand (ronde 13): De Nablijver is een kind dat zich openvouwt
+
+- **Lichaam** (Godot en web hetzelfde bestand): `tools/maak_nablijver.py` (draaien met Blender 5.2, zie de kop) maakt `assets/models/nablijver/nablijver.glb`, een kopie in `web/public/models` en `data/nablijver.json`. Elk bot heeft een korte en een lange plek; de huid rekt mee, kleren hangen aan een enkel bot en blijven kindermaat. Vormen worden bewaard in de tijdelijke map, dus alleen kleuren of gewichten wijzigen gaat snel.
+- **Houdingen**: `scripts/enemies/monster_body.gd` en `web/src/game/enemies/monster_body.ts` zijn regel voor regel gelijk; pas ze samen aan. `unfold` 0 is het kind, 1 is lang; `counting`, `reach` (hand om de kastdeur) en `screaming` zijn losse standen.
+- **Verstoppertje** (`Teacher.hide_as_child`, `_fold_tick`): op een patrouillepunt en uit het zicht, om de 70 tot 130 s; de eerste keer meteen. Merkt je bij 0,8 s licht binnen 13 m, binnen 2,6 m, of door geluid. Openvouwen duurt `UNFOLD_TIME` 2,7 s.
+- **Staren** (`_stare_tick`): stil aan het eind van een gang op 15 tot 34 m; kijk je weg, dan verplaatst het zich ver weg.
+- **Nabootsen** (`MonsterVoice`): echo van je stappen (`Events.player_step`), lokgeluiden en stiltes (`hush`; de angst in `Director._update_fear` zakt dan mee). Alleen tijdens rondzwerven en niet als je in een kast zit.
+- **Kast**: `HideSpot.creep_open` duwt de deur in 2,4 s open; stap je er op tijd uit, dan ben je niet gepakt.
+- **Stem**: `tools/make_nablijver_stem.py`, daarna `tools/maak_ogg.py` en de ogg-bestanden naar `web/public/snd` kopieren.
+- **Bekijken**: `res://scenes/monster_studio.tscn` maakt foto's van alle houdingen in `shots/studio`. In het gebouw: `--monster=4.2 --unfold=0 --flash --blackout --pos=34,4.75,22 --look=-90,-3`.
+- **Test**: `--monstertest` en `node web/tools/speltest.mjs kind`.
+
 ## Stand (ronde 12): licht vooraf uitgerekend, monster gaat weg bij de kast
 
 - **Webversie, licht**: `web/tools/bake_light.mjs` rekent lampen, maan en weerkaatsing vooraf uit (`web/src/render/lightmap.ts`). Mooier, en minder werk per beeld (hoogste stand 2,3 tot 3,5 keer, laagste 1,4 tot 1,9 keer, gemeten zonder videokaart). Na een nieuwe export van de wereld opnieuw draaien (`npm run wereld` doet het vanzelf). Zelfde programma maakt nu ook `pvs.bin`; de oude miste plafonds van gangen.

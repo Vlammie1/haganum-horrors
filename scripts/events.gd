@@ -5,6 +5,8 @@ extends Node
 signal noise(position: Vector3, loudness: float)
 ## Het piepje van de radar. Alleen het monster hoort het (het reageert op de radar).
 signal radar_ping(position: Vector3, loudness: float)
+## De speler zet een stap op deze ondergrond (een geluidsbank van Sfx). Het monster bootst hem na.
+signal player_step(bank: String)
 ## Een wekker gaat af: het monster komt erop af, waar het ook is (Teacher.lure).
 signal lure(position: Vector3)
 ## Korte tekst in beeld.

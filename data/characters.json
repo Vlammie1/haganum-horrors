@@ -19,9 +19,7 @@
       "home_room": "corridor",
       "look": {
         "height": 2.7,
-        "hunch": 0.85,
-        "skin": "#17140f",
-        "eyes": "#f2e3a0"
+        "hunch": 0.85
       }
     }
   ]

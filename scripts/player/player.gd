@@ -751,6 +751,7 @@ func _footstep(sprinting: bool) -> void:
 	_step_player.play()
 	var loud := 1.5 if _crouching else (14.0 if sprinting else 5.0)
 	Events.make_noise(global_position, loud)
+	Events.player_step.emit(bank_name)
 
 
 func _can_stand() -> bool:

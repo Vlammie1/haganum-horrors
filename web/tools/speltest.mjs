@@ -1,6 +1,6 @@
 // Speelt het spel na zonder beeld en controleert of alles werkt wat je nodig hebt om te winnen.
 //   node tools/speltest.mjs [onderdeel ...]     (zonder onderdeel: alles, tegelijk)
-// Onderdelen: sleutels, uitgangen, hulp, angst, kasten, deuren, jacht. Vereist een draaiende
+// Onderdelen: sleutels, uitgangen, hulp, angst, kasten, deuren, kind, jacht. Vereist een draaiende
 // dev-server (HH_NOHMR=1 npm run dev -- --port 5199); HH_URL=<adres> kiest een andere.
 // De wereld en de regie zijn echt; alleen de tijd loopt sneller (G.tick zonder te tekenen).
 import puppeteer from "puppeteer-core";
@@ -203,6 +203,8 @@ const PARTS = {
     check(!open.length, `geen van de ${locked.length} deuren op slot gaat open voor het monster`, open.join(", "));
     // zwerft het door het hele gebouw?
     const m = await t.monster(new V(58, 0.1, 27));
+    // de speler staat hier acht minuten stil en mag gevonden worden; gepakt worden herlaadt de pagina
+    m._catch = () => (m._catch_cd = 6);
     const seen = new Set(), floors = new Set();
     let still = 0, worst = 0;
     const last = m.position.clone();
@@ -211,12 +213,91 @@ const PARTS = {
       const r = D.room_at(m.position.clone().setY(m.position.y + 0.5));
       if (r) seen.add(r.id);
       floors.add(Math.round(m.position.y / 4.4));
-      if (last.distanceTo(m.position) < 0.3) worst = Math.max(worst, ++still);
+      // als kind bij de muur hoort het stil te staan
+      if (m.hiding || m.unfolding) still = 0;
+      else if (last.distanceTo(m.position) < 0.3) worst = Math.max(worst, ++still);
       else still = 0;
       last.copy(m.position);
     }
     info(`in acht minuten zwerven: ${seen.size} ruimtes, ${floors.size} verdiepingen, langst stil ${worst} s`);
     check(seen.size >= 8 && worst < 20, "het monster zwerft rond en blijft nergens hangen");
+  },
+
+  // Verstoppertje: als kind bij de muur tellen, openvouwen als je erop schijnt, en nabootsen.
+  async kind(t) {
+    const { D, P, check, tick, V } = t;
+    const { Events } = await import("/src/engine/core.ts");
+    P.global_position = new V(75, 8.9, 22);
+    const m = await t.monster(new V(40, 4.7, 22));
+    const b = m._body;
+    for (let i = 0; i < 600 && !b._built; i++) await new Promise((r) => setTimeout(r, 20));
+    check(b._built && Object.keys(b._b).length === 59, "het model is geladen", `${Object.keys(b._b).length} botten`);
+    D.over = true;
+    m._catch = () => (m._catch_cd = 6);
+    const fold = async () => {
+      m.hiding = m.unfolding = false;
+      m.release(0);
+      m.awareness = 0;
+      const ok = m.hide_as_child(true);
+      await tick(30);
+      return ok;
+    };
+    const top = () => b.head_position().y - m.position.y;
+    check((await fold()) && top() < 1.35, "het klapt in tot een kind", `hoofd op ${top().toFixed(2)} m`);
+    const stood = m.position.clone();
+    await tick(180);
+    check(m.hiding && m._voice._count_n >= 1 && m.position.distanceTo(stood) < 0.05, "het staat stil te tellen");
+    let at = null;
+    for (let k = 0; k < 16 && !at; k++) {
+      const c = t.nav.map_get_closest_point(stood.clone().add(new V(Math.cos((k * Math.PI) / 8) * 5, 0, Math.sin((k * Math.PI) / 8) * 5)));
+      P.global_position = c.clone();
+      await tick(2);
+      if (c.distanceTo(stood) > 4 && m._free_line(stood.clone().add(new V(0, 1.1, 0)))) at = c;
+    }
+    P.frozen = true;
+    await tick(60);
+    await fold();
+    await tick(120);
+    check(at && m.hiding, "in het donker op 5 m merkt het je niet");
+    const d = m.position.clone().sub(P.global_position);
+    P.look_at_yaw_pitch((Math.atan2(-d.x, -d.z) * 180) / Math.PI, -8);
+    if (!P.light_visible()) P.toggle_flashlight();
+    // de lamp draait pas bij het tekenen mee; hier wordt niet getekend
+    for (let i = 0; i < 3; i++) { P.render_begin(1, 1); P.render_end(); }
+    let s = 0;
+    while (s < 4 && !m.unfolding) { await tick(6); s += 0.1; }
+    const far = m.position.distanceTo(P.global_position);
+    check(m.unfolding && s > 0.5, "met je lamp erop vouwt het zich open", `na ${s.toFixed(1)} s, op ${far.toFixed(1)} m, lamp aan ${P.light_visible()}, raak ${m._lit_by_flashlight(far)}, vrij ${m._free_line(m.position.clone().add(new V(0, 1.1, 0)))}`);
+    let low = 9;
+    s = 0;
+    while (s < 6 && m.unfolding) {
+      await tick(3);
+      s += 0.05;
+      low = Math.min(low, b.hand_position().y - m.position.y);
+    }
+    check(b.unfold >= 1 && s > 2 && m.state === 2 && top() > 1.8, "daarna staat het er helemaal en jaagt het", `na ${s.toFixed(1)} s, hoofd op ${top().toFixed(2)} m`);
+    check(low > 0, "de handen gaan bij het openvouwen niet door de vloer", low.toFixed(2));
+    if (P.light_visible()) P.toggle_flashlight();
+    P.global_position = new V(75, 8.9, 22);
+    await fold();
+    m._voice._count_n = 9;
+    m._voice._count_t = 0;
+    await tick(60 * 11);
+    check(!m.hiding && !m.unfolding && b.unfold >= 1, "klaar met tellen: het vouwt zich vanzelf open");
+    m.release(0);
+    m._wait = 999;
+    await tick(5);
+    const v = m._voice, plays = [];
+    v._echo_player.play = () => plays.push(1);
+    Events.player_step.emit("step_tile");
+    await tick(40);
+    const before = plays.length;
+    v._echo_left = 9;
+    Events.player_step.emit("step_tile");
+    await tick(40);
+    check(before === 0 && plays.length === 1, "een stap van jou krijgt alleen in zo'n tijdje een echo", `${before}, ${plays.length}`);
+    D.over = false;
+    P.frozen = false;
   },
 
   // Een jacht: het monster haalt je in als je stilstaat, en grijpt je ook achter de tafels.

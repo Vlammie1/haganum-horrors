@@ -5,6 +5,9 @@ extends RefCounted
 ##   - het monster laat een dichte lokaaldeur dicht en blijft ervoor luisteren
 ##   - zit het je achterna, dan ramt het de deur open
 ##   - gluren door de kier met je lamp aan, vlak voor het monster: het ziet je
+##   - als kind staat het stil te tellen; schijn je erop, dan vouwt het zich open en jaagt het
+##   - klaar met tellen: het vouwt zich vanzelf open en gaat verder
+##   - het zet stappen na jouw stappen, en heeft alle nabootsgeluiden
 ##   - er staan ramen open (wind), en na de stroomstoring springen lampen soms aan
 ## Eindigt met "MONSTER: GOED" of "MONSTER: FOUT (n)".
 
@@ -178,6 +181,87 @@ static func run(main: Node) -> void:
 		ok.call(spotted, "gluren met licht aan, monster vlak voor de kast: het ziet je (na %.1f s)" % w)
 		spot.interact(player)
 
+	# --- verstoppertje: als kind bij de muur, met je lamp erop
+	var mb := mon._body as MonsterBody
+	director.over = true
+	player.global_position = Vector3(0, -50, 0)
+	mon.global_position = outside + Vector3.UP * 0.1
+	mon.release(Teacher.State.PATROL)
+	mon.ignore_player = 0.0
+	mon._closet_target = null
+	mon._listen_door = null
+	ok.call(mon.hide_as_child(true) and mb.unfold == 0.0, "het klapt in tot een kind")
+	var stood := mon.global_position
+	await _wait(main, 3.0)
+	ok.call(mon.hiding and mon.global_position.distance_to(stood) < 0.05 and mon._voice._count_n >= 1, "het staat stil te tellen (bij %d)" % mon._voice._count_n)
+	var spot_pt := Vector3.INF
+	for k in 16:
+		var c := NavigationServer3D.map_get_closest_point(map, stood + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 16.0) * 5.0)
+		if c.distance_to(stood) > 4.0 and c.distance_to(stood) < 6.0:
+			player.global_position = c + Vector3.UP * 0.05
+			await tree.physics_frame
+			if mon._free_line(stood + Vector3.UP * 1.1):
+				spot_pt = c
+				break
+	ok.call(spot_pt != Vector3.INF, "plek op 5 m met vrij zicht")
+	player.frozen = true
+	# het neerkomen van de speler is te horen: daarna opnieuw laten inklappen
+	await _wait(main, 1.0)
+	mon.hiding = false
+	mon.unfolding = false
+	mon.release(Teacher.State.PATROL)
+	mon.awareness = 0.0
+	mon.hide_as_child(true)
+	await _wait(main, 2.0)
+	ok.call(mon.hiding, "in het donker op 5 m merkt het je niet")
+	var dir := stood - player.global_position
+	player.look_at_yaw_pitch(rad_to_deg(atan2(-dir.x, -dir.z)), -8.0)
+	if not player.light_visible():
+		player.toggle_flashlight()
+	w = 0.0
+	while w < 4.0 and not mon.unfolding:
+		await tree.physics_frame
+		w += main.get_physics_process_delta_time()
+	ok.call(mon.unfolding, "met je lamp erop vouwt het zich open (na %.1f s)" % w)
+	w = 0.0
+	while w < 6.0 and mon.unfolding:
+		await tree.physics_frame
+		w += main.get_physics_process_delta_time()
+	ok.call(mb.unfold >= 1.0 and w > 2.0 and mon.state == Teacher.State.CHASE, "na %.1f s staat het er helemaal en jaagt het" % w)
+	if player.light_visible():
+		player.toggle_flashlight()
+	player.frozen = false
+	player.global_position = Vector3(0, -50, 0)
+	mon.global_position = outside + Vector3.UP * 0.1
+	mon.release(Teacher.State.PATROL)
+	mon.awareness = 0.0
+	mon.hide_as_child(true)
+	mon._voice._count_n = 9
+	mon._voice._count_t = 0.0
+	await _wait(main, 11.0)
+	ok.call(not mon.hiding and not mon.unfolding and mb.unfold >= 1.0, "klaar met tellen: het vouwt zich vanzelf open")
+
+	# --- nabootsen
+	var missing: PackedStringArray = []
+	for nm in ["tel_1", "tel_10", "hallo", "iemand", "juf", "huis", "gezien", "ikkom", "knak_1", "knak_4"]:
+		if MonsterVoice.load_wav("nablijver_" + nm) == null:
+			missing.append(nm)
+	ok.call(missing.is_empty(), "alle stemmen en knakken laden %s" % str(missing))
+	mon.release(Teacher.State.PATROL)
+	mon._wait = 999.0
+	await _wait(main, 0.2)
+	mon._voice._echo_player.stream = null
+	Events.player_step.emit("step_tile")
+	await _wait(main, 0.6)
+	ok.call(mon._voice._echo_player.stream == null, "buiten zo'n tijdje geen echo van je stappen")
+	mon._voice._echo_left = 9.0
+	Events.player_step.emit("step_tile")
+	await _wait(main, 0.6)
+	ok.call(mon._voice._echo_player.stream != null, "een stap van jou krijgt een echo")
+	mon.state = Teacher.State.SCRIPTED
+	mon._has_target = false
+	director.over = false
+
 	# --- open ramen en lampen
 	var windows := main.find_children("*", "OpenWindow", true, false)
 	ok.call(windows.size() >= 4, "open ramen met wind (%d)" % windows.size())
@@ -196,6 +280,13 @@ static func run(main: Node) -> void:
 		await tree.physics_frame
 	ok.call(flared, "na de stroomstoring springt een lamp sputterend even aan")
 	_finish(tree, fails)
+
+
+static func _wait(main: Node, seconds: float) -> void:
+	var t := 0.0
+	while t < seconds:
+		await main.get_tree().physics_frame
+		t += main.get_physics_process_delta_time()
 
 
 static func _finish(tree: SceneTree, fails: PackedStringArray) -> void:

@@ -10,13 +10,17 @@ Er lopen geen docenten meer rond: je bent alleen met het monster.
 
 **Hoe het monster je vindt.** Het weet niet waar je bent; het ziet en hoort je. Zien: met je lamp aan van veel verder (16 m, zonder licht ongeveer 7 m), gebukt of liggend slechter. Schijn je het aan, dan merkt het dat ook als het de andere kant op kijkt. Horen: lopen, rennen (hard), landen na een sprong, deuren, een wekker, de radar. Tijdens een jacht volgt het je op het gehoor, ook om een hoek.
 
+**Verstoppertje.** De Nablijver is een leerling die nooit naar huis mocht. Soms staat er in een gang of lokaal een kind in een oud schooluniform, met het gezicht naar de muur, fluisterend tot tien te tellen. Loop er in het donker met een boog omheen, gebukt en stil. Schijn je erop, hoort het je of kom je te dichtbij, dan vouwt het zich open: dat duurt bijna drie seconden, en dat is je voorsprong. Bij tien doet het dat ook vanzelf. Soms staat het alleen maar aan het eind van een lange gang, en is het weg als je wegkijkt.
+
+**Nabootsen.** Hoor je een kind dat "hallo?" roept, een sleutelbos of een piepende deur, dan is het het monster. Soms zet het een tijdje een stap na elke stap van jou, en nog twee als jij stilstaat. En soms wordt het ineens stil, ook je hartslag, terwijl het juist dichtbij is.
+
 **Deuren.** Het monster opent zelf alleen deuren tussen gangen, hallen en trappenhuizen. Een dichte deur naar een lokaal of kamer laat het dicht: het blijft er even voor staan snuiven en luisteren. Maak je dan geluid achter die deur, of zit het je achterna, dan ramt het hem open. Laat je een deur open staan, dan kan het gewoon naar binnen.
 
-**Kasten.** Het monster ziet niet in een kast, maar hoort het als er geluid uit komt (schuifelen, een blikje, het piepen van de radar) en rukt hem dan open. Het allerkleinste geluid hoort het niet. Zit je een tijdje in een kast, dan komt het soms langs en snuift wat rond. Gluren (Q of rechtermuisknop) zet de deur op een kier: staat het monster vlak voor de kast en kijkt het ernaar, dan kan het je oog zien, met je lamp aan veel sneller en van verder. Licht aan in een dichte kast schijnt door de spleten.
+**Kasten.** Het monster ziet niet in een kast, maar hoort het als er geluid uit komt (schuifelen, een blikje, het piepen van de radar) en duwt hem dan langzaam open; tot die tijd kun je er nog uit. Het allerkleinste geluid hoort het niet. Zit je een tijdje in een kast, dan komt het soms langs en snuift wat rond. Gluren (Q of rechtermuisknop) zet de deur op een kier: staat het monster vlak voor de kast en kijkt het ernaar, dan kan het je oog zien, met je lamp aan veel sneller en van verder. Licht aan in een dichte kast schijnt door de spleten.
 
 **Geluid.** Je hoort je eigen hart en adem. Al vanaf ongeveer 45 m, voordat je het monster kunt horen, begint je hart zacht te bonzen; hoe dichterbij, hoe sneller en harder, en je adem gaat haperen en hijgen. Het monster zelf hoor je pas van ongeveer 35 m: eerst dof gerommel en zware stappen, dan ademhaling en grommen, vlakbij natte klikken en raspende adem, en een gil als het je ziet. Na rennen hijg je ook. Sommige ramen staan open: daar hoor je regen en wind. Lampen springen soms even aan of uit.
 
-In het gebouw liggen elke ronde op andere plekken hulpmiddelen: een radar (toont het monster; het monster hoort het piepen, ook in een kast), wekkers om te gooien (als hij afgaat komt het monster kijken), energiedrank (een tijd rennen zonder moe te worden) en een zaklamp (die kan niemand afpakken). Een labjas uit scheikundelokaal 109 maakt je minder opvallend. In schaaklokaal 006 staat een schaakpartij op het digibord. De Nablijver (een monster) zwerft rond; aan het geluid hoor je hoe dichtbij hij is. Met de loper of een passende sleutel doe je deuren op slot (L).
+In het gebouw liggen elke ronde op andere plekken hulpmiddelen: een radar (toont het monster; het monster hoort het piepen, ook in een kast), wekkers om te gooien (als hij afgaat komt het monster kijken), energiedrank (een tijd rennen zonder moe te worden) en een zaklamp (die kan niemand afpakken). Een labjas uit scheikundelokaal 109 maakt je minder opvallend. In schaaklokaal 006 staat een schaakpartij op het digibord. De Nablijver (een monster) zwerft rond; aan het geluid hoor je meestal hoe dichtbij hij is. Met de loper of een passende sleutel doe je deuren op slot (L).
 
 ## Starten
 
@@ -98,7 +102,7 @@ Python 3 is nodig voor het servertje.
 
 Dubbelklik `Geluiden.bat`: alle geluidsbestanden van het spel op een pagina in je browser.
 
-De muziek komt uit `tools/make_music.py` (vereist numpy): drie stereolussen (rust, spanning, jacht) die in het spel meemengen met de dreiging. De rust is zacht en vlak, zonder melodie. Geluiden van het monster en de hulpmiddelen komen uit `tools/make_sounds.py`; hartslag, ademhaling, het snuiven van het monster, regen, wind en druppels uit `tools/make_spanning.py`.
+De muziek komt uit `tools/make_music.py` (vereist numpy): drie stereolussen (rust, spanning, jacht) die in het spel meemengen met de dreiging. De rust is zacht en vlak, zonder melodie. Geluiden van het monster en de hulpmiddelen komen uit `tools/make_sounds.py`; hartslag, ademhaling, het snuiven van het monster, regen, wind en druppels uit `tools/make_spanning.py`. De kinderstem is een synthetische stem die hoger is gestemd (`tools/make_nablijver_stem.py`); er is geen kind opgenomen.
 
 ## Snel aanpassen
 

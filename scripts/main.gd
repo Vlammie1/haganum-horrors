@@ -13,7 +13,7 @@ extends Node3D
 ##   --pos=x,y,z  --look=yaw,pitch  --fov=graden  --frames=N
 ##   --flash  --blackout  --lightsoff  --worklight  --noteachers
 ##   --lineup (alle docenten op een rij, --lineupturn=graden draait ze)
-##   --monster=afstand (het monster voor je, met --agitated jagend)  --jumpscare (schrikmoment)  --kicks=N (zolderdeur N keer intrappen)  --intro
+##   --monster=afstand (het monster voor je, met --agitated jagend)  --jumpscare (schrikmoment)  --unfold=0..1 (0 = kind dat staat te tellen)  --kicks=N (zolderdeur N keer intrappen)  --intro
 ##   --routetest  --teachertest  --storytest  --closettest (kasten, radar en hulpmiddelen)
 ##   --gatetest (de poort gaat dicht als de tijd om is)
 ##   --monstertest (hartslag voor je het monster hoort, deuren, gluren, open ramen, lampen)
@@ -34,7 +34,7 @@ extends Node3D
 ##   --boardtest            test het benoembord in 103 en 104 en het zitten (zonder beeld)
 ##   --bordproef            voorbeeldmarkeringen op de benoemborden  --bordscherm  bord groot in beeld
 ##   --zit                  op de dichtstbijzijnde stoel zitten (bij --shot)
-##   --film=achtervolging|verscheuren   gefilmde scène met het monster (opnemen met --write-movie, zie scripts/game/film.gd)
+##   --film=achtervolging|verscheuren|openvouwen   gefilmde scène met het monster (opnemen met --write-movie, zie scripts/game/film.gd)
 ##
 ## Zonder testvlaggen start het spel met het titelscherm "Haganum's Horrors".
 
@@ -191,6 +191,13 @@ func _ready() -> void:
 				m.rotation.y = player.rotation.y + PI + deg_to_rad(float(_args.get("lineupturn", 0.0)))
 				if _args.has("agitated"):
 					m.force_agitated = 1.0
+				if _args.has("unfold"):
+					# --unfold=0..1: hoe ver het is opengevouwen; op 0 staat het te tellen, van je af
+					var mb := m._body as MonsterBody
+					mb.set_unfold(float(_args["unfold"]))
+					mb.counting = mb.unfold <= 0.0
+					if mb.counting:
+						m.rotation.y += PI
 				if _args.has("jumpscare"):
 					director.over = true
 					(func(): await get_tree().create_timer(0.3).timeout; director.jumpscare(m, 99.0)).call()

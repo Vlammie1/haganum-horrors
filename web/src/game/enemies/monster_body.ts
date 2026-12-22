@@ -1,71 +1,105 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clampf, lerpf, move_toward, randf, randf_range } from "../../engine/core";
-import { boxGeo, cylGeo, gcolor, lightened, mat, meshNode, node, prewarm, sphereGeo, torusGeo, tube } from "./shapes";
-import { withVolume } from "../../render/materials";
+import { gcolor, mat, prewarm } from "./shapes";
+import bonesJson from "../../../../data/nablijver.json";
 
 /**
- * scripts/enemies/monster_body.gd. Het monster: te lang en uitgemergeld, donkere natte huid, een
- * kromme rug met uitstekende ribben en wervels, armen tot op de grond met lange klauwvingers,
- * benen met een knie die achteruit buigt, en een schedel met zwak oplichtende ogen en een kaak die
- * veel te ver openvalt over rijen tanden. Het beweegt met rukken: even stil, dan ineens verder.
- * Soms draait het hoofd rond, soms loopt het op handen en voeten.
- * Alles procedureel; geen echt wezen of persoon.
- * Zelfde aanroep als Humanoid: configure(look), height, hunch, animate(delta, speed, giant).
- *
- * Opbouw zoals in Godot (dezelfde knopen en maten). Daarna gaan alle losse vormen per materiaal
- * samen in één SkinnedMesh met de bewegende knopen als botten: vijf draw calls in plaats van
- * een paar honderd.
+ * scripts/enemies/monster_body.gd. De Nablijver: een leerling die nooit naar huis mocht. Ingevouwen
+ * staat er een kind in een ouderwets schooluniform, met nat haar voor het gezicht. Opengevouwen
+ * (unfold 1) worden vingers, armen, rug, nek en benen veel te lang; hoofd en kleren blijven
+ * kindermaat. Het lichaam komt uit tools/maak_nablijver.py (een net met botten, geen echt kind of
+ * persoon als voorbeeld). Elk bot heeft een korte en een lange plek (data/nablijver.json); de huid
+ * rekt mee. De houdingen zijn dezelfde als in Godot; pas ze samen aan.
  */
-const TAU = Math.PI * 2;
 const PI = Math.PI;
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const { sin, cos, max, abs, acos, atan2, floor } = Math;
+
+const MODEL = "models/nablijver.glb";
+/** Openvouwen gaat van de vingers naar de benen: [begin, eind] op de schaal van unfold. */
+const STAGES = [[0.0, 0.4], [0.12, 0.58], [0.34, 0.76], [0.52, 0.88], [0.62, 1.0]];
+const POPS = 3;
+
+let loading: Promise<THREE.Object3D | null> | null = null;
+let model: THREE.Object3D | null = null;
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = clampf((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function stage_for(bone: string): number {
+  if (/^f\d/.test(bone)) return 0;
+  if (/^(arm|fore|hand)/.test(bone)) return 1;
+  if (bone === "belly" || bone === "chest") return 2;
+  if (bone === "neck" || bone === "head") return 3;
+  return 4;
+}
+
+function material(part: string): THREE.Material {
+  const white = gcolor([1, 1, 1]);
+  let m: THREE.MeshStandardMaterial;
+  // wasachtig en klam
+  if (part === "huid") m = mat(white, { rough: 0.48, specular: 0.5, clearcoat: 0.35, clearcoatRough: 0.28 });
+  else if (part === "haar") {
+    m = mat(white, { rough: 0.62, specular: 0.18 });
+    m.side = THREE.DoubleSide;
+  }
+  // ogen, tanden en schoenen: geen eigen licht, alleen een doffe weerkaatsing van je lamp
+  else if (part === "nat") m = mat(white, { rough: 0.14, specular: 0.6 });
+  else m = mat(white, { rough: 0.95 });
+  m.vertexColors = true;
+  return m;
+}
 
 export class MonsterBody extends THREE.Object3D {
   height = 2.7;
   hunch = 0.85;
-  skin = gcolor([0.085, 0.08, 0.075]);
-  eye_color = gcolor([0.95, 0.88, 0.62]);
-  /** 0 = rustig zwerven, 1 = jagen: leunt voorover, armen naar voren, kaak open. */
+  /** 0 = rustig zwerven, 1 = jagen: leunt voorover, armen naar voren, mond open. */
   agitated = 0.0;
-  /** Schrikmoment: kaak helemaal open, hoofd trilt. */
+  /** Schrikmoment: mond helemaal open, hoofd trilt. */
   screaming = false;
   /** Hoe hard het lijf nu beweegt (voor de schokkerige gang); de docent leest dit uit. */
   speed_factor = 1.0;
-  /** Als dit gezet is, kijkt de kop recht naar dit punt (schrikmoment). */
+  /** Als dit gezet is, kijkt het gezicht recht naar dit punt (schrikmoment, kast). */
   face_target: THREE.Vector3 | null = null;
+  /** 0 = kind, 1 = helemaal opengevouwen. animate() schuift hier in unfold_time seconden naartoe. */
+  unfold = 1.0;
+  unfold_target = 1.0;
+  unfold_time = 2.6;
+  /** Staat met het gezicht in de armen tegen de muur, zoals bij verstoppertje. */
+  counting = false;
+  /** Een hand om de rand van een kastdeur (0..1). */
+  reach = 0.0;
+  /** Er schiet een gewricht door bij het openvouwen (Godot: signal cracked). */
+  on_crack: ((part: number) => void) | null = null;
 
   _s = 1.0;
-  _hips!: THREE.Object3D;
-  _spine!: THREE.Object3D;
-  _neck!: THREE.Object3D;
-  _head!: THREE.Object3D;
-  _jaw!: THREE.Object3D;
-  _thigh: THREE.Object3D[] = [];
-  _shin: THREE.Object3D[] = [];
-  _foot: THREE.Object3D[] = [];
-  _arm: THREE.Object3D[] = [];
-  _fore: THREE.Object3D[] = [];
-  _hand: THREE.Object3D[] = [];
-  _fingers: THREE.Object3D[][] = [[], []];
-  _eye_mat!: THREE.MeshBasicMaterial;
-  _eye_energy = 2.2;
+  _b: Record<string, THREE.Object3D> = {};
+  private _short: Record<string, THREE.Vector3> = {};
+  private _long: Record<string, THREE.Vector3> = {};
+  private _stage_of: Record<string, number> = {};
+  private _names: string[] = [];
+  private _pops = [0, 0, 0, 0, 0];
   _phase = 0.0;
   _t = randf() * 10.0;
   _twitch_t = 0.0;
-  _head_target = new THREE.Vector3();
+  _head_target = V();
+  _head_rot = V();
   _jaw_pulse = 0.0;
-  _spin = 0.0;
-  _spin_left = 0.0;
+  _snap = 0.0;
   _crawl = 0.0;
   _crawl_target = 0.0;
   _crawl_t = 6.0;
+  _count = 0.0;
   /** Rukken: het lijf staat even stil en springt dan naar de nieuwe houding. */
   _hold = 0.0;
   _burst = 0.0;
-  _pose: Record<string, number> = {};
-  private _bones: THREE.Bone[] = [];
-  private _built = false;
+  private _pose: Pose | null = null;
+  private _hair = V();
+  _built = false;
 
   constructor() {
     super();
@@ -75,253 +109,81 @@ export class MonsterBody extends THREE.Object3D {
   configure(def: Record<string, unknown>): void {
     this.height = Number(def.height ?? this.height);
     this.hunch = Number(def.hunch ?? this.hunch);
-    if (def.skin) this.skin = gcolor(String(def.skin));
-    if (def.eyes) this.eye_color = gcolor(String(def.eyes));
   }
 
-  /** Bewegende knoop: wordt een bot van de SkinnedMesh. */
-  private _bone(): THREE.Object3D {
-    const b = new THREE.Bone();
-    b.rotation.order = "YXZ";
-    this._bones.push(b);
-    return b;
+  /** Begint met laden (bij het opstarten van de regie). */
+  static preload(): Promise<THREE.Object3D | null> {
+    loading ??= new GLTFLoader()
+      .loadAsync(MODEL)
+      .then((g) => (model = g.scene))
+      .catch((e) => {
+        console.warn("Model niet geladen:", MODEL, e);
+        return null;
+      });
+    return loading;
   }
 
   _ready(): void {
-    if (this._built) return;
-    this._built = true;
-    this._s = this.height / 2.3;
-    const s = this._s;
-    const m_skin = mat(this.skin, { rough: 0.48, specular: 0.5, clearcoat: 0.45, clearcoatRough: 0.28 });
-    const m_bone = mat(lightened(this.skin, 0.12), { rough: 0.55, clearcoat: 0.25 });
-    const m_dark = mat(gcolor([0.09, 0.0, 0.01]), { rough: 0.1, clearcoat: 1.0 });
-    const m_teeth = mat(gcolor([0.72, 0.68, 0.56]), { rough: 0.25 });
-    const m_claw = mat(gcolor([0.16, 0.14, 0.12]), { rough: 0.15, specular: 0.9 });
-    // Godot: onbelicht, met gloed; de kleur zelf telt mee in de nabewerking (bloei)
-    this._eye_mat = withVolume(new THREE.MeshBasicMaterial({ color: this.eye_color.clone() }), "basic");
-
-    this._hips = this._bone();
-    this._hips.position.y = 1.12 * s;
-    this.add(this._hips);
-    this._hips.add(meshNode(tube([[-0.08 * s, 0.1 * s, 0.07 * s, 0], [0.0, 0.13 * s, 0.08 * s, 0], [0.07 * s, 0.09 * s, 0.065 * s, 0]], 10, true), m_skin));
-    this._hips.add(this._ball(V(0, 0.02 * s, 0.08 * s), 0.05 * s, m_bone));
-
-    // benen: dij naar voren, scheen naar achteren (knie buigt verkeerd om), lange middenvoet
-    for (let side = 0; side < 2; side++) {
-      const sx = side === 0 ? -1.0 : 1.0;
-      const thigh = this._bone();
-      thigh.position.set(sx * 0.12 * s, -0.02 * s, 0);
-      this._hips.add(thigh);
-      thigh.add(meshNode(tube([[0, 0.06 * s, 0.055 * s, 0], [-0.2 * s, 0.045 * s, 0.045 * s, 0], [-0.52 * s, 0.026 * s, 0.03 * s, 0]], 10, true), m_skin));
-      thigh.add(this._ball(V(0, -0.52 * s, 0.01 * s), 0.042 * s, m_bone));
-      const shin = this._bone();
-      shin.position.y = -0.52 * s;
-      thigh.add(shin);
-      shin.add(meshNode(tube([[0, 0.03 * s, 0.032 * s, 0], [-0.3 * s, 0.018 * s, 0.022 * s, 0.01 * s], [-0.55 * s, 0.015 * s, 0.017 * s, 0]], 10, true), m_skin));
-      const foot = this._bone();
-      foot.position.y = -0.55 * s;
-      shin.add(foot);
-      foot.add(this._ball(V(0, 0, 0), 0.028 * s, m_bone));
-      foot.add(meshNode(tube([[0, 0.02 * s, 0.02 * s, 0], [-0.3 * s, 0.014 * s, 0.026 * s, 0]], 10, true), m_skin));
-      for (let k = 0; k < 3; k++) {
-        const toe = node();
-        toe.position.set((k - 1) * 0.025 * s, -0.3 * s, 0);
-        toe.rotation.set(1.35, 0, (k - 1) * 0.3);
-        foot.add(toe);
-        toe.add(meshNode(tube([[0, 0.011 * s, 0.011 * s, 0], [-0.1 * s, 0.007 * s, 0.007 * s, 0]], 6, true), m_skin));
-        toe.add(this._claw(V(0, -0.1 * s, 0), 0.007 * s, 0.09 * s, m_claw));
-      }
-      this._thigh[side] = thigh;
-      this._shin[side] = shin;
-      this._foot[side] = foot;
-    }
-
-    // romp: smalle taille, uitstekende ribben, wervels als stekels op de rug
-    this._spine = this._bone();
-    this._spine.position.y = 0.06 * s;
-    this._hips.add(this._spine);
-    this._spine.add(
-      meshNode(
-        tube(
-          [
-            [0.0, 0.1 * s, 0.07 * s, 0], [0.2 * s, 0.06 * s, 0.045 * s, 0],
-            [0.42 * s, 0.13 * s, 0.1 * s, 0.01 * s], [0.65 * s, 0.16 * s, 0.1 * s, 0.01 * s],
-            [0.84 * s, 0.18 * s, 0.075 * s, 0.02 * s], [0.92 * s, 0.06 * s, 0.05 * s, 0.01 * s],
-          ],
-          10,
-          true,
-        ),
-        m_skin,
-      ),
-    );
-    for (let k = 0; k < 8; k++) {
-      const r = (0.12 + 0.035 * Math.sin((k / 7.0) * PI)) * s;
-      const rib = meshNode(torusGeo(r, r + 0.016 * s, 16, 6), m_bone);
-      rib.position.set(0, (0.36 + k * 0.06) * s, 0.012 * s);
-      rib.scale.set(1.0, 1.0, 0.72);
-      rib.rotation.x = 0.3;
-      this._spine.add(rib);
-    }
-    for (let k = 0; k < 11; k++) {
-      const spike = this._claw(V(0, (0.02 + k * 0.085) * s, 0.08 * s), 0.016 * s, (0.05 + 0.03 * Math.sin(k * 0.9)) * s, m_bone);
-      spike.rotation.x = -(PI * 0.5 + 0.4);
-      this._spine.add(spike);
-    }
-
-    // armen: hangen tot op de grond, vijf lange vingers met klauwen
-    for (let side = 0; side < 2; side++) {
-      const sx = side === 0 ? -1.0 : 1.0;
-      const arm = this._bone();
-      arm.position.set(sx * 0.21 * s, 0.82 * s, 0);
-      this._spine.add(arm);
-      arm.add(this._ball(V(0, 0, 0), 0.055 * s, m_bone));
-      arm.add(meshNode(tube([[0, 0.042 * s, 0.042 * s, 0], [-0.3 * s, 0.026 * s, 0.028 * s, 0], [-0.7 * s, 0.02 * s, 0.022 * s, 0]], 10, true), m_skin));
-      const fore = this._bone();
-      fore.position.y = -0.7 * s;
-      arm.add(fore);
-      fore.add(this._ball(V(0, 0, 0), 0.03 * s, m_bone));
-      fore.add(meshNode(tube([[0, 0.022 * s, 0.022 * s, 0], [-0.4 * s, 0.016 * s, 0.018 * s, 0], [-0.72 * s, 0.013 * s, 0.015 * s, 0]], 10, true), m_skin));
-      const hand = this._bone();
-      hand.position.y = -0.72 * s;
-      fore.add(hand);
-      hand.add(meshNode(tube([[0, 0.018 * s, 0.032 * s, 0], [-0.09 * s, 0.014 * s, 0.045 * s, 0]], 8, true), m_skin));
-      const fingers: THREE.Object3D[] = [];
-      for (let k = 0; k < 5; k++) {
-        const f = this._bone();
-        f.position.set(0, -0.09 * s, (k - 2.0) * 0.02 * s);
-        f.rotation.z = sx * (k - 2.0) * 0.07;
-        hand.add(f);
-        const len1 = (0.2 + 0.03 * (2.0 - Math.abs(k - 2.0))) * s;
-        f.add(meshNode(tube([[0, 0.008 * s, 0.008 * s, 0], [-len1, 0.006 * s, 0.006 * s, 0]], 6, true), m_skin));
-        f.add(this._ball(V(0, -len1, 0), 0.008 * s, m_bone));
-        const tip = node();
-        tip.position.y = -len1;
-        f.add(tip);
-        tip.add(meshNode(tube([[0, 0.006 * s, 0.006 * s, 0], [-0.13 * s, 0.004 * s, 0.004 * s, 0]], 6, true), m_skin));
-        tip.add(this._claw(V(0, -0.13 * s, 0), 0.006 * s, 0.11 * s, m_claw));
-        fingers.push(f);
-      }
-      this._arm[side] = arm;
-      this._fore[side] = fore;
-      this._hand[side] = hand;
-      this._fingers[side] = fingers;
-    }
-
-    // nek en schedel
-    this._neck = this._bone();
-    this._neck.position.y = 0.9 * s;
-    this._spine.add(this._neck);
-    this._neck.add(meshNode(tube([[0, 0.042 * s, 0.042 * s, 0], [0.42 * s, 0.032 * s, 0.035 * s, 0]], 10, true), m_skin));
-    for (let k = 0; k < 5; k++) this._neck.add(this._ball(V(0, (0.04 + k * 0.085) * s, 0.035 * s), 0.018 * s, m_bone));
-    this._head = this._bone();
-    this._head.position.y = 0.42 * s;
-    this._head.scale.setScalar(1.1);
-    this._neck.add(this._head);
-    // schedel ligt langs -z (naar voren): smal, lang, met een bult achteraan
-    const skull = node();
-    skull.rotation.x = -PI * 0.5;
-    this._head.add(skull);
-    skull.add(
-      meshNode(
-        tube(
-          [
-            [-0.09 * s, 0.05 * s, 0.06 * s, 0.03 * s], [-0.02 * s, 0.09 * s, 0.1 * s, 0.03 * s],
-            [0.06 * s, 0.1 * s, 0.1 * s, 0.01 * s], [0.15 * s, 0.08 * s, 0.075 * s, 0.0],
-            [0.25 * s, 0.05 * s, 0.045 * s, -0.01 * s], [0.3 * s, 0.025 * s, 0.025 * s, -0.02 * s],
-          ],
-          10,
-          true,
-        ),
-        m_skin,
-      ),
-    );
-    // vier ogen die zwak oplichten, scheef en ongelijk
-    const eyes = [V(-0.05, 0.05, -0.15), V(0.05, 0.05, -0.15), V(-0.07, 0.03, -0.1), V(0.065, 0.025, -0.095)];
-    eyes.forEach((e, k) => this._head.add(this._ball(e.clone().multiplyScalar(s), (k < 2 ? 0.016 : 0.01) * s, this._eye_mat)));
-    // bek: zwart-rood binnenin, kaak die veel te ver open kan
-    this._head.add(meshNode(boxGeo(0.1 * s, 0.04 * s, 0.24 * s), m_dark, V(0, -0.04 * s, -0.12 * s)));
-    this._jaw = this._bone();
-    this._jaw.position.set(0, -0.035 * s, 0.03 * s);
-    this._head.add(this._jaw);
-    const jaw_mesh = node();
-    jaw_mesh.rotation.x = -PI * 0.5;
-    this._jaw.add(jaw_mesh);
-    jaw_mesh.add(meshNode(tube([[0.0, 0.065 * s, 0.03 * s, -0.02 * s], [0.2 * s, 0.05 * s, 0.024 * s, -0.025 * s], [0.32 * s, 0.02 * s, 0.014 * s, -0.025 * s]], 10, true), m_skin));
-    this._jaw.add(meshNode(boxGeo(0.09 * s, 0.02 * s, 0.26 * s), m_dark, V(0, 0.0, -0.14 * s)));
-    // te veel tanden: twee rijen boven en onder
-    for (let row = 0; row < 2; row++)
-      for (let k = 0; k < 13; k++) {
-        const u = k / 12.0;
-        const z = -(0.04 + u * 0.24) * s - row * 0.012 * s;
-        const w = (0.05 - u * 0.032) * s - row * 0.012 * s;
-        for (let side = 0; side < 2; side++) {
-          const sx = side === 0 ? -1.0 : 1.0;
-          const upper = this._claw(V(sx * w, -0.045 * s, z), (0.006 - row * 0.002) * s, (0.05 + 0.02 * Math.sin(k * 2.3)) * s, m_teeth);
-          upper.rotation.set(0, 0, sx * 0.15);
-          this._head.add(upper);
-          const lower = this._claw(V(sx * w * 0.92, 0.005 * s, z), (0.005 - row * 0.0015) * s, (0.04 + 0.02 * Math.cos(k * 1.7)) * s, m_teeth);
-          lower.rotation.set(PI, 0, -sx * 0.15);
-          this._jaw.add(lower);
-        }
-      }
-    this._head_target.set(0, 0, 0);
-    this._skin_up();
+    this._s = this.height / 2.7;
+    this.scale.setScalar(this._s);
+    if (model) this._build();
+    else void MonsterBody.preload().then(() => this._build());
   }
 
-  /**
-   * Alle vormen per materiaal samenvoegen tot één SkinnedMesh; elk hoekpunt hangt helemaal aan
-   * de dichtstbijzijnde bewegende knoop erboven (een bot).
-   */
-  private _skin_up(): void {
-    this.updateMatrixWorld(true);
-    const inv = this.matrixWorld.clone().invert();
-    const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    const meshes: THREE.Mesh[] = [];
-    this.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    const m = new THREE.Matrix4();
-    for (const mi of meshes) {
-      let b: THREE.Object3D | null = mi.parent;
-      while (b && !(b as THREE.Bone).isBone) b = b.parent;
-      const bi = b ? this._bones.indexOf(b as THREE.Bone) : 0;
-      const g = (mi.geometry.index ? mi.geometry.toNonIndexed() : mi.geometry.clone()) as THREE.BufferGeometry;
-      for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
-      m.multiplyMatrices(inv, mi.matrixWorld);
-      g.applyMatrix4(m);
-      const n = g.getAttribute("position").count;
-      const si = new Uint16Array(n * 4);
-      const sw = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) {
-        si[i * 4] = bi;
-        sw[i * 4] = 1;
-      }
-      g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
-      g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
-      const mm = mi.material as THREE.Material;
-      if (!groups.has(mm)) groups.set(mm, []);
-      groups.get(mm)!.push(g);
-      mi.parent!.remove(mi);
-      mi.geometry.dispose();
+  private _build(): void {
+    if (this._built || !model) return;
+    this._built = true;
+    const inst = skeletonClone(model);
+    for (const d of bonesJson.bones) {
+      const b = inst.getObjectByName(d.name)!;
+      b.rotation.order = "YXZ";
+      this._b[d.name] = b;
+      this._short[d.name] = V(...(d.kort as [number, number, number]));
+      this._long[d.name] = V(...(d.lang as [number, number, number]));
+      this._stage_of[d.name] = stage_for(d.name);
+      this._names.push(d.name);
     }
-    const skel = new THREE.Skeleton(this._bones);
-    for (const [mm, list] of groups) {
-      const g = mergeGeometries(list, false)!;
-      const sm = new THREE.SkinnedMesh(g, mm);
+    inst.traverse((o) => {
+      const sm = o as THREE.SkinnedMesh;
+      if (!sm.isSkinnedMesh) return;
+      sm.material = material((sm.material as THREE.Material).name);
       sm.castShadow = true;
       sm.receiveShadow = true;
       // de docent bepaalt zelf of het lijf te zien is (Teacher._visibility)
       sm.frustumCulled = false;
-      this.add(sm);
-      sm.bind(skel, sm.matrixWorld);
-    }
+    });
+    this.add(inst);
+    this.animate(1 / 60, 0);
     prewarm(this);
+  }
+
+  /** Hoe ver dit deel open is: in schokken, met elke schok een knak. */
+  private _stage(k: number): number {
+    const [a, b] = STAGES[k];
+    const x = clampf((this.unfold - a) / (b - a), 0, 1) * POPS;
+    const n = floor(x);
+    if (n >= POPS) return 1.0;
+    const f = smoothstep(0.0, 0.42, x - n);
+    return (n + f * (1.0 + 0.16 * sin(f * PI))) / POPS;
   }
 
   /** Loopcyclus, rukken en schokken. speed in m/s. agitated (0..1) maakt het wezen jachtiger. */
   animate(delta: number, speed: number, _giant = false): void {
-    if (!this._built) this._ready();
+    if (this.unfold !== this.unfold_target) {
+      this.unfold = move_toward(this.unfold, this.unfold_target, delta / max(0.05, this.unfold_time));
+      for (let k = 0; k < 5; k++) {
+        const [a, b] = STAGES[k];
+        const n = floor(clampf((this.unfold - a) / (b - a), 0, 1) * POPS);
+        if (n !== this._pops[k]) {
+          this._pops[k] = n;
+          this._snap = 1.0;
+          this.on_crack?.(k);
+        }
+      }
+    }
     this._t += delta;
+    const t = this._t;
+    const u = this.unfold;
     // schokkerig: korte uitbarstingen van beweging met stiltes ertussen
     this._burst -= delta;
     if (this._burst <= 0.0) {
@@ -335,154 +197,222 @@ export class MonsterBody extends THREE.Object3D {
         this._burst = randf_range(0.35, 0.95);
       }
     }
-    this._hold = Math.max(0.0, this._hold - delta);
-    const amp = clampf(speed / 1.4, 0.0, 1.7);
-    this._phase += delta * speed * 2.0;
-    const ag = this.screaming ? 1.0 : this.agitated;
+    this._hold = max(0.0, this._hold - delta);
+    this._snap = max(0.0, this._snap - delta * 5.0);
+    const amp = clampf(speed / 1.6, 0.0, 1.25);
+    this._phase += delta * speed * lerpf(6.0, 3.1, u);
+    const ph = this._phase;
+    const scr = this.screaming;
+    const ag = (scr ? 1.0 : this.agitated) * u;
+    // het model is nog onderweg: het gedrag loopt door, er is alleen nog niets te zien
+    if (!this._built) return;
+    const S = this._short, L = this._long;
 
     // soms op handen en voeten, vaker als het jaagt
     this._crawl_t -= delta;
     if (this._crawl_t <= 0.0) {
       this._crawl_t = randf_range(4.0, 10.0);
-      this._crawl_target = randf() < (this.agitated > 0.5 ? 0.45 : 0.2) ? 1.0 : 0.0;
+      this._crawl_target = randf() < (this.agitated > 0.5 ? 0.45 : 0.12) ? 1.0 : 0.0;
     }
-    if (this.screaming) this._crawl_target = 0.0;
+    if (scr || u < 0.99 || this.reach > 0.0 || speed < 0.1) this._crawl_target = 0.0;
     this._crawl = move_toward(this._crawl, this._crawl_target, delta * 1.6);
-    const cr = this._crawl;
+    this._count = move_toward(this._count, this.counting && u < 0.3 ? 1.0 : 0.0, delta * 2.2);
+    const cr = smoothstep(0.0, 1.0, this._crawl);
 
-    let pose: Record<string, number> = {};
+    const r: Record<string, THREE.Vector3> = {};
+    const breath = sin(t * (1.1 + ag * 2.4));
+    let lean = lerpf(0.1, this.hunch + 0.12 * ag, u) + 0.55 * cr + breath * 0.02;
+    if (scr) lean = this.hunch * 0.55;
+    r.belly = V(-lean * 0.42, sin(ph) * 0.1 * amp, sin(ph * 0.5) * 0.04 * amp * u + sin(t * 0.5) * 0.03 * u);
+    r.chest = V(-lean * 0.58, -sin(ph) * 0.14 * amp, sin(t * 0.37) * 0.05 * u);
+    const neck_x = lerpf(-0.12, -0.42 + 0.12 * ag, u) + 0.35 * cr;
+    r.neck = V(neck_x, 0.0, sin(t * 0.63) * 0.07 * u);
+    let drop = 0.0;
     for (let side = 0; side < 2; side++) {
-      const p = this._phase + (side === 1 ? PI : 0.0);
+      const p = ph + (side === 1 ? PI : 0.0);
       const sx = side === 0 ? -1.0 : 1.0;
-      pose["thigh" + side] = 0.6 + Math.sin(p) * 0.42 * amp + ag * 0.15 + cr * 0.5;
-      pose["shin" + side] = -1.35 - Math.max(0.0, Math.sin(p + 1.3)) * 0.55 * amp - cr * 0.4;
-      pose["foot" + side] = 0.78 + Math.max(0.0, -Math.sin(p + 0.4)) * 0.4 * amp;
-      // armen: slap slingerend, grijpend bij de jacht, of als voorpoten op de grond
-      const walk_arm = this.hunch * 0.85 - Math.sin(p) * 0.28 * amp + ag * (0.9 + 0.15 * Math.sin(this._t * 9.0 + side));
-      const crawl_arm = 0.55 + Math.sin(p + PI) * 0.5 * amp;
-      pose["arm" + side] = lerpf(walk_arm, crawl_arm, cr);
-      pose["armz" + side] = sx * (0.1 + 0.05 * Math.sin(this._t * 0.7 + side) + cr * 0.15 + (this.screaming ? 0.5 : 0.0));
-      pose["fore" + side] = lerpf(0.2 + ag * 0.35, 0.9 + Math.max(0.0, Math.sin(p)) * 0.4 * amp, cr) + (this.screaming ? 0.8 : 0.0);
+      const n = "lr"[side];
+      const bend = lerpf(0.02, 0.34 + 0.12 * ag, u) + cr * 0.95;
+      const thigh = bend + sin(p) * lerpf(0.42, 0.44, u) * amp;
+      const shin = -bend * lerpf(1.6, 1.75, u) - max(0.0, cos(p)) * 0.75 * amp - cr * 0.25;
+      r["thigh_" + n] = V(thigh, 0.0, sx * (0.03 + 0.05 * u + cr * 0.28));
+      r["shin_" + n] = V(shin, 0.0, 0.0);
+      r["foot_" + n] = V(-(thigh + shin) - max(0.0, -sin(p)) * 0.35 * amp, 0.0, 0.0);
+      const l1 = lerpf(-S["shin_" + n].y, -L["shin_" + n].y, this._stage(4));
+      const l2 = lerpf(-S["foot_" + n].y, -L["foot_" + n].y, this._stage(4));
+      drop = max(drop, l1 * cos(thigh) + l2 * cos(thigh + shin));
+      // armen: slap langs het lijf, grijpend bij de jacht, of als voorpoten op de grond
+      const hang = -sx * 0.36;
+      const a = V(lean - sin(p) * lerpf(0.35, 0.22, u) * amp, 0.0, hang + sx * 0.05 * sin(t * 0.7 + side));
+      const f = V(lerpf(0.1, 0.22, u) + max(0.0, -sin(p)) * 0.2 * amp, 0.0, 0.0);
+      a.x += ag * (0.75 + 0.12 * sin(t * 7.0 + side * 2.0));
+      a.z += sx * 0.1 * ag;
+      f.x += ag * 0.55;
+      const h = V(-0.15 - 0.35 * ag, 0.0, 0.0);
+      if (u < 1.0 && u > 0.0) {
+        // de armen zijn eerder lang dan de benen: de ellebogen steken naar achteren uit, zodat de
+        // handen niet door de vloer gaan
+        const al = lerpf(S["fore_" + n].length() + S["hand_" + n].length(), 1.36, this._stage(1)) + lerpf(0.13, 0.32, this._stage(0));
+        const fold = acos(clampf((this._shoulder_height(lean) - 0.06) / al, 0.25, 1.0));
+        a.x -= fold;
+        f.x += fold * 2.0;
+      }
+      if (cr > 0.0) {
+        // voorpoten: de elleboog buigt zo ver dat de hand op de vloer komt
+        const sw = sin(p + PI) * 0.42 * amp;
+        const need = clampf(this._shoulder_height(lean) / max(0.5, cos(sw)), 0.5, 1.4);
+        const half = acos(clampf(need / 1.42, -1.0, 1.0));
+        a.lerp(V(lean + sw - half, 0.0, hang + sx * 0.34), cr);
+        f.lerp(V(half * 2.0, 0.0, -sx * 0.3), cr);
+        h.lerp(V(1.1 - half, 0.0, 0.0), cr);
+      }
+      if (this._count > 0.0) {
+        // verstoppertje: onderarmen voor de ogen, voorhoofd ertegen
+        const c = smoothstep(0.0, 1.0, this._count);
+        a.lerp(V(1.95 + lean, 0.0, -sx * 0.52), c);
+        f.lerp(V(1.15, 0.0, -sx * 1.05), c);
+        h.lerp(V(0.0, 0.0, -sx * 0.2), c);
+      }
+      if (scr) {
+        // handen aan weerszijden van je hoofd
+        a.set(1.55 + lean + 0.05 * sin(t * 31.0 + side), 0.0, sx * 0.55);
+        f.set(0.5, 0.0, -sx * 0.55);
+        h.set(0.35, 0.0, -sx * 0.4);
+      }
+      if (this.reach > 0.0 && side === 1) {
+        a.lerp(V(1.25 + lean, 0.0, sx * 0.05), this.reach);
+        f.lerp(V(0.35, 0.0, -sx * 0.15), this.reach);
+        h.lerp(V(-0.2, 0.0, 0.0), this.reach);
+      }
+      r["arm_" + n] = a;
+      r["fore_" + n] = f;
+      r["hand_" + n] = h;
     }
-    pose.hips_y = 1.12 * this._s - 0.06 * this._s * ag - 0.38 * this._s * cr + Math.abs(Math.sin(this._phase)) * 0.05 * amp;
-    pose.spine_x = -(this.hunch + 0.18 * ag + 0.55 * cr + Math.sin(this._t * 1.1) * 0.03) + (this.screaming ? 0.6 : 0.0);
-    pose.spine_z = Math.sin(this._phase * 0.5) * 0.07 * amp + Math.sin(this._t * 0.5) * 0.04;
-    pose.neck_x = -0.35 + 0.25 * ag + 0.7 * cr;
+    let pose: Pose = { r, lean: lean - neck_x, hips_y: drop + 0.09 + abs(sin(ph)) * 0.012 * amp };
 
     // met rukken: tijdens een stilte blijft de vorige houding staan
-    if (this._hold > 0.0 && Object.keys(this._pose).length && !this.screaming) pose = this._pose;
+    if (this._hold > 0.0 && this._pose && !scr && u > 0.99 && speed > 0.05) pose = this._pose;
     else this._pose = pose;
-    for (let side = 0; side < 2; side++) {
-      this._thigh[side].rotation.x = pose["thigh" + side];
-      this._shin[side].rotation.x = pose["shin" + side];
-      this._foot[side].rotation.x = pose["foot" + side];
-      this._arm[side].rotation.x = pose["arm" + side];
-      this._arm[side].rotation.z = pose["armz" + side];
-      this._fore[side].rotation.x = pose["fore" + side];
-      const fingers = this._fingers[side];
-      for (let k = 0; k < fingers.length; k++) {
-        fingers[k].rotation.x = 0.35 + 0.3 * Math.sin(this._t * (3.0 + k) + k * 1.7) * (0.4 + ag) - ag * 0.25 - (this.screaming ? 0.5 : 0.0);
-      }
-    }
-    this._hips.position.y = pose.hips_y;
-    this._spine.rotation.x = pose.spine_x;
-    this._spine.rotation.z = pose.spine_z;
-    this._neck.rotation.x = pose.neck_x;
 
-    // hoofd: lange stiltes en dan een plotselinge schok; soms draait het helemaal rond
-    this._twitch_t -= delta;
-    if (this._twitch_t <= 0.0) {
-      this._twitch_t = ag > 0.5 ? randf_range(0.2, 0.8) : randf_range(0.7, 2.8);
-      this._head_target.set(randf_range(-0.35, 0.45), randf_range(-0.8, 0.8) * (1.0 - ag * 0.5), randf_range(-0.9, 0.9));
-      if (randf() < 0.3) this._jaw_pulse = 1.0;
-      if (randf() < 0.12 && this._spin_left === 0.0) this._spin_left = TAU * (randf() < 0.5 ? 1.0 : -1.0);
+    for (const name of this._names) {
+      const b = this._b[name];
+      b.position.lerpVectors(S[name], L[name], this._stage(this._stage_of[name]));
+      if (name === "hips") b.position.set(0, pose.hips_y, 0);
+      const e = pose.r[name];
+      if (e) b.rotation.set(e.x, e.y, e.z);
     }
-    if (this._spin_left !== 0.0) {
-      const step = Math.sign(this._spin_left) * Math.min(Math.abs(this._spin_left), delta * 9.0);
-      this._spin += step;
-      this._spin_left -= step;
-      if (Math.abs(this._spin_left) < 0.001) {
-        this._spin_left = 0.0;
-        this._spin = 0.0;
+    for (let side = 0; side < 2; side++) {
+      const n = "lr"[side];
+      const sx = side === 0 ? -1.0 : 1.0;
+      for (let k = 0; k < 5; k++) {
+        const wob = sin(t * (1.7 + k * 0.6) + k * 1.7 + side) * (0.05 + 0.16 * ag) * u;
+        let curl = lerpf(0.16, 0.3 - 0.22 * ag, u) + wob - (scr ? 0.18 : 0.0);
+        if (this.reach > 0.0 && side === 1) curl = lerpf(curl, 0.75, this.reach);
+        if (k === 0) curl *= 0.4;
+        // de vingers krommen naar de handpalm (naar het lijf toe): om de z-as
+        this._b[`f${k}a_${n}`].rotation.set(0, 0, -sx * curl);
+        this._b[`f${k}b_${n}`].rotation.set(0, 0, -sx * curl * 1.35);
       }
     }
-    const base = V(0.9 - 0.1 * ag - 0.6 * this._crawl, 0.0, this._spin);
-    let want = base.add(this._head_target);
-    if (this.screaming) want = V(0.95 + randf_range(-0.06, 0.06), randf_range(-0.08, 0.08), randf_range(-0.12, 0.12));
-    const k = clampf(delta * 26.0, 0.0, 1.0);
-    const hr = this._head.rotation;
-    hr.set(lerpf(hr.x, want.x, k), lerpf(hr.y, want.y, k), lerpf(hr.z, want.z, k));
-    if (this.face_target) {
-      const hp = this._head.getWorldPosition(new THREE.Vector3());
-      const dir = this.face_target.clone().sub(hp);
-      if (dir.length() > 0.01) {
-        // Godot: Basis.looking_at(dir), dan de snuit omhoog zodat de wijd open bek recht naar de camera gaapt
-        const lm = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir.normalize(), new THREE.Vector3(0, 1, 0));
-        const q = new THREE.Quaternion().setFromRotationMatrix(lm);
-        const bx = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-        q.premultiply(new THREE.Quaternion().setFromAxisAngle(bx, 0.8 + randf_range(-0.05, 0.05)));
-        const bz = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-        q.premultiply(new THREE.Quaternion().setFromAxisAngle(bz, randf_range(-0.1, 0.1)));
-        // naar de ruimte van de nek
-        this._neck.updateWorldMatrix(true, false);
-        const pq = this._neck.getWorldQuaternion(new THREE.Quaternion());
-        this._head.quaternion.copy(pq.invert().multiply(q));
-      }
-    }
-    this._jaw_pulse = Math.max(0.0, this._jaw_pulse - delta * 1.2);
-    let jaw = 0.08 + ag * 0.6 + this._jaw_pulse * 0.9 + 0.08 * Math.sin(this._t * 13.0) * ag;
-    if (this.screaming) jaw = 1.65 + 0.08 * Math.sin(this._t * 40.0);
-    this._jaw.rotation.x = -jaw;
-    // ogen: zwak, en flakkerend als het jaagt
-    this._eye_energy = 1.6 + ag * 1.6 + (ag > 0.5 ? 0.8 * Math.sin(this._t * 23.0) : 0.0);
-    // onbelicht: albedo plus gloed
-    this._eye_mat.color.copy(this.eye_color).multiplyScalar(1 + this._eye_energy);
+    this._animate_head(delta, ag, u, pose);
   }
 
-  /** Kaak wijd open (bij een grom of gil). */
+  /** Hoogte van de schouders boven de vloer bij deze buiging. */
+  private _shoulder_height(lean: number): number {
+    const k = this._stage(2);
+    return this._b.hips.position.y + lerpf(0.08, 0.2, k) + lerpf(0.14, 0.4, k) * cos(lean * 0.42) + 0.14 * cos(lean);
+  }
+
+  private _animate_head(delta: number, ag: number, u: number, pose: Pose): void {
+    const t = this._t;
+    const scr = this.screaming;
+    // lange stiltes en dan een plotselinge schok; als kind staat het hoofd stil
+    this._twitch_t -= delta;
+    if (this._twitch_t <= 0.0) {
+      this._twitch_t = ag > 0.5 ? randf_range(0.25, 0.9) : randf_range(1.2, 4.0);
+      this._head_target.set(randf_range(-0.2, 0.25), randf_range(-0.7, 0.7) * (1.0 - ag * 0.7), randf_range(-0.75, 0.75)).multiplyScalar(u);
+      if (randf() < 0.18 * u) this._jaw_pulse = 0.5;
+    }
+    let want = V(pose.lean * 0.92 - 0.1).add(this._head_target);
+    if (u < 0.99) {
+      // bij het openvouwen schokt het hoofd mee; als kind hangt het iets voorover
+      const j = this._snap * sin(t * 60.0);
+      want = V(lerpf(-0.22, pose.lean * 0.92 - 0.1, u) + 0.12 * j, sin(u * PI) * 0.5, sin(u * PI) * 0.8 + 0.35 * j);
+    }
+    want.lerp(V(-0.3), this._count);
+    const hr = this._head_rot.lerp(want, clampf(delta * (u > 0.5 ? 24.0 : 9.0), 0.0, 1.0));
+    const head = this._b.head;
+    head.rotation.set(hr.x, hr.y, hr.z);
+    this.updateWorldMatrix(true, true);
+    if (this.face_target) {
+      const dir = this.face_target.clone().sub(this.head_position());
+      if (dir.length() > 0.01) {
+        const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), dir.normalize(), V(0, 1, 0)));
+        const turn = (axis: THREE.Vector3, a: number) => q.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.applyQuaternion(q), a));
+        if (scr) {
+          turn(V(1, 0, 0), randf_range(-0.04, 0.04));
+          turn(V(0, 0, 1), 0.12 * sin(t * 9.0) + randf_range(-0.07, 0.07));
+        } else turn(V(0, 0, 1), 0.35);
+        // naar de ruimte van de nek
+        head.quaternion.copy(this._b.neck.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+        head.updateWorldMatrix(false, true);
+      }
+    }
+
+    this._jaw_pulse = max(0.0, this._jaw_pulse - delta * 1.2);
+    let jaw = (0.05 + ag * 0.42 + 0.05 * sin(t * 13.0) * ag) * u + this._jaw_pulse * 0.7;
+    if (scr) jaw = 1.12 + 0.07 * sin(t * 40.0);
+    jaw = clampf(jaw, 0.0, 1.2);
+    const jb = this._b.jaw;
+    jb.rotation.set(-jaw, 0, 0);
+    // voorbij een gewone mond zakt de hele kaak uit het gezicht
+    jb.position.copy(this._short.jaw).add(V(0.0, -0.045 * jaw * jaw, 0.006 * jaw));
+
+    // nat haar: hangt recht naar beneden, ook als het hoofd voorover hangt, en sleept na
+    const g = V(0, -1, 0).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const hang = V(clampf(atan2(-g.z, -g.y), -0.04, 1.25), clampf(atan2(g.x, -g.y), -0.7, 0.7), scr ? 0.36 : 0.1 * u + 0.22 * ag);
+    const hh = this._hair.lerp(hang, clampf(delta * 7.0, 0.0, 1.0));
+    this._b.hair_l.rotation.set(hh.x, 0, hh.y - hh.z);
+    this._b.hair_r.rotation.set(hh.x, 0, hh.y + hh.z);
+    this._b.hair_b.rotation.set(clampf(atan2(-g.z, -g.y), -1.0, 0.06), 0, hh.y);
+  }
+
+  /** Meteen in deze stand zetten, zonder openvouwen (0 = kind, 1 = lang). */
+  set_unfold(v: number): void {
+    this.unfold = v;
+    this.unfold_target = v;
+    this._pops.fill(v >= 1.0 ? POPS : 0);
+  }
+
+  /** Mond wijd open (bij een grom of gil). */
   open_jaw(amount = 1.0): void {
-    this._jaw_pulse = Math.max(this._jaw_pulse, amount * 1.5);
+    this._jaw_pulse = max(this._jaw_pulse, amount * 1.3);
+  }
+
+  private _bone_point(bone: string, x = 0, y = 0, z = 0): THREE.Vector3 {
+    const b = this._b[bone];
+    if (!b) return this.getWorldPosition(V()).add(V(0, bone === "hand_r" ? 1 : 2, 0));
+    b.updateWorldMatrix(true, false);
+    return b.localToWorld(V(x, y, z));
   }
 
   /** Plek van het hoofd in de wereld (voor het schrikmoment en het eten). */
   head_position(): THREE.Vector3 {
-    if (this._head) {
-      this._head.updateWorldMatrix(true, false);
-      return this._head.getWorldPosition(new THREE.Vector3());
-    }
-    return this.getWorldPosition(new THREE.Vector3()).add(V(0, 2, 0));
+    return this._bone_point("head", 0, 0.08, -0.02);
   }
 
-  /** Midden van de open bek (tussen bovenkaak en onderkaak), voor het schrikmoment. */
+  /** Midden van de open mond (tussen boven- en onderlip), voor het schrikmoment. */
   mouth_position(): THREE.Vector3 {
-    if (!this._head || !this._jaw) return this.head_position();
-    this._jaw.updateWorldMatrix(true, false);
-    const upper = this._head.localToWorld(V(0, -0.04 * this._s, -0.16 * this._s));
-    const lower = this._jaw.localToWorld(V(0, 0.0, -0.16 * this._s));
-    return upper.add(lower).multiplyScalar(0.5);
+    return this._bone_point("head", 0, 0.035, -0.085).add(this._bone_point("jaw", 0, -0.022, -0.075)).multiplyScalar(0.5);
   }
 
   hand_position(): THREE.Vector3 {
-    if (this._hand[1]) {
-      this._hand[1].updateWorldMatrix(true, false);
-      return this._hand[1].getWorldPosition(new THREE.Vector3());
-    }
-    return this.getWorldPosition(new THREE.Vector3()).add(V(0, 1, 0));
+    return this._bone_point("hand_r");
   }
+}
 
-  // ---------------------------------------------------------------- vormen
-
-  private _ball(pos: THREE.Vector3, r: number, m: THREE.Material): THREE.Mesh {
-    return meshNode(sphereGeo(r, r * 2.0, 8, 5), m, pos);
-  }
-
-  /** Spits kegeltje (klauw, tand, stekel): de basis zit op pos, de punt wijst langs -y. */
-  private _claw(pos: THREE.Vector3, r: number, h: number, m: THREE.Material): THREE.Object3D {
-    const holder = node();
-    holder.position.copy(pos);
-    const mi = meshNode(cylGeo(r, 0.0, h, 5), m);
-    mi.position.y = -h * 0.5;
-    holder.add(mi);
-    return holder;
-  }
+interface Pose {
+  r: Record<string, THREE.Vector3>;
+  lean: number;
+  hips_y: number;
 }

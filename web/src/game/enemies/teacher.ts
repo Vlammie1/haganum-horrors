@@ -24,6 +24,9 @@ import { MonsterVoice } from "./monster_voice";
  * je erachter, of zit het je achterna, dan ramt het hem open (Door.monster_force).
  * Waar je bent weet het alleen door wat het ziet (verder als je licht aan hebt, en schijn je het
  * aan, dan merkt het dat ook van achteren) en wat het hoort (zie Events.make_noise).
+ * Verstoppertje: rondzwervend en uit het zicht klapt het monster soms in tot een kind dat met het
+ * gezicht naar de muur staat te tellen (hiding). Schijn je erop, kom je te dichtbij, of is het bij
+ * tien, dan vouwt het zich open (unfolding, ruim 2,5 s: je voorsprong) en begint de jacht.
  * Gegevens uit data/characters.json. Geen echte personen.
  *
  * In de webversie hangt de docent direct in de scène: position is global_position. Botsing en
@@ -74,6 +77,13 @@ export const LEAVE_DIST = 20.0;
  */
 export const CLIMB_RANGE = 8.0;
 export const CLIMB_HEIGHT = 1.15;
+
+/** Ingevouwen: zo dichtbij merkt het je zonder licht, en zo lang mag je erop schijnen. */
+const HIDE_NEAR = 2.6;
+const HIDE_LIT = 0.8;
+const HIDE_LIT_RANGE = 13.0;
+/** Zo lang duurt het openvouwen (s). */
+const UNFOLD_TIME = 2.7;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -219,6 +229,16 @@ export class Teacher {
   _stuck_n = 0;
   /** Komt langs bij de kast waar je in zit (de regie stuurt het), zonder te weten dat je er bent. */
   _visiting = false;
+  /** Ingevouwen als kind, met het gezicht naar de muur. */
+  hiding = false;
+  /** Bezig zich open te vouwen; staat zolang stil. */
+  unfolding = false;
+  _hide_cd = 45.0;
+  _lit_t = 0.0;
+  _unfold_seen = false;
+  /** Staat stil aan het eind van de gang naar je te kijken; is weg zodra je wegkijkt. */
+  _stare_t = 0.0;
+  _stare_cd = 60.0;
 
   /** Godot: queue_free() gehad */
   freed = false;
@@ -405,6 +425,7 @@ export class Teacher {
     if (this.monster) {
       const mb = new MonsterBody();
       mb.configure(this.look_def);
+      mb.on_crack = (part) => this._voice?.crack(part);
       this._body = mb;
       this.add(mb);
       mb._ready();
@@ -583,6 +604,7 @@ export class Teacher {
       this._seated_tick(delta);
       return;
     }
+    if (this.monster && this._fold_tick(delta)) return;
     if (this.state !== State.SCRIPTED && this.player) {
       this._perceive(delta);
       this._think(delta);
@@ -657,7 +679,10 @@ export class Teacher {
       if (this.force_agitated >= 0.0) ag = this.force_agitated;
       this._agitated = move_toward(this._agitated, ag, delta * 1.5);
       this._body.agitated = this._agitated;
-      this._voice?.update_voice(delta, this._agitated, flat > 0.2);
+      if (this._voice) {
+        this._voice.may_mimic = this.state === State.PATROL && this.ignore_player <= 0.0 && !!this.player && !this.player.hidden_in;
+        this._voice.update_voice(delta, this._agitated, flat > 0.2);
+      }
     }
     this._doors();
     this._unstick(delta);
@@ -784,6 +809,7 @@ export class Teacher {
     } else if (this.state === State.PATROL) {
       // even blijven staan en luisteren, dan verder
       this._wait = randf_range(1.5, 6.0);
+      if (this.monster && this._hide_cd <= 0.0 && Math.random() < 0.6) this.hide_as_child();
     } else if (this.state === State.COOLDOWN) {
       this._wait = randf_range(1.0, 3.0);
     }
@@ -1001,6 +1027,192 @@ export class Teacher {
     }
   }
 
+  // ---------------------------------------------------------------- verstoppertje
+
+  /** Ziet de speler dit punt nu (binnen beeld en zonder muur ertussen)? */
+  _player_sees(p: THREE.Vector3, margin = 0.35): boolean {
+    if (!this.player) return false;
+    const cam: THREE.Object3D = this.player.camera ?? G.camera;
+    cam.updateWorldMatrix(true, false);
+    const fwd = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2).negate().normalize();
+    if (fwd.dot(p.clone().sub(cam_pos(this.player)).normalize()) < margin) return false;
+    return this._free_line(p);
+  }
+
+  /** Geen muur tussen de ogen van de speler en het punt op hoogte p? */
+  _free_line(p: THREE.Vector3): boolean {
+    return !G.physics.raycast(p, cam_pos(this.player), 1);
+  }
+
+  private _up(y: number): THREE.Vector3 {
+    return this.position.clone().addScaledVector(UP, y);
+  }
+
+  /**
+   * Klapt in tot een kind en gaat met het gezicht naar de dichtstbijzijnde muur staan tellen.
+   * Alleen als de speler het niet ziet gebeuren. force: ook zonder muur in de buurt (tests).
+   */
+  hide_as_child(force = false): boolean {
+    if (this.hiding || this.unfolding || this.state !== State.PATROL || !this.player) return false;
+    if (!force && (this.ignore_player > 0.0 || this.player.hidden_in || this._free_line(this._up(1.2)))) return false;
+    const from = this._up(1.0);
+    let best = 3.0;
+    let wall: { point: THREE.Vector3; normal: THREE.Vector3 } | null = null;
+    for (let k = 0; k < 16; k++) {
+      const dir = new THREE.Vector3(0, 0, -1).applyAxisAngle(UP, (Math.PI * 2 * k) / 16);
+      const hit = G.physics.raycast(from, from.clone().addScaledVector(dir, 3.0), 1);
+      if (!hit || hit.box || Math.abs(hit.normal.y) > 0.2) continue;
+      const d = from.distanceTo(hit.point);
+      if (d < best) {
+        best = d;
+        const n = hit.normal.clone().setY(0).normalize();
+        if (n.dot(dir) > 0) n.negate();
+        wall = { point: hit.point.clone(), normal: n };
+      }
+    }
+    if (!wall && !force) return false;
+    if (wall) {
+      // de armen steunen tegen de muur
+      this.rotation.y = Math.atan2(wall.normal.x, wall.normal.z);
+      const stand = wall.point.clone().addScaledVector(wall.normal, 0.4).setY(this.position.y);
+      const low = this._up(0.4);
+      if (!G.physics.raycast(low, stand.clone().setY(low.y), 1)) this.position.copy(stand);
+    }
+    this.hiding = true;
+    this._hide_cd = randf_range(70.0, 130.0);
+    this._lit_t = 0.0;
+    this._has_target = false;
+    this.velocity.set(0, 0, 0);
+    this.awareness = 0.0;
+    this._body.set_unfold(0.0);
+    this._body.counting = true;
+    this._voice?.start_count();
+    return true;
+  }
+
+  /** Openvouwen, en daarna doen wat state zegt. */
+  unfold_now(): void {
+    if (!this.hiding) return;
+    this.hiding = false;
+    this.unfolding = true;
+    const mb = this._body as MonsterBody;
+    mb.counting = false;
+    mb.unfold_time = UNFOLD_TIME;
+    mb.unfold_target = 1.0;
+    this._unfold_seen = !!this.player && this.position.distanceTo(gp(this.player)) < 16.0 && this._free_line(this._up(1.1));
+  }
+
+  /** Ingevouwen, bezig met openvouwen of starend: dan loopt het niet. Geeft true zolang dat duurt. */
+  _fold_tick(delta: number): boolean {
+    this._hide_cd -= delta;
+    const mb = this._body as MonsterBody;
+    const pl = this.player;
+    if (this.state === State.SCRIPTED && (this.hiding || this.unfolding)) {
+      // een scène neemt het over
+      this.hiding = false;
+      this.unfolding = false;
+      mb.counting = false;
+      mb.set_unfold(1.0);
+    }
+    if (this.hiding) {
+      this.velocity.set(0, 0, 0);
+      mb.agitated = 0.0;
+      mb.animate(delta, 0.0);
+      const done = this._voice?.count_tick(delta) ?? false;
+      if (this.state !== State.PATROL) {
+        // een wekker, een kast of een geluid: het spel is uit
+        this.unfold_now();
+        return true;
+      }
+      if (pl && this.ignore_player <= 0.0 && !pl.hidden_in) {
+        const d = this.position.distanceTo(gp(pl));
+        const lit = d < HIDE_LIT_RANGE && this._lit_by_flashlight(d) && this._free_line(this._up(1.1));
+        this._lit_t = lit ? this._lit_t + delta : Math.max(0.0, this._lit_t - delta * 0.5);
+        if (this._lit_t > HIDE_LIT || (d < HIDE_NEAR && this._free_line(this._up(1.1)))) {
+          this.state = State.CHASE;
+          this.chase_time = 0.0;
+          this.awareness = 1.5;
+          this.last_seen.copy(gp(pl));
+          this.unfold_now();
+          return true;
+        }
+      }
+      if (done) {
+        this._voice?.say("nablijver_gezien", 2.0, 40.0, true);
+        this.unfold_now();
+      }
+      return true;
+    }
+    if (this.unfolding) {
+      this.velocity.set(0, 0, 0);
+      this._agitated = 0.0;
+      mb.animate(delta, 0.0);
+      if (this.state === State.CHASE && pl) {
+        // draait zich langzaam naar je toe terwijl het langer wordt
+        const to = gp(pl).clone().sub(this.position);
+        this.rotation.y = lerp_angle(this.rotation.y, Math.atan2(-to.x, -to.z), clampf(delta * 1.6, 0.0, 1.0));
+        this.last_seen.copy(gp(pl));
+      }
+      if (mb.unfold >= 1.0) {
+        this.unfolding = false;
+        if (this.state === State.CHASE) this._voice?.scream();
+        else if (this.state === State.PATROL && this._unfold_seen && pl) {
+          // het heeft uitgeteld waar je bij stond: nu komt het zoeken
+          this._voice?.say("nablijver_ikkom", 3.0, 40.0);
+          this.state = State.INVESTIGATE;
+          this.go_to(gp(pl).clone());
+        }
+        this._wait = 0.4;
+      }
+      return true;
+    }
+    return this._stare_tick(delta);
+  }
+
+  /** Aan het eind van een lange gang: het staat daar alleen maar. Kijk je weg, dan is het weg. */
+  _stare_tick(delta: number): boolean {
+    this._stare_cd -= delta;
+    const pl = this.player;
+    if (this._stare_t <= 0.0) {
+      if (this._stare_cd > 0.0 || this.state !== State.PATROL || this.ignore_player > 0.0 || !pl || pl.hidden_in || this._climbing) return false;
+      const d = this.position.distanceTo(gp(pl));
+      if (d < 15.0 || d > 34.0 || !this._player_sees(this._up(1.9), 0.75)) return false;
+      this._stare_cd = randf_range(80.0, 140.0);
+      this._stare_t = randf_range(4.0, 7.0);
+    }
+    this._stare_t -= delta;
+    if (this.state !== State.PATROL) {
+      this._stare_t = 0.0;
+      return false;
+    }
+    this.velocity.set(0, 0, 0);
+    const to = gp(pl).clone().sub(this.position);
+    this.rotation.y = lerp_angle(this.rotation.y, Math.atan2(-to.x, -to.z), clampf(delta * 5.0, 0.0, 1.0));
+    this._body.agitated = 0.0;
+    this._body.animate(delta, 0.0);
+    if (this._voice) {
+      this._voice.may_mimic = false;
+      this._voice.update_voice(delta, 0.0, false);
+    }
+    if (to.length() < 12.0) {
+      // je loopt ernaartoe: dan is het gewoon het monster
+      this._stare_t = 0.0;
+      return false;
+    }
+    if (!this._player_sees(this._up(1.4), 0.45)) {
+      this._stare_t = 0.0;
+      const p: THREE.Vector3 | null = this._director()?.far_point(this, 18.0) ?? null;
+      if (p && !this._player_sees(p.clone().addScaledVector(UP, 1.4), 0.2)) {
+        this.position.copy(p).addScaledVector(UP, 0.05);
+        this._prev_pos.copy(this.position);
+        this._last_pos.copy(this.position);
+        this._has_target = false;
+        this._wait = 2.0;
+      }
+    }
+    return true;
+  }
+
   /** Valt de bundel van de zaklamp op het monster (binnen bereik en binnen de lichtkegel)? */
   _lit_by_flashlight(dist: number): boolean {
     const pl = this.player;
@@ -1125,6 +1337,8 @@ export class Teacher {
       sa.stream = MonsterVoice.load_wav("monster_stap_" + (Math.floor(Math.random() * 3) + 1));
       sa.pitch_scale = randf_range(0.85, 1.05);
       sa.volume_db = this.state === State.CHASE ? 4.0 : 0.0;
+      // stilte: het loopt op zijn tenen
+      if (this._voice && this._voice.hush > 0.0) return;
       sa.play();
       if (this._sub_audio) {
         this._sub_audio.pitch_scale = randf_range(0.9, 1.1);

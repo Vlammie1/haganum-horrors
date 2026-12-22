@@ -111,6 +111,22 @@ export class HideSpot implements Processor {
     this.inst.touch();
   }
 
+  /** Het monster duwt de deur heel langzaam open (in seconds), met een piep. Daarna rip_open. */
+  async creep_open(seconds: number): Promise<void> {
+    if (this.ripped) return;
+    this.ripped = true;
+    Sfx.play_at(this, "creak", this.global_position.add(new THREE.Vector3(0, 1, 0)), 0.0, 0.55, 30.0);
+    const h = this._door_hinge;
+    const get = () => (h.rotation.y * 180) / Math.PI;
+    const set = (v: number) => this.set_door(v);
+    new Tween()
+      .tween_property(get, set, 9.0, seconds * 0.35)
+      .tween_interval(seconds * 0.2)
+      .tween_property(get, set, 42.0, seconds * 0.45);
+    await G.timer(seconds);
+    this.ripped = false;
+  }
+
   /** Het monster rukt de deur open. */
   rip_open(): void {
     if (this.ripped) return;

@@ -1058,6 +1058,7 @@ export class Player extends THREE.Object3D {
     this._step_player.play();
     const loud = this._crouching ? 1.5 : sprinting ? 14.0 : 5.0;
     Events.make_noise(this.position, loud);
+    Events.player_step.emit(bank_name);
   }
 
   private _can_stand(): boolean {

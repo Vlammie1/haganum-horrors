@@ -34,6 +34,8 @@ export const Events = {
   noise: new Signal<[THREE.Vector3, number]>(),
   /** Het piepje van de radar. Alleen het monster hoort het. */
   radar_ping: new Signal<[THREE.Vector3, number]>(),
+  /** De speler zet een stap op deze ondergrond (een geluidsbank van Sfx). Het monster bootst hem na. */
+  player_step: new Signal<[string]>(),
   /** Een wekker gaat af: het monster komt erop af, waar het ook is (Teacher.lure). */
   lure: new Signal<[THREE.Vector3]>(),
   /** Korte tekst in beeld. */

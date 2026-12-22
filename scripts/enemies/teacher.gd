@@ -14,6 +14,9 @@ extends CharacterBody3D
 ## het je erachter, of zit het je achterna, dan ramt het hem open (Door.monster_force).
 ## Waar je bent weet het alleen door wat het ziet (verder als je licht aan hebt, en schijn je
 ## het aan, dan merkt het dat ook van achteren) en wat het hoort (zie Events.make_noise).
+## Verstoppertje: rondzwervend en uit het zicht klapt het monster soms in tot een kind dat met het
+## gezicht naar de muur staat te tellen (hiding). Schijn je erop, kom je te dichtbij, of is het bij
+## tien, dan vouwt het zich open (unfolding, ruim 2,5 s: je voorsprong) en begint de jacht.
 ## Gegevens uit data/characters.json. Geen echte personen.
 
 enum State { PATROL, INVESTIGATE, CHASE, SCRIPTED, COOLDOWN }
@@ -40,6 +43,12 @@ const DOOR_LISTEN_LOUD := 2.5
 ## zodat je vanuit een kast hoort dat het echt vertrekt.
 const LEAVE_TIME := 45.0
 const LEAVE_DIST := 20.0
+## Ingevouwen: zo dichtbij merkt het je zonder licht, en zo lang mag je erop schijnen.
+const HIDE_NEAR := 2.6
+const HIDE_LIT := 0.8
+const HIDE_LIT_RANGE := 13.0
+## Zo lang duurt het openvouwen (s).
+const UNFOLD_TIME := 2.7
 
 var id := "vos"
 var display_name := "Meneer Vos"
@@ -106,6 +115,16 @@ var _leave_from := Vector3.ZERO
 var _leave_t := 0.0
 ## Komt langs bij de kast waar je in zit (de regie stuurt het), zonder te weten dat je er bent.
 var _visiting := false
+## Ingevouwen als kind, met het gezicht naar de muur.
+var hiding := false
+## Bezig zich open te vouwen; staat zolang stil.
+var unfolding := false
+var _hide_cd := 45.0
+var _lit_t := 0.0
+var _unfold_seen := false
+## Staat stil aan het eind van de gang naar je te kijken; is weg zodra je wegkijkt.
+var _stare_t := 0.0
+var _stare_cd := 60.0
 
 
 func setup(def: Dictionary, p_player: Player, p_home: Vector3) -> void:
@@ -183,6 +202,9 @@ func _build_visual(_s: float) -> void:
 	if monster:
 		var mb := MonsterBody.new()
 		mb.configure(look_def)
+		mb.cracked.connect(func(part: int):
+			if _voice != null:
+				_voice.crack(part))
 		_body = mb
 		add_child(_body)
 		_visual = _body
@@ -361,6 +383,8 @@ func _physics_process(delta: float) -> void:
 	if seated:
 		_seated_tick(delta)
 		return
+	if monster and _fold_tick(delta):
+		return
 	if state != State.SCRIPTED and player != null:
 		_perceive(delta)
 		_think(delta)
@@ -427,6 +451,7 @@ func _physics_process(delta: float) -> void:
 		_agitated = move_toward(_agitated, ag, delta * 1.5)
 		_body.set("agitated", _agitated)
 		if _voice != null:
+			_voice.may_mimic = state == State.PATROL and ignore_player <= 0.0 and player != null and player.hidden_in == null
 			_voice.update_voice(delta, _agitated, flat.length() > 0.2)
 	_doors()
 	_unstick(delta)
@@ -459,6 +484,8 @@ func _arrived() -> void:
 	elif state == State.PATROL:
 		# even blijven staan en luisteren, dan verder
 		_wait = randf_range(1.5, 6.0)
+		if monster and _hide_cd <= 0.0 and randf() < 0.6:
+			hide_as_child()
 	elif state == State.COOLDOWN:
 		_wait = randf_range(1.0, 3.0)
 
@@ -667,6 +694,179 @@ func _perceive(delta: float) -> void:
 			go_to(last_seen)
 
 
+# ---------------------------------------------------------------- verstoppertje
+
+## Ziet de speler dit punt nu (binnen beeld en zonder muur ertussen)?
+func _player_sees(p: Vector3, margin := 0.35) -> bool:
+	if player == null:
+		return false
+	var cam := player.camera
+	var to := p - cam.global_position
+	if (-cam.global_transform.basis.z).dot(to.normalized()) < margin:
+		return false
+	return _free_line(p)
+
+
+func _free_line(p: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(p, player.camera.global_position, 1)
+	q.exclude = [get_rid(), player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Klapt in tot een kind en gaat met het gezicht naar de dichtstbijzijnde muur staan tellen.
+## Alleen als de speler het niet ziet gebeuren. force: ook zonder muur in de buurt (tests).
+func hide_as_child(force := false) -> bool:
+	if hiding or unfolding or state != State.PATROL or player == null:
+		return false
+	if not force and (ignore_player > 0.0 or player.hidden_in != null or _free_line(global_position + Vector3.UP * 1.2)):
+		return false
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 1.0
+	var best := 3.0
+	var hit_pos := Vector3.INF
+	for k in 16:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 16.0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0, 1)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.2 or hit.collider.has_meta("interactable"):
+			continue
+		var d := from.distance_to(hit.position)
+		if d < best:
+			best = d
+			hit_pos = hit.position
+			rotation.y = atan2(hit.normal.x, hit.normal.z)
+	if hit_pos == Vector3.INF and not force:
+		return false
+	if hit_pos != Vector3.INF:
+		# de armen steunen tegen de muur
+		var back := global_transform.basis.z
+		var stand := hit_pos + back * 0.40
+		stand.y = global_position.y
+		if not test_move(global_transform, stand - global_position):
+			global_position = stand
+	hiding = true
+	_hide_cd = randf_range(70.0, 130.0)
+	_lit_t = 0.0
+	_has_target = false
+	velocity = Vector3.ZERO
+	awareness = 0.0
+	(_body as MonsterBody).set_unfold(0.0)
+	(_body as MonsterBody).counting = true
+	_voice.start_count()
+	return true
+
+
+## Openvouwen, en daarna doen wat state zegt.
+func unfold_now() -> void:
+	if not hiding:
+		return
+	hiding = false
+	unfolding = true
+	var mb := _body as MonsterBody
+	mb.counting = false
+	mb.unfold_time = UNFOLD_TIME
+	mb.unfold_target = 1.0
+	_unfold_seen = player != null and global_position.distance_to(player.global_position) < 16.0 and _free_line(global_position + Vector3.UP * 1.1)
+
+
+## Ingevouwen, bezig met openvouwen of starend: dan loopt het niet. Geeft true zolang dat duurt.
+func _fold_tick(delta: float) -> bool:
+	_hide_cd -= delta
+	var mb := _body as MonsterBody
+	if state == State.SCRIPTED and (hiding or unfolding):
+		# een scène neemt het over
+		hiding = false
+		unfolding = false
+		mb.counting = false
+		mb.set_unfold(1.0)
+	if hiding:
+		velocity = Vector3.ZERO
+		mb.agitated = 0.0
+		mb.animate(delta, 0.0)
+		var done := _voice.count_tick(delta)
+		if state != State.PATROL:
+			# een wekker, een kast of een geluid: het spel is uit
+			unfold_now()
+			return true
+		if player != null and ignore_player <= 0.0 and player.hidden_in == null:
+			var d := global_position.distance_to(player.global_position)
+			var lit := d < HIDE_LIT_RANGE and _lit_by_flashlight(d) and _free_line(global_position + Vector3.UP * 1.1)
+			_lit_t = _lit_t + delta if lit else maxf(0.0, _lit_t - delta * 0.5)
+			var close := d < HIDE_NEAR and _free_line(global_position + Vector3.UP * 1.1)
+			if _lit_t > HIDE_LIT or close:
+				state = State.CHASE
+				chase_time = 0.0
+				awareness = 1.5
+				last_seen = player.global_position
+				unfold_now()
+				return true
+		if done:
+			_voice.say("nablijver_gezien", 2.0, 40.0, 1.0)
+			unfold_now()
+		return true
+	if unfolding:
+		velocity = Vector3.ZERO
+		_agitated = 0.0
+		mb.animate(delta, 0.0)
+		if state == State.CHASE and player != null:
+			# draait zich langzaam naar je toe terwijl het langer wordt
+			var to := player.global_position - global_position
+			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * 1.6, 0.0, 1.0))
+			last_seen = player.global_position
+		if mb.unfold >= 1.0:
+			unfolding = false
+			if state == State.CHASE:
+				_voice.scream()
+			elif state == State.PATROL and _unfold_seen:
+				# het heeft uitgeteld waar je bij stond: nu komt het zoeken
+				_voice.say("nablijver_ikkom", 3.0, 40.0)
+				state = State.INVESTIGATE
+				go_to(player.global_position)
+			_wait = 0.4
+		return true
+	return _stare_tick(delta)
+
+
+## Aan het eind van een lange gang: het staat daar alleen maar. Kijk je weg, dan is het weg.
+func _stare_tick(delta: float) -> bool:
+	_stare_cd -= delta
+	if _stare_t <= 0.0:
+		if _stare_cd > 0.0 or state != State.PATROL or ignore_player > 0.0 or player == null or player.hidden_in != null:
+			return false
+		var d := global_position.distance_to(player.global_position)
+		if d < 15.0 or d > 34.0 or not _player_sees(global_position + Vector3.UP * 1.9, 0.75):
+			return false
+		_stare_cd = randf_range(80.0, 140.0)
+		_stare_t = randf_range(4.0, 7.0)
+	_stare_t -= delta
+	if state != State.PATROL:
+		_stare_t = 0.0
+		return false
+	velocity = Vector3.ZERO
+	var to := player.global_position - global_position
+	rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * 5.0, 0.0, 1.0))
+	var mb := _body as MonsterBody
+	mb.agitated = 0.0
+	mb.animate(delta, 0.0)
+	_voice.may_mimic = false
+	_voice.update_voice(delta, 0.0, false)
+	if to.length() < 12.0:
+		# je loopt ernaartoe: dan is het gewoon het monster
+		_stare_t = 0.0
+		return false
+	if not _player_sees(global_position + Vector3.UP * 1.4, 0.45):
+		_stare_t = 0.0
+		var dir := _director()
+		var p: Vector3 = dir.far_point(self, 18.0) if dir != null else Vector3.INF
+		if p != Vector3.INF and not _player_sees(p + Vector3.UP * 1.4, 0.2):
+			global_position = p + Vector3.UP * 0.05
+			_last_pos = global_position
+			_has_target = false
+			_wait = 2.0
+	return true
+
+
 ## Valt de bundel van de zaklamp op het monster (binnen bereik en binnen de lichtkegel)?
 func _lit_by_flashlight(dist: float) -> bool:
 	if not player.light_visible():
@@ -781,6 +981,9 @@ func _footstep() -> void:
 		_step_audio.stream = st if st != null else Sfx.get_stream("giant")
 		_step_audio.pitch_scale = randf_range(0.85, 1.05)
 		_step_audio.volume_db = 4.0 if state == State.CHASE else 0.0
+		if _voice != null and _voice.hush > 0.0:
+			# stilte: het loopt op zijn tenen
+			return
 		_step_audio.play()
 		if _sub_audio != null:
 			_sub_audio.pitch_scale = randf_range(0.9, 1.1)

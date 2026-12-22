@@ -7,6 +7,7 @@ import { DynBox } from "../engine/physics";
 import { xfToMatrix } from "../engine/world";
 import { mat as stdMat, gcolor, sphereGeo } from "./enemies/shapes";
 import { MonsterBody } from "./enemies/monster_body";
+import { Tween } from "./world/common";
 import { MonsterVoice } from "./enemies/monster_voice";
 import { HumanoidModel } from "./enemies/humanoid_model";
 import { LEAVE_DIST, State, Teacher, cam_pos, gp, path_crosses } from "./enemies/teacher";
@@ -260,6 +261,7 @@ export class Director {
     this.player?.phone_lost?.connect?.(() => Events.say("Je telefoon is in beslag genomen.", 3.0));
     // webversie: modellen alvast laden, stoelen van de examenzolder, lamp voor het schrikmoment
     void HumanoidModel.preload();
+    void MonsterBody.preload();
     const regie: any = G.extra?.regie ?? {};
     const holder = new THREE.Object3D();
     for (const c of regie.chair_shapes ?? []) {
@@ -346,7 +348,9 @@ export class Director {
       const p = this._spawn_spot(c, used);
       if (p) {
         used.push(p);
-        this._spawn(c, p);
+        const t = this._spawn(c, p);
+        // de eerste keer dat je het vindt, is het een kind bij de muur
+        if (t.monster) t._hide_cd = 0.0;
       }
     }
   }
@@ -949,11 +953,28 @@ export class Director {
     to.y = 0.0;
     if (to.length() > 0.05) m.rotation.y = Math.atan2(-to.x, -to.z);
     const body = m._body instanceof MonsterBody ? m._body : null;
-    if (body) body.agitated = 1.0;
-    // even stil: het luistert met de kop tegen de deur
-    await G.timer(0.9);
+    if (body) body.agitated = 0.0;
+    // het rukt de kast niet meteen open: het fluistert, legt een hand om de deur en duwt hem langzaam
+    // open. Tot die tijd kun je er nog uit.
+    if (m._voice) {
+      m._voice.may_mimic = false;
+      m._voice.say("nablijver_gezien", 0.0, 24.0);
+    }
+    await G.timer(1.7);
     if (this.over || !is_instance_valid(m) || !is_instance_valid(spot)) return;
+    if (body) {
+      new Tween().tween_property(() => body.reach, (v) => (body.reach = v), 1.0, 0.8);
+      if (this.player.hidden_in === spot) body.face_target = new THREE.Vector3().setFromMatrixPosition((this.player.camera ?? G.camera).matrixWorld);
+    }
+    await spot.creep_open(2.4);
+    if (!is_instance_valid(m) || !is_instance_valid(spot)) return;
+    if (body) {
+      body.reach = 0.0;
+      body.face_target = null;
+    }
+    if (this.over) return;
     spot.rip_open();
+    if (body) body.agitated = 1.0;
     body?.open_jaw(1.2);
     if (this.player.hidden_in === spot) {
       Events.caught.emit(m.display_name, "catch");
@@ -1394,7 +1415,12 @@ export class Director {
     t.collision_mask = 0;
     t.set_physics_process(false);
     const body = t._body instanceof MonsterBody ? t._body : null;
+    t.hiding = false;
+    t.unfolding = false;
     if (body) {
+      body.set_unfold(1.0);
+      body.counting = false;
+      body.reach = 0.0;
       body.screaming = true;
       body.agitated = 1.0;
     }
@@ -1408,7 +1434,7 @@ export class Director {
     t.rotation.y = Math.atan2(to.x, to.z);
     // koud licht vanaf de camera recht op de kop, zodat bek en tanden scherp te zien zijn
     const lamp = this._scare_lamp!;
-    lamp.intensity = 6.0 * Math.PI;
+    lamp.intensity = 1.1 * Math.PI;
     const snd = new AudioStreamPlayer(MonsterVoice.load_wav("monster_schrik"), 4.0);
     snd.play();
     this.hud.glitch?.(seconds);
@@ -1425,15 +1451,15 @@ export class Director {
         body.face_target = cp;
         body.animate(dt, 0.0);
         // de open bek midden in beeld, net ver genoeg voor de lens om scherp te blijven
-        // (niet de nek): eerst op 1,1 m, dan een korte ruk naar 0,75 m
+        // (niet de nek): eerst op 0,8 m, dan een korte ruk naar 0,36 m
         const fwd = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2).negate().normalize();
-        const dist = t_left < seconds - 0.12 ? 0.75 : 1.1;
+        const dist = t_left < seconds - 0.16 ? 0.36 : 0.8;
         const want = cp.clone().addScaledVector(fwd, dist);
         t.updateMatrixWorld(true);
         t.position.addScaledVector(want.sub(body.mouth_position()), clampf(dt * 40.0, 0.0, 1.0));
         t.updateMatrixWorld(true);
         const camUp = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
-        lamp.position.copy(cp).addScaledVector(camUp, 0.2);
+        lamp.position.copy(cp).addScaledVector(camUp, 0.05);
         lamp.target.position.copy(body.mouth_position());
         lamp.target.updateMatrixWorld();
       }
@@ -1683,6 +1709,10 @@ export class Director {
         let f = near * near * (3.0 - 2.0 * near);
         if (t.state === State.CHASE) f = Math.max(f, 0.85);
         else if (t.state === State.INVESTIGATE) f = Math.min(1.0, f + 0.12 * near);
+        // een kind dat staat te tellen: je hart slaat pas op hol als het zich openvouwt
+        else if (t.hiding) f *= 0.4;
+        else if (t._voice && t._voice.hush > 0.0) f *= 0.15;
+        if (t.unfolding) f = 1.0;
         target = Math.max(target, f);
       }
     }

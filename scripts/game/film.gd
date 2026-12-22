@@ -3,9 +3,11 @@ extends RefCounted
 ## Korte gefilmde scènes met het monster, om te laten zien hoe het eruitziet en klinkt.
 ## Opnemen met de Movie Maker van Godot (beeld en geluid), bijvoorbeeld:
 ##   Godot --path . --write-movie film.avi --fixed-fps 30 --resolution 1280x720 -- --film=achtervolging
-## Soorten: "achtervolging" (het monster ziet je, jaagt, je rent weg, het pakt je) en
-## "verscheuren" (het monster grijpt een docent en scheurt hem uiteen).
-## De scène speelt in de lange gang langs 001-006 op de begane grond, met de gewone lampen aan.
+## Soorten: "achtervolging" (het monster ziet je, jaagt, je rent weg, het pakt je),
+## "verscheuren" (het monster grijpt een docent en scheurt hem uiteen) en "openvouwen" (je vindt
+## in het donker een kind dat staat te tellen).
+## De scène speelt in de lange gang langs 001-006 op de begane grond, met de gewone lampen aan
+## (openvouwen: na de stroomstoring).
 
 const GANG_Z := 22.25
 
@@ -31,7 +33,9 @@ static func run(main: Node, kind: String) -> void:
 			mon_def = c
 		elif String(c.get("id", "")) == "vos":
 			human_def = c
-	if kind == "verscheuren":
+	if kind == "openvouwen":
+		await _unfold(main, tree, director, player, map, mon_def)
+	elif kind == "verscheuren":
 		await _tear(main, tree, director, player, map, mon_def, human_def)
 	else:
 		await _chase(main, tree, director, player, map, mon_def)
@@ -51,6 +55,44 @@ static func _aim(player, target: Vector3, weight := 1.0) -> void:
 	player.rotation.y = lerp_angle(player.rotation.y, yaw, weight)
 	player._pitch = lerpf(player._pitch, pitch, weight)
 	player.head.rotation.x = player._pitch
+
+
+## In het donker loop je met je lamp op een kind af dat bij de muur staat te tellen.
+static func _unfold(main: Node, tree: SceneTree, director, player, map: RID, mon_def: Dictionary) -> void:
+	Events.blackout.emit()
+	player.global_position = _floor(map, 51.0) + Vector3.UP * 0.05
+	player.flashlight.visible = false
+	var m = director._spawn(mon_def, _floor(map, 44.0))
+	m.ignore_player = 0.0
+	# anders hoort het je stappen en vouwt het zich al van ver open
+	m.hearing = 0.0
+	m.release(Teacher.State.PATROL)
+	m.hide_as_child(true)
+	m._voice._count_n = 6
+	m._voice._count_t = 1.2
+	_aim(player, m.global_position + Vector3(0, 0.2, -1.2))
+	await tree.create_timer(1.2).timeout
+	player.flashlight.visible = true
+	main.hud.set_fade(0.0)
+	director.over = false
+	var t := 0.0
+	while t < 14.0 and not director.over:
+		var dt: float = main.get_physics_process_delta_time()
+		var d: float = m.global_position.distance_to(player.global_position)
+		# eerst langs hem heen schijnen, dan op hem; het lijf wordt langer, dus omhoog kijken
+		var up := lerpf(0.9, 1.9, m._body.unfold)
+		var look: Vector3 = m.global_position + (Vector3(0, 0.1, -0.9) if m.hiding and d > 4.2 else Vector3.UP * up)
+		_aim(player, look, 0.06)
+		if m.hiding:
+			m._lit_t = 0.0 if d > 3.5 else m._lit_t
+			if d > 3.3:
+				player.global_position.x -= 1.1 * dt
+				player.head.position.y = player.STAND_EYE + sin(t * 7.0) * 0.02
+		elif m.unfolding:
+			player.global_position.x += 0.35 * dt
+		await tree.physics_frame
+		t += dt
+	await tree.create_timer(1.6).timeout
 
 
 ## Het monster staat verderop in de gang, ziet je en komt eraan.
