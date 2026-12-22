@@ -38,7 +38,9 @@ const OWN = new Set([
 
 function bankFiles(prefix: string, n: number): string[] {
   const out: string[] = [];
-  if (prefix.endsWith("_")) for (let i = 0; i < n; i++) out.push(`${prefix}${String(i).padStart(3, "0")}.ogg`);
+  // de deuren zijn genummerd vanaf 1, zonder nullen ervoor
+  if (prefix.startsWith("door")) for (let i = 1; i <= n; i++) out.push(`${prefix}${i}.ogg`);
+  else if (prefix.endsWith("_")) for (let i = 0; i < n; i++) out.push(`${prefix}${String(i).padStart(3, "0")}.ogg`);
   else if (prefix === "footstep0") for (let i = 0; i < n; i++) out.push(`footstep0${i}.ogg`);
   else if (n === 1) out.push(`${prefix}.ogg`);
   else for (let i = 1; i <= n; i++) out.push(`${prefix}${i}.ogg`);
